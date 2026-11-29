@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Chip } from "@/components/ui/Chip/Chip";
 import { ACTIVITY_LABEL, formatPeriod, isCustomTag } from "@/features/experience/rules";
+import { addressId } from "@/features/experience/saver";
 import type { Experience } from "@/features/experience/types";
 import styles from "./ExperienceCards.module.css";
 
@@ -23,7 +24,7 @@ export function ExperienceCards({ items }: { items: Experience[] | null }) {
     <ul className={styles.cards}>
       {items.map((item) => (
         <li key={item.id}>
-          <Link href={PATHS.experience(item.id)} className={styles.card}>
+          <Link href={PATHS.experience(addressId(item.id))} className={styles.card}>
             <span className={styles.head}>
               <strong className={styles.title}>{item.title || "제목 없음"}</strong>
               {item.type && <Chip>{ACTIVITY_LABEL[item.type]}</Chip>}

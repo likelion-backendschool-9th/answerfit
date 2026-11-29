@@ -8,8 +8,8 @@ import { FilterChips } from "@/components/ui/FilterChips/FilterChips";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
-import { saveExperienceAction } from "@/features/experience/actions";
-import { ACTIVITY_LABEL, customTags, emptyExperience, emptyStory, filterExperiences, newExperienceId, STORIES_MAX, TAG_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, customTags, emptyExperience, emptyStory, filterExperiences, newId, STORIES_MAX, TAG_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
+import { saveExperience } from "@/features/experience/saver";
 import { ACTIVITY_TYPES, type Column, type Experience, type Patch } from "@/features/experience/types";
 import { cn } from "@/lib/cn";
 import { CompetencyMatrix } from "../CompetencyMatrix/CompetencyMatrix";
@@ -32,7 +32,6 @@ const SAVED_MS = 1500;
 const NOTICE_MS = 2000;
 /** globals.css의 모바일 기준과 같다. 모바일에는 표가 없어 새 경험을 상세 화면에서 적는다 */
 const DESKTOP = "(min-width: 40rem)";
-const newId = () => crypto.randomUUID();
 const isFailure = (value: CellStatus | undefined): value is { error: string; expId: string } => typeof value === "object" && "error" in value;
 
 /** items가 null이면 불러오는 중이다(행 스켈레톤) */
@@ -79,7 +78,7 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
       return {};
     }
     setCell(key, "saving");
-    const result = await saveExperienceAction(experience).catch(() => ({ error: "저장하지 못했어요. 다시 시도해 주세요." }));
+    const result = await saveExperience(experience).catch(() => ({ error: "저장하지 못했어요. 다시 시도해 주세요." }));
     if (result.error) {
       setCell(key, { error: result.error, expId: experience.id });
       return result;
@@ -132,7 +131,7 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
 
   /** 맨 아래에 임시 행을 더하고 제목 칸을 바로 편집한다. 제목을 적어야 저장된다 */
   function add() {
-    if (!window.matchMedia(DESKTOP).matches) return router.push(PATHS.experience(newExperienceId()));
+    if (!window.matchMedia(DESKTOP).matches) return router.push(PATHS.experience(newId()));
     const row = emptyExperience(newId(), newId());
     setItems((list) => [...list, row]);
     setDrafts((current) => [...current, row.id]);

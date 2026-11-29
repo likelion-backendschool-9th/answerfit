@@ -1,5 +1,5 @@
 import "server-only";
-import type { Experience } from "@/features/experience/types";
+import type { Experience, ExperienceInput } from "@/features/experience/types";
 import { readStore, writeStore } from "./store";
 
 /** 역량 행(stories)으로 형식을 바꾸며 키를 새로 했다. 예전 형식으로 저장된 시연 기록을 읽지 않기 위해서다 */
@@ -38,10 +38,14 @@ function seed(): Experience[] {
 
 export const listDemoExperiences = () => readStore(KEY, seed());
 
-export async function saveDemoExperience(experience: Experience) {
+/** 백엔드처럼 ID가 없는 경험·역량 행에 ID를 붙여 저장하고 돌려준다 */
+export async function saveDemoExperience(input: ExperienceInput): Promise<Experience> {
+  const make = () => `demo-${crypto.randomUUID()}`;
+  const experience: Experience = { ...input, id: input.id ?? make(), stories: input.stories.map((story) => ({ ...story, id: story.id ?? make() })) };
   const items = await listDemoExperiences();
   const found = items.some(({ id }) => id === experience.id);
   await writeStore(KEY, found ? items.map((item) => (item.id === experience.id ? experience : item)) : [...items, experience]);
+  return experience;
 }
 
 export async function removeDemoExperience(id: string) {

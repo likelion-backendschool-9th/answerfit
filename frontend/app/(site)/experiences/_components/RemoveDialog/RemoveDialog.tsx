@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Modal } from "@/components/ui/Modal/Modal";
-import { removeExperienceAction } from "@/features/experience/actions";
+import { removeExperience } from "@/features/experience/saver";
 import styles from "./RemoveDialog.module.css";
 
 type Props = {
@@ -27,7 +27,7 @@ export function RemoveDialog({ id, draft = false, onClose, onRemoved }: Props) {
   async function run() {
     if (!id) return;
     if (!draft) {
-      const result = await removeExperienceAction(id).catch(() => ({ error: "삭제하지 못했어요. 다시 시도해 주세요." }));
+      const result = await removeExperience(id).catch(() => ({ error: "삭제하지 못했어요. 다시 시도해 주세요." }));
       if (result.error) return setError(result.error);
     }
     onRemoved(id);

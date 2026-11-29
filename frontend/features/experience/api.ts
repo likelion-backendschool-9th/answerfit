@@ -4,27 +4,35 @@ import { getDataMode } from "@/demo/mode";
 import { requireMember } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import type { Experience } from "./types";
+import type { Experience, ExperienceInput, Story } from "./types";
 
-/** 백엔드 API는 아직 없다. 주소와 형식은 docs/frontend/document/experiences.md의 가정을 따른다 */
+/** 경험 정리 API(docs/backend/document/README.md). ID는 서버의 숫자이고, 화면은 문자열로 다룬다 */
 const BASE = "/api/v1/experiences";
 const itemPath = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(path, { method, body, token: await getAccessToken() });
 
+type ServerExperience = Omit<Experience, "id" | "stories"> & { id: number; stories: (Omit<Story, "id"> & { id: number })[] };
+
+const fromServer = ({ id, stories, ...rest }: ServerExperience): Experience => ({ ...rest, id: String(id), stories: stories.map((story) => ({ ...story, id: String(story.id) })) });
+
+/** 본문에는 경험 ID를 넣지 않는다(주소에 있다. undefined는 JSON에서 빠진다). 역량 행 ID는 새 행이면 null */
+const toServer = (input: ExperienceInput) => ({ ...input, id: undefined, stories: input.stories.map((story) => ({ ...story, id: story.id === null ? null : Number(story.id) })) });
+
 export async function getExperiences(): Promise<Experience[]> {
   await requireMember();
   if ((await getDataMode()) === "mock") return listDemoExperiences();
-  return call(BASE);
+  return (await call<ServerExperience[]>(BASE)).map(fromServer);
 }
 
-/** 아이디는 화면이 만든다. 없으면 새로 만들고, 있으면 고친다 */
-export async function saveExperience(experience: Experience) {
+/** id가 null이면 POST로 만들고, 있으면 PUT으로 통째로 바꾼다. 서버 ID가 붙은 경험을 돌려준다 */
+export async function saveExperience(input: ExperienceInput): Promise<Experience> {
   await requireMember();
-  if ((await getDataMode()) === "mock") return saveDemoExperience(experience);
-  await call(itemPath(experience.id), "PUT", experience);
+  if ((await getDataMode()) === "mock") return saveDemoExperience(input);
+  const saved = input.id === null ? await call<ServerExperience>(BASE, "POST", toServer(input)) : await call<ServerExperience>(itemPath(input.id), "PUT", toServer(input));
+  return fromServer(saved);
 }
 
-/** 아직 저장하지 않은 행이면 백엔드가 404를 준다. 지우려던 결과와 같으니 성공으로 본다 */
+/** 이미 지워진 경험이면 백엔드가 404를 준다. 지우려던 결과와 같으니 성공으로 본다 */
 export async function removeExperience(id: string) {
   await requireMember();
   if ((await getDataMode()) === "mock") return removeDemoExperience(id);

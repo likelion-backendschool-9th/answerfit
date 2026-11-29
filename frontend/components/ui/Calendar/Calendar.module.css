@@ -54,12 +54,6 @@
   margin-top: var(--space-2);
 }
 
-/* 달 단위: 석 달씩 네 줄 */
-.months {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: var(--space-4);
-}
-
 .cell {
   display: grid;
   place-items: center;
@@ -72,11 +66,6 @@
   color: var(--color-text);
   font-size: var(--text-sm);
   cursor: pointer;
-}
-
-.months .cell {
-  width: 100%;
-  border-radius: var(--radius-sm);
 }
 
 .cell:hover:not(:disabled, .selected) {

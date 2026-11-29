@@ -6,7 +6,7 @@ import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { getExperiences } from "@/features/experience/api";
-import { customTags, isNewExperienceId } from "@/features/experience/rules";
+import { customTags, isNewId } from "@/features/experience/rules";
 import { requireMember } from "@/features/session/guard";
 import { ExperienceDetail } from "../_components/ExperienceDetail/ExperienceDetail";
 import styles from "./page.module.css";
@@ -38,7 +38,7 @@ async function Detail({ params }: Props) {
   const items = await getExperiences();
   const experience = items.find((item) => item.id === id) ?? null;
   // 새 경험의 주소인데 아직 저장하지 않았으면 빈 폼을 연다
-  if (!experience && !isNewExperienceId(id)) notFound();
+  if (!experience && !isNewId(id)) notFound();
   return (
     <>
       <div className={styles.form}>
