@@ -1,0 +1,104 @@
+.calendar {
+  width: 100%;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.nav {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.nav:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.weekdays,
+.cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+}
+
+.weekdays {
+  margin-top: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.cells {
+  row-gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+/* 달 단위: 석 달씩 네 줄 */
+.months {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: var(--space-4);
+}
+
+.cell {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.months .cell {
+  width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.cell:hover:not(:disabled, .selected) {
+  background: var(--color-surface-subtle);
+}
+
+.sunday {
+  color: var(--color-danger);
+}
+
+.cell:disabled {
+  color: var(--color-border);
+  cursor: default;
+}
+
+/* 기간의 시작과 끝 사이 */
+.between {
+  background: var(--color-chip);
+}
+
+.selected {
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
+  font-weight: 700;
+}
