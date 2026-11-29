@@ -7,6 +7,12 @@
   line-height: var(--leading-sm);
 }
 
+.sm {
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
 .light {
   background: var(--color-chip);
   color: var(--color-accent);
@@ -15,4 +21,11 @@
 .dark {
   background: var(--color-dark-chip);
   color: var(--color-dark-accent);
+}
+
+/* 바탕을 빼고 점선만 그린다. 테두리 대신 안쪽 outline을 써서 다른 칩과 크기가 같다 */
+.dashed {
+  background: none;
+  outline: 1px dashed currentColor;
+  outline-offset: -1px;
 }
