@@ -1,6 +1,6 @@
 package com.likelion.answerfit.question.admin.adapter.in.web;
 
-import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionValidationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
