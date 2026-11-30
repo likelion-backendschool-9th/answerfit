@@ -26,6 +26,7 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.ErrorResponse;
 import com.likelion.answerfit.global.exception.GlobalExceptionHandler;
+import com.likelion.answerfit.question.admin.application.exception.AdminQuestionFailure;
 import com.likelion.answerfit.question.admin.domain.AdminQuestionRules;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +37,18 @@ import lombok.extern.slf4j.Slf4j;
 @RestControllerAdvice(basePackages = "com.likelion.answerfit.question.admin")
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AdminQuestionExceptionHandler extends GlobalExceptionHandler {
+
+    @ExceptionHandler(AdminQuestionFailure.class)
+    public ResponseEntity<ApiResponse<Void>> handleAdminFailure(AdminQuestionFailure exception, HttpServletRequest request) {
+        ErrorCode code = switch (exception.reason()) {
+            case QUESTION_NOT_FOUND -> ErrorCode.ADMIN_QUESTION_NOT_FOUND;
+            case REPORT_NOT_FOUND -> ErrorCode.ADMIN_REPORT_NOT_FOUND;
+            case STATE_CHANGED -> ErrorCode.ADMIN_QUESTION_STATE_CHANGED;
+            case REPORT_ALREADY_HANDLED -> ErrorCode.ADMIN_REPORT_ALREADY_HANDLED;
+            case AI_NOT_CONFIGURED -> ErrorCode.QUESTION_AI_NOT_CONFIGURED;
+        };
+        return handleCustomException(new CustomException(code), request);
+    }
 
     @ExceptionHandler(AdminQuestionValidationException.class)
     public ResponseEntity<ApiResponse<Void>> handleInput(AdminQuestionValidationException exception, HttpServletRequest request) {
