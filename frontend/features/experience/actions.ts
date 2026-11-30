@@ -17,7 +17,8 @@ const KEY = /^[\w-]{1,64}$/;
 
 /**
  * id가 null이면 새로 만든다. 성공하면 서버 ID가 붙은 경험을 돌려준다. 같은 key로 다시 만들면 먼저 만든 경험을 돌려준다.
- * rejected면 서버에 저장되지 않은 것이 확실하다. 오류인데 rejected가 아니면 저장됐는지 알 수 없다(응답을 잃은 경우 등)
+ * rejected면 내용이 틀려(400) 같은 내용으로는 저장된 적이 없는 것이 확실하다.
+ * 그 밖의 오류는 저장됐는지 알 수 없다. 401 같은 거절도 그 요청만 막혔을 뿐, 앞서 응답을 잃은 같은 요청은 저장됐을 수 있다
  */
 export async function saveExperienceAction(input: unknown, key?: unknown): Promise<Result & { saved?: Experience; rejected?: boolean }> {
   const experience = toExperience(input);
@@ -27,7 +28,7 @@ export async function saveExperienceAction(input: unknown, key?: unknown): Promi
   try {
     return { saved: await saveExperience(experience, key) };
   } catch (error) {
-    return { error: messageOf(error), rejected: error instanceof ApiError && error.status >= 400 && error.status < 500 };
+    return { error: messageOf(error), rejected: error instanceof ApiError && error.status === 400 };
   }
 }
 

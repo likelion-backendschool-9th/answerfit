@@ -9,6 +9,7 @@ import type { Experience, ExperienceInput } from "./types";
  *
  * 첫 POST의 응답을 잃으면 서버에 만들어졌는지 알 수 없다. 그때는 처음 보낸 내용과 키를 그대로 다시 보내 서버 ID를 알아낸 뒤, 고친 값을 PUT한다.
  * 서버는 같은 키면 먼저 만든 경험을 그대로 돌려주므로, 고친 값을 POST로 보내면 사라진다.
+ * 키는 만들어졌거나(saved) 만들어지지 않은 것이 확실할(rejected) 때만 버린다.
  */
 const serverIds = new Map<string, string>();
 const queues = new Map<string, Promise<unknown>>();
