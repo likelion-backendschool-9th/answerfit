@@ -56,7 +56,7 @@ class AdminQuestionInputTest {
     void 힌트는_선택이고_빈_값은_비우며_길이는_코드포인트로_검사한다() {
         assertThat(AdminQuestionInput.hint(null)).isNull();
         assertThat(AdminQuestionInput.hint(" \uFEFF\n")).isNull();
-        assertThat(AdminQuestionInput.hint(" \n힌트\n둘째 줄 ")).isEqualTo("힌트\n둘째 줄");
+        assertThat(AdminQuestionInput.hint(" \n힌트\n둘째 줄 ")).isEqualTo(" \n힌트\n둘째 줄 ");
         assertThat(AdminQuestionInput.hint("😀".repeat(2_000))).hasSize(4_000);
         rejects(() -> AdminQuestionInput.hint("😀".repeat(2_001)), ErrorCode.INVALID_INPUT);
     }

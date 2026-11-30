@@ -104,6 +104,12 @@ class AdminQuestionExceptionHandlerTest {
     }
 
     @Test
+    void 공통_입력_검증도_필드별_오류를_반환한다() throws Exception {
+        expectError(get("/test/admin-errors/input"), ErrorCode.INVALID_INPUT)
+                .andExpect(jsonPath("$.error.validationErrors.content").value("질문은 10~200자로 입력해 주세요."));
+    }
+
+    @Test
     void 쿼리_바인딩_실패에_거절된_값을_노출하지_않는다() throws Exception {
         expectError(get("/test/admin-errors/query").param("page", "private-input"), ErrorCode.INVALID_INPUT)
                 .andExpect(jsonPath("$.error.validationErrors.page").value("입력 형식이 올바르지 않습니다."));
@@ -195,6 +201,11 @@ class AdminQuestionExceptionHandlerTest {
         @PostMapping("/body")
         public Body body(@Valid @RequestBody Body body) {
             return body;
+        }
+
+        @GetMapping("/input")
+        public void input() {
+            com.likelion.answerfit.question.admin.validation.AdminQuestionInput.content(" ");
         }
 
         @GetMapping("/query")
