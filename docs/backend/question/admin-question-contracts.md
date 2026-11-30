@@ -94,7 +94,7 @@ POST 생성은 자동 재시도하지 않는다. 카테고리 없음/대분류 �
 | RESTORE | action만 | id, revision, status=APPROVED |
 | REGENERATE_ANSWER | action만 | id, revision, generationId, modelAnswerStatus=PENDING |
 
-UPDATE는 미삭제 APPROVED/HIDDEN만 가능하다. major·source·작성자·기존 검토 이력은 유지한다. 수동 답안 선택은 기존 AI 요청을 무효화하고 ADMIN 답안 상태는 null, USER는 DONE으로 맞춘다.
+UPDATE는 미삭제 APPROVED/HIDDEN만 가능하다. major·source·작성자·기존 검토 이력은 유지한다. 정규화한 값이 실제로 다를 때만 버전을 올린다. 답안이 바뀌면 기존 AI 요청을 무효화하고 ADMIN 답안 상태는 null, USER는 DONE으로 맞춘다. 그 밖의 AI 입력만 바뀌어 생성이 무효화되면 기존 답안을 보존하고 생성 상태를 FAILED로 바꾼다.
 
 RESTORE는 HIDDEN만 가능하며 신고를 종료하지 않는다. REGENERATE_ANSWER는 APPROVED/HIDDEN 중 답안이 PENDING이 아닐 때만 가능하다. 생성 작업 전달·재시도·결과 저장은 AQB-08의 계약을 충족해야 하며 AI 연결이 준비되지 않았으면 가짜 PENDING 성공을 반환하지 않는다.
 
