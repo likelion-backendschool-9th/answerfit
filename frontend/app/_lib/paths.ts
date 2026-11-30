@@ -8,6 +8,7 @@ export const PATHS = {
   newInterview: "/interviews/new",
   guide: "/guide",
   archive: "/archive",
+  notices: "/notices",
   experiences: "/experiences",
   /** "new"는 모바일에서 새 경험을 적는 화면이다 */
   experience: (id: string) => `/experiences/${encodeURIComponent(id)}`,
