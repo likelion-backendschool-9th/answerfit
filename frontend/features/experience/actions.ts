@@ -13,16 +13,22 @@ function messageOf(error: unknown) {
   throw error;
 }
 
-/** id가 null이면 새로 만든다. 성공하면 서버 ID가 붙은 경험을 돌려준다 */
-export async function saveExperienceAction(input: unknown): Promise<Result & { saved?: Experience }> {
+const KEY = /^[\w-]{1,64}$/;
+
+/**
+ * id가 null이면 새로 만든다. 성공하면 서버 ID가 붙은 경험을 돌려준다. 같은 key로 다시 만들면 먼저 만든 경험을 돌려준다.
+ * rejected면 내용이 틀려(400) 같은 내용으로는 저장된 적이 없는 것이 확실하다.
+ * 그 밖의 오류는 저장됐는지 알 수 없다. 401 같은 거절도 그 요청만 막혔을 뿐, 앞서 응답을 잃은 같은 요청은 저장됐을 수 있다
+ */
+export async function saveExperienceAction(input: unknown, key?: unknown): Promise<Result & { saved?: Experience; rejected?: boolean }> {
   const experience = toExperience(input);
-  if (!experience) return { error: "저장할 수 없는 값이에요." };
+  if (!experience || (key !== undefined && !(typeof key === "string" && KEY.test(key)))) return { error: "저장할 수 없는 값이에요.", rejected: true };
   const problem = experienceError(experience);
-  if (problem) return { error: problem };
+  if (problem) return { error: problem, rejected: true };
   try {
-    return { saved: await saveExperience(experience) };
+    return { saved: await saveExperience(experience, key) };
   } catch (error) {
-    return { error: messageOf(error) };
+    return { error: messageOf(error), rejected: error instanceof ApiError && error.status === 400 };
   }
 }
 

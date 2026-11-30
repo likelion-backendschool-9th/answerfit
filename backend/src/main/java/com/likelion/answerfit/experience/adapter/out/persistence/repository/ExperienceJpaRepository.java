@@ -13,4 +13,6 @@ public interface ExperienceJpaRepository extends JpaRepository<ExperienceJpaEnti
     List<ExperienceJpaEntity> findAllByUserIdOrderByIdAsc(Long userId);
 
     Optional<ExperienceJpaEntity> findByIdAndUserId(Long id, Long userId);
+
+    Optional<ExperienceJpaEntity> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
 }

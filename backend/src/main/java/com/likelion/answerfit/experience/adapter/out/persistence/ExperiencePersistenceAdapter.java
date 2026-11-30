@@ -26,14 +26,19 @@ public class ExperiencePersistenceAdapter implements ExperiencePort {
     }
 
     @Override
-    public Experience save(Experience experience) {
-        ExperienceJpaEntity entity;
-        if (experience.getId() == null) {
-            entity = ExperienceJpaEntity.from(experience);
-        } else {
-            entity = repository.findByIdAndUserId(experience.getId(), experience.getUserId()).orElseThrow();
-            entity.apply(experience);
-        }
+    public Optional<Experience> findByIdempotencyKey(Long userId, String idempotencyKey) {
+        return repository.findByUserIdAndIdempotencyKey(userId, idempotencyKey).map(ExperienceJpaEntity::toDomain);
+    }
+
+    @Override
+    public Experience create(Experience experience, String idempotencyKey) {
+        return repository.saveAndFlush(ExperienceJpaEntity.from(experience, idempotencyKey)).toDomain();
+    }
+
+    @Override
+    public Experience update(Experience experience) {
+        ExperienceJpaEntity entity = repository.findByIdAndUserId(experience.getId(), experience.getUserId()).orElseThrow();
+        entity.apply(experience);
         // 새 역량 행의 ID를 돌려주려면 INSERT가 나가야 한다
         return repository.saveAndFlush(entity).toDomain();
     }

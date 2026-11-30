@@ -9,7 +9,7 @@ import type { Experience, ExperienceInput, Story } from "./types";
 /** 경험 정리 API(docs/backend/document/README.md). ID는 서버의 숫자이고, 화면은 문자열로 다룬다 */
 const BASE = "/api/v1/experiences";
 const itemPath = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
-const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(path, { method, body, token: await getAccessToken() });
+const call = async <T>(path: string, method = "GET", body?: object, headers?: Record<string, string>) => callBackend<T>(path, { method, body, headers, token: await getAccessToken() });
 
 type ServerExperience = Omit<Experience, "id" | "stories"> & { id: number; stories: (Omit<Story, "id"> & { id: number })[] };
 
@@ -24,11 +24,11 @@ export async function getExperiences(): Promise<Experience[]> {
   return (await call<ServerExperience[]>(BASE)).map(fromServer);
 }
 
-/** id가 null이면 POST로 만들고, 있으면 PUT으로 통째로 바꾼다. 서버 ID가 붙은 경험을 돌려준다 */
-export async function saveExperience(input: ExperienceInput): Promise<Experience> {
+/** id가 null이면 POST로 만들고, 있으면 PUT으로 통째로 바꾼다. 서버 ID가 붙은 경험을 돌려준다. 같은 key로 다시 만들면 먼저 만든 경험을 받는다 */
+export async function saveExperience(input: ExperienceInput, key: string = crypto.randomUUID()): Promise<Experience> {
   await requireMember();
-  if ((await getDataMode()) === "mock") return saveDemoExperience(input);
-  const saved = input.id === null ? await call<ServerExperience>(BASE, "POST", toServer(input)) : await call<ServerExperience>(itemPath(input.id), "PUT", toServer(input));
+  if ((await getDataMode()) === "mock") return saveDemoExperience(input, key);
+  const saved = input.id === null ? await call<ServerExperience>(BASE, "POST", toServer(input), { "Idempotency-Key": key }) : await call<ServerExperience>(itemPath(input.id), "PUT", toServer(input));
   return fromServer(saved);
 }
 

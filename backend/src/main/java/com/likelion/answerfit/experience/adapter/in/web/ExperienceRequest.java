@@ -21,11 +21,11 @@ public record ExperienceRequest(
 ) {
 
     /** 역량 행. id가 null이면 새 행이다 */
-    public record StoryRequest(Long id, List<String> tags, String content, String result) {
+    public record StoryRequest(Long id, List<String> keywords, String content, String result) {
     }
 
     ExperienceCommand toCommand() {
         return new ExperienceCommand(title, type, startedOn, endedOn, organization, role,
-                stories.stream().map(story -> new ExperienceCommand.Detail(story.id(), story.tags(), story.content(), story.result())).toList());
+                stories.stream().map(story -> new ExperienceCommand.Detail(story.id(), story.keywords(), story.content(), story.result())).toList());
     }
 }

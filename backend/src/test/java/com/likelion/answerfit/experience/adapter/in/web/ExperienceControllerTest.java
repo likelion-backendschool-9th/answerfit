@@ -45,7 +45,7 @@ class ExperienceControllerTest {
     private static final String PATH = "/api/v1/experiences";
     private static final String BODY = """
             {"title":"공모전","type":"CONTEST","startedOn":"2025-03-04","endedOn":null,"organization":"학교","role":"팀장",
-             "stories":[{"id":null,"tags":["협업"],"content":"역할 분담","result":"장려상"}]}
+             "stories":[{"id":null,"keywords":["협업"],"content":"역할 분담","result":"장려상"}]}
             """;
 
     @Autowired
@@ -83,21 +83,21 @@ class ExperienceControllerTest {
                 .andExpect(jsonPath("$.data[0].endedOn").isEmpty())
                 .andExpect(jsonPath("$.data[0].organization").value("학교"))
                 .andExpect(jsonPath("$.data[0].stories[0].id").value(10))
-                .andExpect(jsonPath("$.data[0].stories[0].tags[0]").value("협업"))
+                .andExpect(jsonPath("$.data[0].stories[0].keywords[0]").value("협업"))
                 .andExpect(jsonPath("$.data[0].stories[0].result").value("장려상"));
     }
 
     @Test
     void 만들면_201과_서버_ID가_붙은_경험을_준다() throws Exception {
-        when(experiences.create(eq(7L), any())).thenReturn(saved());
+        when(experiences.create(eq(7L), any(), any())).thenReturn(saved());
 
-        mvc.perform(json(post(PATH), BODY))
+        mvc.perform(json(post(PATH), BODY).header("Idempotency-Key", "key-1"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.id").value(1))
                 .andExpect(jsonPath("$.data.stories[0].id").value(10));
 
         ArgumentCaptor<ExperienceCommand> command = ArgumentCaptor.forClass(ExperienceCommand.class);
-        verify(experiences).create(eq(7L), command.capture());
+        verify(experiences).create(eq(7L), command.capture(), eq("key-1"));
         assertThat(command.getValue().details()).containsExactly(new ExperienceCommand.Detail(null, List.of("협업"), "역할 분담", "장려상"));
     }
 
@@ -137,7 +137,7 @@ class ExperienceControllerTest {
 
     @Test
     void 도메인_규칙을_어기면_400이고_이유를_detail에_담는다() throws Exception {
-        when(experiences.create(eq(7L), any())).thenThrow(new InvalidExperienceException("종료일은 시작일 이후여야 합니다."));
+        when(experiences.create(eq(7L), any(), any())).thenThrow(new InvalidExperienceException("종료일은 시작일 이후여야 합니다."));
 
         mvc.perform(json(post(PATH), BODY))
                 .andExpect(status().isBadRequest())

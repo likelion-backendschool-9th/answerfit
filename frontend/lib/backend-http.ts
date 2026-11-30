@@ -23,14 +23,14 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: string; body?: object | FormData; token?: string; responseFormat?: ApiResponseFormat };
+type Options = { method?: string; body?: object | FormData; token?: string; headers?: Record<string, string>; responseFormat?: ApiResponseFormat };
 
 /** 백엔드 호출. 성공하면 ApiResponse의 data를 돌려준다(docs/api-response.md) */
-export async function callBackend<T>(path: string, { method = "GET", body, token, responseFormat = "envelope" }: Options = {}): Promise<T> {
+export async function callBackend<T>(path: string, { method = "GET", body, token, headers: extra, responseFormat = "envelope" }: Options = {}): Promise<T> {
   const base = process.env.BACKEND_URL;
   if (!base) throw new ApiNotConnectedError(path);
 
-  const headers = new Headers({ Accept: "application/json" });
+  const headers = new Headers({ ...extra, Accept: "application/json" });
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const isForm = body instanceof FormData;
   if (body && !isForm) headers.set("Content-Type", "application/json");

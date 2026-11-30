@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,8 +34,12 @@ public class ExperienceController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<ExperienceResponse> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ExperienceRequest request) {
-        return ApiResponse.ok(ExperienceResponse.from(experienceUseCase.create(userId(jwt), request.toCommand())));
+    public ApiResponse<ExperienceResponse> create(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody ExperienceRequest request
+    ) {
+        return ApiResponse.ok(ExperienceResponse.from(experienceUseCase.create(userId(jwt), request.toCommand(), idempotencyKey)));
     }
 
     @PutMapping("/{id}")

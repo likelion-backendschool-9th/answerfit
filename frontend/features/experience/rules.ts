@@ -3,37 +3,32 @@ import { ACTIVITY_TYPES, type ActivityType, type Experience, type ExperienceInpu
 export const ACTIVITY_LABEL: Record<ActivityType, string> = { PROJECT: "프로젝트", INTERN: "인턴", PART_TIME: "아르바이트", CLUB: "동아리", CONTEST: "공모전·대회", ETC: "기타" };
 
 /** 공기업은 NCS 직업기초능력 10개, 사기업은 채용 공고에 자주 나오는 역량 10개다 */
-export const TAG_GROUPS = {
+export const KEYWORD_GROUPS = {
   공기업: ["의사소통능력", "수리능력", "문제해결능력", "자기개발능력", "자원관리능력", "대인관계능력", "정보능력", "기술능력", "조직이해능력", "직업윤리"],
   사기업: ["도전정신", "책임감", "협업", "리더십", "소통", "창의성", "전문성", "고객지향", "주도성", "분석력"],
 } as const;
-const PRESET_TAGS: readonly string[] = [...TAG_GROUPS.공기업, ...TAG_GROUPS.사기업];
+const PRESET_KEYWORDS: readonly string[] = [...KEYWORD_GROUPS.공기업, ...KEYWORD_GROUPS.사기업];
 
 export const TITLE_MAX = 100;
-export const SHORT_MAX = 50;
+/** 소속·역할. 길이 제한은 모두 백엔드와 같다 */
+export const SHORT_MAX = 100;
 export const LONG_MAX = 5000;
-export const TAG_MAX = 20;
-export const TAGS_MAX = 20;
+export const KEYWORD_MAX = 20;
+export const KEYWORDS_MAX = 20;
 /** 한 경험을 나눠 쓸 수 있는 역량 행 수 */
 export const STORIES_MAX = 20;
 
-const tagsOf = (items: Experience[]) => items.flatMap(({ stories }) => stories.flatMap(({ tags }) => tags));
+const keywordsOf = (items: Experience[]) => items.flatMap(({ stories }) => stories.flatMap(({ keywords }) => keywords));
 
-/** 공기업·사기업 기본 태그가 아니라 회원이 직접 만든 태그인지. 화면은 점선 칩으로 구분한다 */
-export const isCustomTag = (tag: string) => !PRESET_TAGS.includes(tag);
+/** 공기업·사기업 기본 키워드가 아니라 회원이 직접 만든 키워드인지. 화면은 점선 칩으로 구분한다 */
+export const isCustomKeyword = (keyword: string) => !PRESET_KEYWORDS.includes(keyword);
 
-/** 회원이 직접 만든 태그. 쓰인 것만 가나다순으로 */
-export function myTags(tags: string[]) {
-  return [...new Set(tags)].filter(isCustomTag).sort((a, b) => a.localeCompare(b, "ko"));
+/** 회원이 직접 만든 키워드. 쓰인 것만 가나다순으로 */
+export function myKeywords(keywords: string[]) {
+  return [...new Set(keywords)].filter(isCustomKeyword).sort((a, b) => a.localeCompare(b, "ko"));
 }
 
-export const customTags = (items: Experience[]) => myTags(tagsOf(items));
-
-/** 공기업·사기업·내 태그 순서로, 쓰인 태그만 */
-export function usedTags(items: Experience[]) {
-  const used = new Set(tagsOf(items));
-  return [...PRESET_TAGS.filter((tag) => used.has(tag)), ...customTags(items)];
-}
+export const customKeywords = (items: Experience[]) => myKeywords(keywordsOf(items));
 
 export const formatDate = (date: string) => date.replaceAll("-", ".");
 
@@ -81,16 +76,17 @@ function isDate(value: unknown): value is string {
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+/** 길이를 넘어도 자르지 않는다. 저장은 경험 전체를 보내므로, 자르면 고치지 않은 값까지 덮어쓴다(길이는 experienceError가 막는다) */
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 /** null이면 새로 만든다 */
 const isId = (value: unknown): value is string | null => value === null || (typeof value === "string" && value.length > 0 && value.length <= 64);
-const cleanTags = (tags: string[]) => [...new Set(tags.map((tag) => tag.trim().slice(0, TAG_MAX)).filter(Boolean))].slice(0, TAGS_MAX);
+const cleanKeywords = (keywords: string[]) => [...new Set(keywords.map((keyword) => keyword.trim().slice(0, KEYWORD_MAX)).filter(Boolean))].slice(0, KEYWORDS_MAX);
 
 function toStory(value: unknown): ExperienceInput["stories"][number] | null {
   if (typeof value !== "object" || value === null) return null;
   const input = value as Record<string, unknown>;
-  if (!isId(input.id) || !Array.isArray(input.tags) || input.tags.length > TAGS_MAX || !input.tags.every((tag) => typeof tag === "string")) return null;
-  return { id: input.id, tags: cleanTags(input.tags as string[]), content: text(input.content, LONG_MAX), result: text(input.result, LONG_MAX) };
+  if (!isId(input.id) || !Array.isArray(input.keywords) || input.keywords.length > KEYWORDS_MAX || !input.keywords.every((keyword) => typeof keyword === "string")) return null;
+  return { id: input.id, keywords: cleanKeywords(input.keywords as string[]), content: text(input.content), result: text(input.result) };
 }
 
 /** 화면에서 받은 값을 저장 요청으로 고친다. 형식이 틀리면 null(서버 액션의 입구) */
@@ -110,28 +106,34 @@ export function toExperience(value: unknown): ExperienceInput | null {
     type: input.type as ActivityType | null,
     startedOn: input.startedOn as string | null,
     endedOn: input.endedOn as string | null,
-    organization: text(input.organization, SHORT_MAX),
-    role: text(input.role, SHORT_MAX),
+    organization: text(input.organization),
+    role: text(input.role),
     stories: stories as ExperienceInput["stories"],
   };
 }
 
-export const experienceError = (experience: ExperienceInput) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn);
+function lengthError({ organization, role, stories }: ExperienceInput) {
+  if (organization.length > SHORT_MAX || role.length > SHORT_MAX) return `소속과 역할은 ${SHORT_MAX}자까지 적을 수 있어요.`;
+  if (stories.some(({ content, result }) => content.length > LONG_MAX || result.length > LONG_MAX)) return `활동 내용과 성과는 ${LONG_MAX}자까지 적을 수 있어요.`;
+  return null;
+}
 
-export const emptyStory = (id: string): Story => ({ id, tags: [], content: "", result: "" });
+export const experienceError = (experience: ExperienceInput) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn) ?? lengthError(experience);
+
+export const emptyStory = (id: string): Story => ({ id, keywords: [], content: "", result: "" });
 
 export const emptyExperience = (id: string, storyId: string): Experience => ({ id, title: "", type: null, startedOn: null, endedOn: null, organization: "", role: "", stories: [emptyStory(storyId)] });
 
-export type ExperienceFilter = { type: ActivityType | null; tag: string; keyword: string };
+export type ExperienceFilter = { type: ActivityType | null; keyword: string; query: string };
 
-/** 구분·태그(어느 역량 행에든 달려 있으면)·검색어(제목·소속·역할·활동 내용·성과)로 경험을 거른다 */
-export function filterExperiences(items: Experience[], { type, tag, keyword }: ExperienceFilter): Experience[] {
-  const word = keyword.trim().toLowerCase();
+/** 구분·키워드(어느 역량 행에든 달려 있으면)·검색어(제목·소속·역할·활동 내용·성과)로 경험을 거른다 */
+export function filterExperiences(items: Experience[], { type, keyword, query }: ExperienceFilter): Experience[] {
+  const word = query.trim().toLowerCase();
   const has = (value: string) => value.toLowerCase().includes(word);
   return items.filter(
     (item) =>
       (!type || item.type === type) &&
-      (!tag || item.stories.some(({ tags }) => tags.includes(tag))) &&
+      (!keyword || item.stories.some(({ keywords }) => keywords.includes(keyword))) &&
       (!word || [item.title, item.organization, item.role].some(has) || item.stories.some(({ content, result }) => has(content) || has(result))),
   );
 }
@@ -155,7 +157,7 @@ function readPeriod(value: string) {
 
 /**
  * 엑셀·구글 시트에서 복사한 표(탭으로 나눈 줄)를 경험으로 읽는다.
- * 열 순서는 표와 같다: 제목, 구분, 기간, 소속, 역할, 역량 태그(쉼표), 활동 내용, 성과. 첫 줄이 "제목"으로 시작하면 머리글로 보고 건너뛴다.
+ * 열 순서는 표와 같다: 제목, 구분, 기간, 소속, 역할, 역량 키워드(쉼표), 활동 내용, 성과. 첫 줄이 "제목"으로 시작하면 머리글로 보고 건너뛴다.
  * 엑셀에서 병합한 셀을 복사하면 아래 줄의 제목이 비므로, 제목이 빈 줄은 바로 위 경험의 역량 행으로 붙인다. 붙일 경험이 없으면 건너뛰고 그 수를 돌려준다.
  * shortcut: 따옴표로 감싼 셀 안의 줄바꿈은 줄로 나뉜다. 여러 줄 성과를 붙여 넣는 요청이 오면 따옴표를 읽는다.
  */
@@ -165,8 +167,8 @@ export function parsePasted(pasted: string, newId: () => string) {
   const items: Experience[] = [];
   let skipped = 0;
   for (const line of lines) {
-    const [title = "", type = "", period = "", organization = "", role = "", tags = "", content = "", result = ""] = line.split("\t").map((cell) => cell.trim());
-    const story = { id: newId(), tags: cleanTags(tags.split(",")), content: content.slice(0, LONG_MAX), result: result.slice(0, LONG_MAX) };
+    const [title = "", type = "", period = "", organization = "", role = "", keywords = "", content = "", result = ""] = line.split("\t").map((cell) => cell.trim());
+    const story = { id: newId(), keywords: cleanKeywords(keywords.split(",")), content: content.slice(0, LONG_MAX), result: result.slice(0, LONG_MAX) };
     const previous = items.at(-1);
     if (!title.trim() && previous && previous.stories.length < STORIES_MAX) {
       previous.stories.push(story);

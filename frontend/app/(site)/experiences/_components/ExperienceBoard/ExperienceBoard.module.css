@@ -101,8 +101,8 @@
   outline-offset: -2px;
 }
 
-/* 시트 탭과 상태 표시줄: 엑셀 아래쪽 띠 */
-.sheetBar {
+/* 상태 표시줄: 엑셀 아래쪽 띠 */
+.statusBar {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
@@ -115,44 +115,15 @@
   line-height: var(--leading-xs);
 }
 
-.tabs {
-  display: flex;
-  padding-left: var(--space-6);
-}
-
-.tab {
-  margin-top: -1px;
-  padding: 0 var(--space-5);
-  border: 0;
-  border-top: 2px solid transparent;
-  border-right: 1px solid var(--color-border);
-  background: none;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tab:first-child {
-  border-left: 1px solid var(--color-border);
-}
-
-.tab:hover {
-  color: var(--color-text);
-}
-
-.tab[aria-selected="true"] {
-  border-top-color: var(--color-accent);
-  background: var(--color-surface);
-  color: var(--color-accent);
-  font-weight: 700;
-}
-
 .status,
 .hint {
   display: flex;
   align-items: center;
   color: var(--color-text-muted);
+}
+
+.status {
+  padding-left: var(--space-6);
 }
 
 .hint {
@@ -194,7 +165,7 @@
   cursor: pointer;
 }
 
-/* 모바일은 표 대신 카드 목록. 시트 탭은 목록 위로 올린다 */
+/* 모바일은 표 대신 카드 목록. 상태 표시줄은 목록 위로 올린다 */
 .desktop,
 .segments,
 .hint {
@@ -226,12 +197,8 @@
     padding-inline: var(--space-5);
   }
 
-  .sheetBar {
+  .statusBar {
     order: -1;
-  }
-
-  .tabs {
-    padding-left: var(--space-5);
   }
 
   .status {

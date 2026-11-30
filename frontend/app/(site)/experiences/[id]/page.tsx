@@ -6,7 +6,7 @@ import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { getExperiences } from "@/features/experience/api";
-import { customTags, isNewId } from "@/features/experience/rules";
+import { customKeywords, isNewId } from "@/features/experience/rules";
 import { requireMember } from "@/features/session/guard";
 import { ExperienceDetail } from "../_components/ExperienceDetail/ExperienceDetail";
 import styles from "./page.module.css";
@@ -42,7 +42,7 @@ async function Detail({ params }: Props) {
   return (
     <>
       <div className={styles.form}>
-        <ExperienceDetail id={id} experience={experience} custom={customTags(items)} />
+        <ExperienceDetail id={id} experience={experience} custom={customKeywords(items)} />
       </div>
     </>
   );

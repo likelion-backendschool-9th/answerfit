@@ -8,7 +8,7 @@ export type ActivityType = (typeof ACTIVITY_TYPES)[number];
  */
 export type Story = {
   id: string;
-  tags: string[];
+  keywords: string[];
   /** 활동 내용(상황·과제·행동) */
   content: string;
   result: string;
@@ -32,8 +32,8 @@ export type Experience = {
 /** 저장 요청. id가 null이면 새로 만든다(경험은 POST, 역량 행은 새 행) */
 export type ExperienceInput = Omit<Experience, "id" | "stories"> & { id: string | null; stories: (Omit<Story, "id"> & { id: string | null })[] };
 
-/** 표의 열. 태그·활동 내용·성과는 역량 행(stories)에서 모아 보여 준다 */
-export type Column = "title" | "type" | "period" | "organization" | "role" | "tags" | "content" | "result";
+/** 표의 열. 키워드·활동 내용·성과는 역량 행(stories)에서 모아 보여 준다 */
+export type Column = "title" | "type" | "period" | "organization" | "role" | "keywords" | "content" | "result";
 
 /** 셀 하나를 고칠 때 바뀌는 값 */
 export type Patch = Partial<Omit<Experience, "id">>;
