@@ -28,11 +28,20 @@ import com.likelion.answerfit.global.exception.ErrorResponse;
 import com.likelion.answerfit.global.exception.GlobalExceptionHandler;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 
 /** 관리자 업무 오류와 MVC 오류는 공통 envelope로 반환한다. */
+@Slf4j
 @RestControllerAdvice(basePackages = "com.likelion.answerfit.question.admin")
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class AdminQuestionExceptionHandler extends GlobalExceptionHandler {
+
+    @ExceptionHandler(AdminQuestionValidationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInput(AdminQuestionValidationException exception, HttpServletRequest request) {
+        ErrorResponse error = new ErrorResponse(request.getRequestURI(), ErrorCode.INVALID_INPUT,
+                exception.getMessage(), Map.of(exception.getField(), exception.getMessage()));
+        return ResponseEntity.status(ErrorCode.INVALID_INPUT.getHttpStatus()).body(ApiResponse.fail(error));
+    }
 
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<ApiResponse<Void>> handleConcurrentChange(
@@ -58,6 +67,7 @@ public class AdminQuestionExceptionHandler extends GlobalExceptionHandler {
             HandlerMethodValidationException exception, HttpHeaders headers, HttpStatusCode status,
             WebRequest request) {
         if (exception.isForReturnValue()) {
+            log.error("관리자 API 반환값 검증 실패: {}", ((ServletWebRequest) request).getRequest().getRequestURI(), exception);
             return errorResponse(ErrorCode.SERVER_ERROR, null, headers, request);
         }
         Map<String, String> errors = new LinkedHashMap<>();
