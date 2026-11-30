@@ -1,4 +1,4 @@
-package com.likelion.answerfit.question.admin.application.exception;
+package com.likelion.answerfit.question.admin.adapter.in.web;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;

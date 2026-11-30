@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.likelion.answerfit.global.exception.CustomException;
+import com.likelion.answerfit.question.admin.domain.AdminQuestionRules;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionInput;
 import com.likelion.answerfit.question.entity.Category;
@@ -133,7 +133,7 @@ class AdminQuestionInputTest {
     }
 
     private void rejects(Runnable call, ErrorCode code) {
-        assertThatThrownBy(call::run).isInstanceOfSatisfying(CustomException.class,
-                exception -> assertThat(exception.getErrorCode()).isEqualTo(code));
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(AdminQuestionRules.RuleViolation.class,
+                exception -> assertThat(exception.kind().name()).isEqualTo(code.name()));
     }
 }

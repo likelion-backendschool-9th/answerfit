@@ -1,6 +1,5 @@
 package com.likelion.answerfit.question.admin.adapter.in.web;
 
-import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -27,6 +26,7 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.ErrorResponse;
 import com.likelion.answerfit.global.exception.GlobalExceptionHandler;
+import com.likelion.answerfit.question.admin.domain.AdminQuestionRules;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +42,22 @@ public class AdminQuestionExceptionHandler extends GlobalExceptionHandler {
         ErrorResponse error = new ErrorResponse(request.getRequestURI(), ErrorCode.INVALID_INPUT,
                 exception.getMessage(), Map.of(exception.getField(), exception.getMessage()));
         return ResponseEntity.status(ErrorCode.INVALID_INPUT.getHttpStatus()).body(ApiResponse.fail(error));
+    }
+
+    @ExceptionHandler(AdminQuestionRules.RuleViolation.class)
+    public ResponseEntity<ApiResponse<Void>> handleRuleViolation(AdminQuestionRules.RuleViolation exception, HttpServletRequest request) {
+        if (exception.kind() == AdminQuestionRules.Kind.INVALID_INPUT) {
+            ErrorResponse error = new ErrorResponse(request.getRequestURI(), ErrorCode.INVALID_INPUT,
+                    exception.getMessage(), Map.of(exception.field(), exception.getMessage()));
+            return ResponseEntity.status(ErrorCode.INVALID_INPUT.getHttpStatus()).body(ApiResponse.fail(error));
+        }
+        ErrorCode code = switch (exception.kind()) {
+            case ADMIN_INVALID_CATEGORY -> ErrorCode.ADMIN_INVALID_CATEGORY;
+            case ADMIN_INVALID_REPORT_SELECTION -> ErrorCode.ADMIN_INVALID_REPORT_SELECTION;
+            case ADMIN_REVISION_CONFLICT -> ErrorCode.ADMIN_REVISION_CONFLICT;
+            case INVALID_INPUT -> throw new IllegalStateException("입력 오류는 앞에서 처리합니다.");
+        };
+        return handleCustomException(new CustomException(code), request);
     }
 
     @ExceptionHandler(PessimisticLockingFailureException.class)

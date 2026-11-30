@@ -44,7 +44,8 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.GlobalExceptionHandler;
 import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionExceptionHandler;
-import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
+import com.likelion.answerfit.question.admin.domain.AdminQuestionRules;
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionValidationException;
 import com.likelion.answerfit.question.controller.CategoryController;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
@@ -158,6 +159,15 @@ class AdminQuestionExceptionHandlerTest {
     }
 
     @Test
+    void 도메인_규칙을_직접_호출해도_기존_HTTP_업무_오류로_변환한다() throws Exception {
+        expectError(get("/test/admin-errors/domain/category"), ErrorCode.ADMIN_INVALID_CATEGORY);
+        expectError(get("/test/admin-errors/domain/report"), ErrorCode.ADMIN_INVALID_REPORT_SELECTION);
+        expectError(get("/test/admin-errors/domain/revision"), ErrorCode.ADMIN_REVISION_CONFLICT);
+        expectError(get("/test/admin-errors/domain/input"), ErrorCode.INVALID_INPUT)
+                .andExpect(jsonPath("$.error.validationErrors.content").value("질문은 10~200자로 입력해 주세요."));
+    }
+
+    @Test
     void 컨트롤러_인증과_인가_실패도_공통_envelope다() throws Exception {
         expectError(get("/test/admin-errors/unauthenticated"), ErrorCode.UNAUTHORIZED);
         expectError(get("/test/admin-errors/denied"), ErrorCode.FORBIDDEN);
@@ -212,6 +222,17 @@ class AdminQuestionExceptionHandlerTest {
         @GetMapping("/input")
         public void input() {
             com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionInput.content(" ");
+        }
+
+        @GetMapping("/domain/{kind}")
+        public void domainRule(@PathVariable("kind") String kind) {
+            switch (kind) {
+                case "category" -> AdminQuestionRules.requireCategory(AdminQuestionRules.Major.CS, null);
+                case "report" -> AdminQuestionRules.reportIds(1L, java.util.List.of(2L));
+                case "revision" -> AdminQuestionRules.requireRevision(1, 0L);
+                case "input" -> AdminQuestionRules.content("");
+                default -> throw new IllegalArgumentException(kind);
+            }
         }
 
         @GetMapping("/query")
