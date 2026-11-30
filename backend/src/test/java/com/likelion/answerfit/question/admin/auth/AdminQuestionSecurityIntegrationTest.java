@@ -39,14 +39,15 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.likelion.answerfit.auth.jwt.TokenService;
+import com.likelion.answerfit.auth.adapter.out.token.JwtTokenAdapter;
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.User;
-import com.likelion.answerfit.user.repository.UserRepository;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.adapter.out.persistence.entity.UserJpaEntity;
+import com.likelion.answerfit.user.adapter.out.persistence.repository.UserJpaRepository;
 
 import jakarta.persistence.EntityManager;
 
@@ -66,13 +67,13 @@ class AdminQuestionSecurityIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private UserRepository userRepository;
+    private UserJpaRepository userRepository;
 
     @Autowired
     private EntityManager entityManager;
 
     @Autowired
-    private TokenService tokenService;
+    private JwtTokenAdapter tokenService;
 
     @Autowired
     private JwtEncoder jwtEncoder;
@@ -86,8 +87,8 @@ class AdminQuestionSecurityIntegrationTest {
     @ParameterizedTest
     @EnumSource(Endpoint.class)
     void 일반_회원은_ADMIN_클레임과_임의_신원을_보내도_모든_진입점에서_403이다(Endpoint endpoint) throws Exception {
-        User member = user("member", Role.USER);
-        String token = signedToken(member.getId().toString(), TokenService.ISSUER, "ADMIN", false);
+        UserJpaEntity member = user("member", Role.USER);
+        String token = signedToken(member.getId().toString(), JwtTokenAdapter.ISSUER, "ADMIN", false);
         flushAndClear();
 
         mockMvc.perform(bearer(endpoint, token)
@@ -107,8 +108,8 @@ class AdminQuestionSecurityIntegrationTest {
     @ParameterizedTest
     @EnumSource(Endpoint.class)
     void DB의_정상_관리자는_USER_클레임이어도_모든_진입점의_인가를_통과한다(Endpoint endpoint) throws Exception {
-        User admin = user("admin", Role.ADMIN);
-        String token = signedToken(admin.getId().toString(), TokenService.ISSUER, "USER", false);
+        UserJpaEntity admin = user("admin", Role.ADMIN);
+        String token = signedToken(admin.getId().toString(), JwtTokenAdapter.ISSUER, "USER", false);
         flushAndClear();
 
         assertAllowed(endpoint, token, admin.getId());
@@ -117,9 +118,11 @@ class AdminQuestionSecurityIntegrationTest {
     @ParameterizedTest
     @EnumSource(Endpoint.class)
     void 발급_후_정지된_관리자는_모든_진입점에서_현재_DB_상태로_403이다(Endpoint endpoint) throws Exception {
-        User admin = user("suspended", Role.ADMIN);
-        String token = tokenService.issue(admin);
-        admin.suspend("관리자 이용 정지");
+        UserJpaEntity admin = user("suspended", Role.ADMIN);
+        String token = tokenService.issue(admin.getId(), admin.getRole());
+        User suspended = admin.toDomain();
+        suspended.suspend("관리자 이용 정지");
+        admin.apply(suspended);
         flushAndClear();
 
         assertDenied(endpoint, token, ErrorCode.FORBIDDEN);
@@ -128,9 +131,11 @@ class AdminQuestionSecurityIntegrationTest {
     @ParameterizedTest
     @EnumSource(Endpoint.class)
     void 발급_후_탈퇴한_관리자는_모든_진입점에서_401이다(Endpoint endpoint) throws Exception {
-        User admin = user("withdrawn", Role.ADMIN);
-        String token = tokenService.issue(admin);
-        admin.delete();
+        UserJpaEntity admin = user("withdrawn", Role.ADMIN);
+        String token = tokenService.issue(admin.getId(), admin.getRole());
+        User deleted = admin.toDomain();
+        deleted.delete();
+        admin.apply(deleted);
         flushAndClear();
 
         assertDenied(endpoint, token, ErrorCode.UNAUTHORIZED);
@@ -138,8 +143,8 @@ class AdminQuestionSecurityIntegrationTest {
 
     @Test
     void 같은_JWT로도_DB의_권한_승격과_강등을_즉시_반영한다() throws Exception {
-        User member = user("role-change", Role.USER);
-        String token = tokenService.issue(member);
+        UserJpaEntity member = user("role-change", Role.USER);
+        String token = tokenService.issue(member.getId(), member.getRole());
         flushAndClear();
 
         for (Endpoint endpoint : Endpoint.values()) {
@@ -160,9 +165,9 @@ class AdminQuestionSecurityIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"EXPIRED", "WRONG_ISSUER", "FORGED_SIGNATURE"})
     void 유효하지_않은_서명이나_클레임은_관리자_인가_전에_401이다(String scenario) throws Exception {
-        User admin = user("invalid-token", Role.ADMIN);
+        UserJpaEntity admin = user("invalid-token", Role.ADMIN);
         String token = signedToken(admin.getId().toString(),
-                scenario.equals("WRONG_ISSUER") ? "other-service" : TokenService.ISSUER,
+                scenario.equals("WRONG_ISSUER") ? "other-service" : JwtTokenAdapter.ISSUER,
                 "ADMIN", scenario.equals("EXPIRED"));
         if (scenario.equals("FORGED_SIGNATURE")) {
             String[] sections = token.split("\\.");
@@ -178,15 +183,15 @@ class AdminQuestionSecurityIntegrationTest {
 
     @Test
     void 존재하지_않는_회원의_유효한_서명도_401이다() throws Exception {
-        String token = signedToken(Long.toString(Long.MAX_VALUE), TokenService.ISSUER, "ADMIN", false);
+        String token = signedToken(Long.toString(Long.MAX_VALUE), JwtTokenAdapter.ISSUER, "ADMIN", false);
 
         assertDenied(Endpoint.LIST, token, ErrorCode.UNAUTHORIZED);
     }
 
     @Test
     void 관리자_인가를_추가해도_회원_envelope와_사용자_문제은행_flat_계약은_유지한다() throws Exception {
-        User admin = user("compatibility", Role.ADMIN);
-        String token = tokenService.issue(admin);
+        UserJpaEntity admin = user("compatibility", Role.ADMIN);
+        String token = tokenService.issue(admin.getId(), admin.getRole());
         flushAndClear();
 
         mockMvc.perform(get("/api/v1/members/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -228,8 +233,8 @@ class AdminQuestionSecurityIntegrationTest {
                 .andExpect(jsonPath("$.error").isEmpty());
     }
 
-    private User user(String label, Role role) {
-        User user = userRepository.saveAndFlush(User.createSocial("admin-security-" + label + "@example.com", "회원" + label));
+    private UserJpaEntity user(String label, Role role) {
+        UserJpaEntity user = userRepository.saveAndFlush(UserJpaEntity.from(User.createSocial("admin-security-" + label + "@example.com", "회원" + label)));
         if (role == Role.ADMIN) {
             changeRole(user.getId(), role);
             return userRepository.findById(user.getId()).orElseThrow();
@@ -238,7 +243,7 @@ class AdminQuestionSecurityIntegrationTest {
     }
 
     private void changeRole(Long userId, Role role) {
-        entityManager.createQuery("update User u set u.role = :role where u.id = :id")
+        entityManager.createQuery("update UserJpaEntity u set u.role = :role where u.id = :id")
                 .setParameter("role", role).setParameter("id", userId).executeUpdate();
         flushAndClear();
     }
