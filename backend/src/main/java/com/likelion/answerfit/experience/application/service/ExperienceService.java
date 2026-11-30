@@ -1,0 +1,60 @@
+package com.likelion.answerfit.experience.application.service;
+
+import com.likelion.answerfit.experience.application.exception.ExperienceNotFoundException;
+import com.likelion.answerfit.experience.application.port.in.ExperienceCommand;
+import com.likelion.answerfit.experience.application.port.in.ExperienceUseCase;
+import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
+import com.likelion.answerfit.experience.domain.model.Experience;
+import com.likelion.answerfit.experience.domain.model.Experience.Profile;
+import com.likelion.answerfit.experience.domain.model.ExperienceDetail;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ExperienceService implements ExperienceUseCase {
+
+    private final ExperiencePort experiencePort;
+
+    @Override
+    public List<Experience> list(Long userId) {
+        return experiencePort.findAllByUserId(userId);
+    }
+
+    @Override
+    @Transactional
+    public Experience create(Long userId, ExperienceCommand command) {
+        return experiencePort.save(Experience.create(userId, profileOf(command), detailsOf(command)));
+    }
+
+    @Override
+    @Transactional
+    public Experience update(Long userId, Long experienceId, ExperienceCommand command) {
+        Experience experience = find(userId, experienceId);
+        experience.update(profileOf(command), detailsOf(command));
+        return experiencePort.save(experience);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long userId, Long experienceId) {
+        experiencePort.delete(find(userId, experienceId));
+    }
+
+    private Experience find(Long userId, Long experienceId) {
+        return experiencePort.findByIdAndUserId(experienceId, userId).orElseThrow(ExperienceNotFoundException::new);
+    }
+
+    private static Profile profileOf(ExperienceCommand command) {
+        return new Profile(command.title(), command.type(), command.startedOn(), command.endedOn(), command.organization(), command.role());
+    }
+
+    private static List<ExperienceDetail> detailsOf(ExperienceCommand command) {
+        return command.details() == null ? List.of() : command.details().stream()
+                .map(detail -> ExperienceDetail.of(detail.id(), detail.tags(), detail.content(), detail.performance()))
+                .toList();
+    }
+}

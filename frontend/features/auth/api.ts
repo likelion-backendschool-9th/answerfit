@@ -7,7 +7,7 @@ import { getDataMode, isSwitchable } from "@/demo/mode";
 import { safeNextPath } from "@/lib/next-path";
 import { endSession, startSession } from "@/features/session/session";
 import { ApiError, ApiNotConnectedError, callBackend } from "@/lib/backend-http";
-import { encodeKakaoCookie, encodeNotice, isSocialLoginError, KAKAO_CALLBACK_PATH, socialErrorOf, kakaoAuthorizeUrl, kakaoRedirectUri, noticeFor, readKakaoCallback, SOCIAL_LOGIN_MESSAGES, type SocialLoginError } from "./kakao";
+import { encodeNotice, encodeSocialLoginCookie, isSocialLoginError, noticeFor, readSocialCallback, SOCIAL_LOGIN_MESSAGES, SOCIAL_LOGIN_PROVIDERS, socialAuthorizeUrl, socialCallbackPath, socialErrorOf, socialLoginMessage, socialRedirectUri, type SocialLoginError } from "./social";
 import type { LoginInput, SignupInput, SocialProvider } from "./types";
 
 type TokenResponse = { accessToken: string };
@@ -37,7 +37,7 @@ export async function login({ email, password, remember }: LoginInput): Promise<
   }
 }
 
-/** 목업은 바로 로그인한다. 실제 카카오 로그인은 카카오 동의 화면 주소를 돌려준다 */
+/** 목업은 바로 로그인한다. 실제 소셜 로그인은 제공자의 동의 화면 주소를 돌려준다 */
 export async function loginWithSocial(provider: SocialProvider, next: unknown): Promise<string | undefined> {
   if ((await getDataMode()) === "mock") {
     const member = demoSocialMember();
@@ -45,50 +45,52 @@ export async function loginWithSocial(provider: SocialProvider, next: unknown): 
     await startSession({ demo: member }, false);
     return undefined;
   }
-  if (provider !== "kakao") throw new ApiNotConnectedError(`/api/v1/auth/social/${provider}`);
-  return startKakaoLogin(safeNextPath(next));
+  return startSocialLogin(provider, safeNextPath(next));
 }
 
-const KAKAO_COOKIE = "kakao-login";
+const SOCIAL_COOKIE = "social-login";
 const NOTICE_COOKIE = "login-notice";
 // http로 여는 로컬·테스트 서버만 secure를 끈다. 환경을 모르면 운영으로 본다
 const cookieBase = () => ({ httpOnly: true, sameSite: "lax" as const, secure: !isSwitchable() });
 
-function kakaoConfig() {
-  const clientId = process.env.KAKAO_CLIENT_ID;
+function socialConfig(provider: SocialProvider) {
+  const clientId = process.env[SOCIAL_LOGIN_PROVIDERS[provider].clientIdEnv];
   const siteUrl = process.env.SITE_URL;
-  if (!clientId || !siteUrl) throw new ApiError(503, "KAKAO_NOT_CONFIGURED", SOCIAL_LOGIN_MESSAGES.KAKAO_NOT_CONFIGURED);
-  return { clientId, redirectUri: kakaoRedirectUri(siteUrl) };
+  if (!clientId || !siteUrl) throw new ApiError(503, "SOCIAL_NOT_CONFIGURED", socialLoginMessage("SOCIAL_NOT_CONFIGURED", provider) ?? SOCIAL_LOGIN_MESSAGES.SOCIAL_NOT_CONFIGURED);
+  return { clientId, redirectUri: socialRedirectUri(provider, siteUrl) };
 }
 
-/** state를 쿠키에 남기고 카카오 동의 화면 주소를 만든다. 쿠키는 콜백 주소에만 보낸다 */
-async function startKakaoLogin(next: string) {
-  const { clientId, redirectUri } = kakaoConfig();
+/** state를 쿠키에 남기고 동의 화면 주소를 만든다. 쿠키는 그 제공자의 콜백 주소에만 보낸다 */
+async function startSocialLogin(provider: SocialProvider, next: string) {
+  const { clientId, redirectUri } = socialConfig(provider);
   const state = randomUUID();
-  (await cookies()).set(KAKAO_COOKIE, encodeKakaoCookie({ state, next }), { ...cookieBase(), path: KAKAO_CALLBACK_PATH, maxAge: 60 * 10 });
-  return kakaoAuthorizeUrl({ clientId, redirectUri, state });
+  (await cookies()).set(SOCIAL_COOKIE, encodeSocialLoginCookie({ state, next }), { ...cookieBase(), path: socialCallbackPath(provider), maxAge: 60 * 10 });
+  return socialAuthorizeUrl(provider, { clientId, redirectUri, state });
 }
 
-export type KakaoLoginResult = { ok: true; next: string } | { ok: false; error: SocialLoginError; next: string };
+export type SocialLoginResult = { ok: true; next: string } | { ok: false; error: SocialLoginError; next: string };
 
 /** 콜백에서 부른다. 실패하면 로그인 화면이 보일 안내를 쿠키로 남긴다 */
-export async function finishKakaoLogin(params: URLSearchParams): Promise<KakaoLoginResult> {
+export async function finishSocialLogin(provider: SocialProvider, params: URLSearchParams): Promise<SocialLoginResult> {
   const jar = await cookies();
-  const callback = readKakaoCallback(params, jar.get(KAKAO_COOKIE)?.value);
-  jar.delete({ name: KAKAO_COOKIE, path: KAKAO_CALLBACK_PATH });
-  if (!callback.ok) return callback;
+  const path = socialCallbackPath(provider);
+  const callback = readSocialCallback(params, jar.get(SOCIAL_COOKIE)?.value);
+  jar.delete({ name: SOCIAL_COOKIE, path });
+  // 정지 사유처럼 백엔드가 쓴 문장이나 제공자 이름이 들어간 문장은 주소에 넣지 않고 짧은 쿠키로 넘긴다
+  const fail = (error: SocialLoginError, message = socialLoginMessage(error, provider)): SocialLoginResult => {
+    if (message) jar.set(NOTICE_COOKIE, encodeNotice(error, message), { ...cookieBase(), path: "/login", maxAge: 60 });
+    return { ok: false, error, next: callback.next };
+  };
+  if (!callback.ok) return fail(callback.error);
   try {
-    const { redirectUri } = kakaoConfig();
-    const { accessToken } = await callBackend<TokenResponse>("/api/v1/auth/social/kakao", { method: "POST", body: { code: callback.code, redirectUri } });
+    const { redirectUri } = socialConfig(provider);
+    const { accessToken } = await callBackend<TokenResponse>(`/api/v1/auth/social/${provider}`, { method: "POST", body: { code: callback.code, redirectUri } });
     await startSession({ accessToken }, false);
     return { ok: true, next: callback.next };
   } catch (error) {
-    if (error instanceof ApiNotConnectedError) return { ok: false, error: "API_NOT_CONNECTED", next: callback.next };
+    if (error instanceof ApiNotConnectedError) return fail("API_NOT_CONNECTED");
     if (!(error instanceof ApiError)) throw error;
-    const code = socialErrorOf(error.code);
-    // 정지 사유처럼 백엔드가 쓴 문장은 주소에 넣지 않고 짧은 쿠키로 넘긴다
-    jar.set(NOTICE_COOKIE, encodeNotice(code, error.message), { ...cookieBase(), path: "/login", maxAge: 60 });
-    return { ok: false, error: code, next: callback.next };
+    return fail(socialErrorOf(error.code), error.message);
   }
 }
 
