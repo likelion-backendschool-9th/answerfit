@@ -8,8 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.MemberView;
 import com.likelion.answerfit.user.application.port.out.UserPort;
-import com.likelion.answerfit.user.domain.model.User;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,12 +21,12 @@ public class MemberService implements MemberUseCase {
     private final UserPort userPort;
 
     @Override
-    public User getMe(Long userId) {
-        return userPort.findActiveById(userId).orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+    public MemberView getMe(Long userId) {
+        return findActiveMember(userId).orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
     }
 
     @Override
-    public Optional<User> findActiveMember(Long userId) {
-        return userPort.findActiveById(userId);
+    public Optional<MemberView> findActiveMember(Long userId) {
+        return userPort.findActiveById(userId).map(MemberView::from);
     }
 }

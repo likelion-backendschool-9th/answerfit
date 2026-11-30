@@ -1,5 +1,8 @@
 package com.likelion.answerfit.auth.adapter.in.web;
 
+import java.util.Arrays;
+import java.util.Locale;
+
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,10 +30,16 @@ public class AuthController {
     @PostMapping("/social/{provider}")
     public ApiResponse<TokenResponse> loginWithSocial(
             @PathVariable String provider, @Valid @RequestBody SocialLoginRequest request) {
-        SocialProvider socialProvider = SocialProvider.fromPath(provider)
-                .orElseThrow(() -> new CustomException(ErrorCode.API_NOT_FOUND));
         String accessToken = socialLoginUseCase.loginOrSignUp(
-                new SocialLoginCommand(socialProvider, request.code(), request.redirectUri()));
+                new SocialLoginCommand(providerOf(provider), request.code(), request.redirectUri()));
         return ApiResponse.ok(new TokenResponse(accessToken));
+    }
+
+    /** 경로의 제공자 이름(`kakao`, `google`, `github`)을 바꾼다. 모르는 이름은 없는 API로 본다 */
+    private static SocialProvider providerOf(String path) {
+        return Arrays.stream(SocialProvider.values())
+                .filter(provider -> provider.name().toLowerCase(Locale.ROOT).equals(path))
+                .findFirst()
+                .orElseThrow(() -> new CustomException(ErrorCode.API_NOT_FOUND));
     }
 }

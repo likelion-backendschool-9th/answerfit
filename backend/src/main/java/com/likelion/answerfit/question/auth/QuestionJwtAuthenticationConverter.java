@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
-import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.application.port.in.MemberView;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,15 +25,15 @@ public class QuestionJwtAuthenticationConverter implements Converter<Jwt, Abstra
     @Transactional(readOnly = true)
     public AbstractAuthenticationToken convert(Jwt jwt) {
         Long userId = readUserId(jwt.getSubject());
-        User user = memberUseCase.findActiveMember(userId)
+        MemberView member = memberUseCase.findActiveMember(userId)
                 .orElseThrow(QuestionJwtAuthenticationConverter::invalidToken);
-        if (user.getId() == null || !userId.equals(user.getId())
-                || user.getRole() == null || user.getStatus() == null || user.getDeletedAt() != null) {
+        if (member.id() == null || !userId.equals(member.id())
+                || member.role() == null || member.status() == null || member.deletedAt() != null) {
             throw invalidToken();
         }
         // role 클레임 대신 DB 값을 사용한다. 정지 상태는 질문의 기존 인증 경계가 403으로 처리한다.
         return new QuestionJwtAuthenticationToken(jwt, authoritiesConverter.convert(jwt),
-                user.getId(), user.getRole(), user.getStatus(), user.getDeletedAt());
+                member.id(), member.role(), member.status(), member.deletedAt());
     }
 
     private static Long readUserId(String subject) {
