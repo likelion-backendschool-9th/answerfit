@@ -39,10 +39,10 @@ import com.likelion.answerfit.question.entity.ReportReasonType;
 import com.likelion.answerfit.question.repository.CategoryRepository;
 import com.likelion.answerfit.question.repository.QuestionReportRepository;
 import com.likelion.answerfit.question.repository.QuestionRepository;
-import com.likelion.answerfit.user.adapter.out.persistence.entity.UserJpaEntity;
-import com.likelion.answerfit.user.adapter.out.persistence.repository.UserJpaRepository;
+import com.likelion.answerfit.user.application.port.in.SocialMemberUseCase;
+import com.likelion.answerfit.user.application.port.in.SocialSignupCommand;
 import com.likelion.answerfit.user.domain.model.Role;
-import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.domain.model.SocialProvider;
 import com.sun.net.httpserver.HttpServer;
 
 import tools.jackson.databind.ObjectMapper;
@@ -61,7 +61,7 @@ class AdminQuestionsIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
-    @Autowired private UserJpaRepository users;
+    @Autowired private SocialMemberUseCase users;
     @Autowired private QuestionRepository questions;
     @Autowired private CategoryRepository categories;
     @Autowired private QuestionReportRepository reports;
@@ -81,8 +81,8 @@ class AdminQuestionsIntegrationTest {
     @BeforeEach
     void prepare() {
         String unique = java.util.UUID.randomUUID().toString();
-        admin = member(unique + "-admin").getId();
-        member = member(unique + "-member").getId();
+        admin = createMember(unique + "-admin");
+        member = createMember(unique + "-member");
         jdbc.update("update users set role = 'ADMIN' where id = ?", admin);
         token = tokens.issue(admin, Role.USER);
         category = categories.saveAndFlush(Category.builder().major(QuestionMajor.CS).name(unique).build());
@@ -219,6 +219,49 @@ class AdminQuestionsIntegrationTest {
     }
 
     @Test
+    void 기존_답안과_키워드를_다시_보내면_버전과_생성_작업이_유지된다() throws Exception {
+        String id = createQuestion();
+        mvc.perform(auth(patch(QUESTIONS + "/" + id)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"action\":\"REGENERATE_ANSWER\"}")).andExpect(status().isOk());
+
+        String sameKeywords = "\"keywords\":[\" 운영체제 \",\"자료구조\",\"자료구조\"]";
+        mvc.perform(edit(id, "1", sameKeywords)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.modelAnswerStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data.revision").value("1"))
+                .andExpect(jsonPath("$.data.inputRevision").value("1"));
+        mvc.perform(edit(id, "1", "\"modelAnswer\":\"# 답안\"," + sameKeywords)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.modelAnswerStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data.revision").value("1"))
+                .andExpect(jsonPath("$.data.inputRevision").value("1"));
+
+        worker.runNext();
+        mvc.perform(auth(get(QUESTIONS).param("questionId", id))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].modelAnswer").value("HTTP AI 답안"))
+                .andExpect(jsonPath("$.data.items[0].modelAnswerStatus").value("DONE"));
+    }
+
+    @Test
+    void 힌트만_바뀌면_기존_답안을_수동_확정하지_않고_이전_생성_결과를_폐기한다() throws Exception {
+        String id = createQuestion();
+        mvc.perform(auth(patch(QUESTIONS + "/" + id)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"action\":\"REGENERATE_ANSWER\"}")).andExpect(status().isOk());
+
+        mvc.perform(edit(id, "1", "\"hint\":\"새 힌트\",\"modelAnswer\":\"# 답안\",\"keywords\":[\"운영체제\",\"자료구조\"]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.modelAnswerStatus").value("FAILED"))
+                .andExpect(jsonPath("$.data.revision").value("2"))
+                .andExpect(jsonPath("$.data.inputRevision").value("2"));
+
+        worker.runNext();
+        mvc.perform(auth(get(QUESTIONS).param("questionId", id))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].modelAnswer").value("# 답안"))
+                .andExpect(jsonPath("$.data.items[0].hint").value("새 힌트"))
+                .andExpect(jsonPath("$.data.items[0].modelAnswerStatus").value("FAILED"));
+        assertThat(jdbc.queryForObject("select status from question_answer_jobs where question_id = ?", String.class, Long.valueOf(id)))
+                .isEqualTo("STALE");
+    }
+
+    @Test
     void AI_호출_도중_저장한_수동_답안을_이전_결과가_덮어쓰지_못한다() throws Exception {
         String id = createQuestion();
         mvc.perform(auth(patch(QUESTIONS + "/" + id)).contentType(MediaType.APPLICATION_JSON)
@@ -300,8 +343,9 @@ class AdminQuestionsIntegrationTest {
         return json.readTree(response.getResponse().getContentAsString()).at("/data/id").stringValue();
     }
 
-    private UserJpaEntity member(String label) {
-        return users.saveAndFlush(UserJpaEntity.from(User.createSocial(label + "@example.com", "테스트 회원")));
+    private long createMember(String label) {
+        return users.findOrSignUp(new SocialSignupCommand(SocialProvider.KAKAO, label, label + "@example.com",
+                true, "회원" + label.substring(0, 8).replace("-", ""))).id();
     }
 
     private Question pending() {
