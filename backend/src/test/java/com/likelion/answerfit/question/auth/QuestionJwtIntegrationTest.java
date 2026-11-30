@@ -36,8 +36,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 import com.likelion.answerfit.auth.jwt.TokenService;
-import com.likelion.answerfit.auth.kakao.KakaoClient;
-import com.likelion.answerfit.auth.kakao.KakaoUser;
+import com.likelion.answerfit.auth.client.impl.KakaoLoginClient;
+import com.likelion.answerfit.auth.dto.SocialUserInfo;
+import com.likelion.answerfit.user.entity.SocialProvider;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.Question;
@@ -87,13 +88,14 @@ class QuestionJwtIntegrationTest {
 
     // 카카오 네트워크 경계만 대체한다. 로그인·회원 저장·JWT 서명/검증·보안 필터는 실제 빈이다.
     @MockitoBean
-    private KakaoClient kakaoClient;
+    private KakaoLoginClient kakaoClient;
 
     @Test
     void 카카오_로그인이_발급한_실제_JWT로_회원과_문제은행을_연속_조회한다() throws Exception {
         Question question = publicQuestion();
-        when(kakaoClient.fetchUser("jwt-flow-code", "http://localhost:3000/oauth/kakao/redirect"))
-                .thenReturn(new KakaoUser("jwt-flow-account", "jwt-kakao@example.com", true, "JWT회원"));
+        when(kakaoClient.provider()).thenReturn(SocialProvider.KAKAO);
+        when(kakaoClient.fetchUserInfo("jwt-flow-code", "http://localhost:3000/oauth/kakao/redirect"))
+                .thenReturn(new SocialUserInfo("jwt-flow-account", "jwt-kakao@example.com", true, "JWT회원"));
 
         var login = mockMvc.perform(post("/api/v1/auth/social/kakao")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -131,7 +133,8 @@ class QuestionJwtIntegrationTest {
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.modelAnswer").value("JWT 연결을 확인하는 모범답안입니다."))
                 .andExpect(jsonPath("$.success").doesNotExist());
-        verify(kakaoClient).fetchUser("jwt-flow-code", "http://localhost:3000/oauth/kakao/redirect");
+        verify(kakaoClient).provider();
+        verify(kakaoClient).fetchUserInfo("jwt-flow-code", "http://localhost:3000/oauth/kakao/redirect");
         verifyNoMoreInteractions(kakaoClient);
     }
 

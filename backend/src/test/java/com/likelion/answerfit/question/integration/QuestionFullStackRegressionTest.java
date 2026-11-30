@@ -21,8 +21,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.likelion.answerfit.auth.kakao.KakaoClient;
-import com.likelion.answerfit.auth.kakao.KakaoUser;
+import com.likelion.answerfit.auth.client.impl.KakaoLoginClient;
+import com.likelion.answerfit.auth.dto.SocialUserInfo;
+import com.likelion.answerfit.user.entity.SocialProvider;
 import com.likelion.answerfit.auth.service.SocialLoginService;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.ModerationType;
@@ -73,7 +74,7 @@ class QuestionFullStackRegressionTest {
     private JsonMapper jsonMapper;
 
     @MockitoBean
-    private KakaoClient kakaoClient;
+    private KakaoLoginClient kakaoClient;
 
     @TempDir
     private Path temporaryDirectory;
@@ -87,14 +88,15 @@ class QuestionFullStackRegressionTest {
         assertThat(frontend.resolve("vitest.integration.config.mts"))
                 .as("프론트 실제 HTTP 통합 테스트 설정이 필요합니다").isRegularFile();
 
-        when(kakaoClient.fetchUser(OWNER_CODE, CALLBACK_URI))
-                .thenReturn(new KakaoUser("fixture-owner-account", "fixture-owner@example.com", true, "회귀작성자"));
-        when(kakaoClient.fetchUser(OTHER_CODE, CALLBACK_URI))
-                .thenReturn(new KakaoUser("fixture-other-account", "fixture-other@example.com", true, "회귀다른회원"));
+        when(kakaoClient.provider()).thenReturn(SocialProvider.KAKAO);
+        when(kakaoClient.fetchUserInfo(OWNER_CODE, CALLBACK_URI))
+                .thenReturn(new SocialUserInfo("fixture-owner-account", "fixture-owner@example.com", true, "회귀작성자"));
+        when(kakaoClient.fetchUserInfo(OTHER_CODE, CALLBACK_URI))
+                .thenReturn(new SocialUserInfo("fixture-other-account", "fixture-other@example.com", true, "회귀다른회원"));
 
         // 실제 가입·소셜 계정 연결·JWT 발급을 거쳐 얻은 ID로만 fixture의 작성자를 정한다.
-        Long ownerId = memberId(socialLoginService.loginWithKakao(OWNER_CODE, CALLBACK_URI));
-        Long otherId = memberId(socialLoginService.loginWithKakao(OTHER_CODE, CALLBACK_URI));
+        Long ownerId = memberId(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, OWNER_CODE, CALLBACK_URI));
+        Long otherId = memberId(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, OTHER_CODE, CALLBACK_URI));
         Fixture fixture = new TransactionTemplate(transactionManager)
                 .execute(status -> seedQuestions(ownerId, otherId));
         assertThat(fixture).isNotNull();
