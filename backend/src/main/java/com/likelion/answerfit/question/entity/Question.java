@@ -182,6 +182,47 @@ public class Question {
         }
     }
 
+    /** 관리자가 지정한 답안과 키워드는 진행 중인 생성 결과보다 우선한다. */
+    public void editByAdmin(Category category, String content, String modelAnswer, String hint,
+            List<String> selectedKeywords, boolean manualAnswer, boolean manualKeywords) {
+        boolean changed = !sameCategory(this.category, category) || !Objects.equals(this.content, content)
+                || !Objects.equals(this.hint, hint) || !Objects.equals(this.modelAnswer, modelAnswer)
+                || !keywords.stream().map(QuestionKeyword::getKeyword).toList().equals(selectedKeywords);
+        boolean pending = modelAnswerStatus == ModelAnswerStatus.PENDING;
+        ModelAnswerStatus nextAnswerStatus = modelAnswerStatus;
+        if (manualAnswer) {
+            nextAnswerStatus = source == QuestionSource.ADMIN ? null : ModelAnswerStatus.DONE;
+        } else if (pending && (changed || manualKeywords)) {
+            nextAnswerStatus = ModelAnswerStatus.FAILED;
+        }
+        if (changed || manualAnswer || manualKeywords) {
+            validateCategory(major, category);
+            Assert.hasText(content, "질문 내용은 필수입니다.");
+            this.category = category;
+            this.content = content;
+            this.modelAnswer = modelAnswer;
+            this.hint = hint;
+            replaceKeywords(selectedKeywords);
+            modelAnswerStatus = nextAnswerStatus;
+            revision++;
+            inputRevision++;
+        }
+    }
+
+    public void restoreByAdmin() {
+        Assert.state(status == QuestionStatus.HIDDEN, "숨긴 질문만 재공개할 수 있습니다.");
+        status = QuestionStatus.APPROVED;
+        revision++;
+    }
+
+    public void startRegeneration() {
+        Assert.state(status == QuestionStatus.APPROVED || status == QuestionStatus.HIDDEN, "문제은행의 질문만 재생성할 수 있습니다.");
+        Assert.state(modelAnswerStatus != ModelAnswerStatus.PENDING, "이미 생성 중입니다.");
+        modelAnswerStatus = ModelAnswerStatus.PENDING;
+        revision++;
+        inputRevision++;
+    }
+
     // 관리자 문제 은행 CRUD·신고 처리: 상태와 무관하게 삭제
     public void deleteByAdmin() {
         markDeleted();
@@ -225,6 +266,12 @@ public class Question {
         revision++;
     }
 
+    public void completeGeneratedAnswer(String modelAnswer, List<String> generatedKeywords) {
+        Assert.state(modelAnswerStatus == ModelAnswerStatus.PENDING, "모범답안 생성 중인 질문이 아닙니다.");
+        completeModelAnswer(modelAnswer);
+        replaceKeywords(generatedKeywords);
+    }
+
     public void failModelAnswer() {
         Assert.state(modelAnswerStatus == ModelAnswerStatus.PENDING, "모범답안 생성 중인 질문이 아닙니다.");
         this.modelAnswerStatus = ModelAnswerStatus.FAILED;
@@ -257,6 +304,18 @@ public class Question {
 
     public List<QuestionKeyword> getKeywords() {
         return Collections.unmodifiableList(keywords);
+    }
+
+    private void replaceKeywords(List<String> values) {
+        keywords.removeIf(keyword -> !values.contains(keyword.getKeyword()));
+        for (int index = 0; index < values.size(); index++) {
+            String value = values.get(index);
+            QuestionKeyword existing = keywords.stream().filter(keyword -> keyword.getKeyword().equals(value))
+                    .findFirst().orElse(null);
+            if (existing == null) keywords.add(new QuestionKeyword(this, value, index));
+            else existing.moveTo(index);
+        }
+        keywords.sort(java.util.Comparator.comparingInt(QuestionKeyword::getSortOrder));
     }
 
     private void markDeleted() {

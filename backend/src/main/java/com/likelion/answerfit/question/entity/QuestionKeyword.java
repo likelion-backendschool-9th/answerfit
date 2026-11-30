@@ -47,4 +47,8 @@ public class QuestionKeyword {
         this.keyword = keyword;
         this.sortOrder = sortOrder;
     }
+
+    void moveTo(int index) {
+        sortOrder = index;
+    }
 }
