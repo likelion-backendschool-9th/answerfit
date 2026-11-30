@@ -44,7 +44,7 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.GlobalExceptionHandler;
 import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionExceptionHandler;
-import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionValidationException;
 import com.likelion.answerfit.question.controller.CategoryController;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
