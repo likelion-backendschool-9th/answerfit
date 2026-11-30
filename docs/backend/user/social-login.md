@@ -77,7 +77,8 @@ auth/
 ## 가정
 
 - Redirect URI는 `{SITE_URL}/auth/google/callback`, `{SITE_URL}/auth/github/callback`이다.
-- GitHub OAuth App은 콜백 URL을 하나만 등록할 수 있다. 로컬(`http://localhost:3000`)과 테스트 서버용 앱을 따로 만들고 환경마다 다른 키를 쓴다.
+- GitHub OAuth App `AnswerFit`(소유자 `jh09-13`)에 Redirect URI를 등록한다. 앱 하나에 10개까지 넣을 수 있어 테스트 서버 주소도 같은 앱에 더한다.
+- 구글 OAuth 클라이언트는 Google Cloud 프로젝트 `AnswerFit`에 있다. 앱이 테스트 상태라 테스트 사용자로 등록한 계정만 로그인할 수 있다.
 - 구글은 `localhost`가 아닌 Redirect URI에 `https`를 요구한다. 테스트 서버(`answerfit.newlecture.com`)에서 구글 로그인을 쓰려면 https가 필요하다.
 
 ## 참고

@@ -21,7 +21,7 @@
 | --- | --- |
 | `KAKAO_CLIENT_ID` | 카카오 앱 REST API 키(`AnswerFit`) |
 | `GOOGLE_CLIENT_ID` | 구글 OAuth 클라이언트 ID |
-| `GITHUB_CLIENT_ID` | GitHub OAuth App의 Client ID. 앱마다 콜백 URL이 하나라 환경마다 다른 앱을 쓴다 |
+| `GITHUB_CLIENT_ID` | GitHub OAuth App의 Client ID |
 | `SITE_URL` | 이 사이트의 주소. Redirect URI `{SITE_URL}/auth/{provider}/callback`을 만든다 |
 
 키가 없으면 그 제공자의 버튼이 "○○ 로그인이 아직 설정되지 않았어요"라고 안내한다.
