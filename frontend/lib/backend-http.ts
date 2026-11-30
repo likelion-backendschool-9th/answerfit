@@ -16,6 +16,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string | undefined,
     message: string,
+    readonly validationErrors?: Record<string, string>,
   ) {
     super(message);
     this.name = "ApiError";
@@ -44,5 +45,5 @@ export async function callBackend<T>(path: string, { method = "GET", body, token
   const result = readApiResponse<T>(response.status, await response.json().catch(() => null), responseFormat);
   if (result.ok) return result.data;
   if (result.notConnected) throw new ApiNotConnectedError(path);
-  throw new ApiError(response.status, result.code, result.message);
+  throw new ApiError(response.status, result.code, result.message, result.validationErrors);
 }
