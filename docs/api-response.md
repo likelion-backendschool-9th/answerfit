@@ -39,7 +39,7 @@
 | `SECURITY` | 1xx | 인증·인가 일반 |
 | `SECURITY` | 2xx | 리프레시 토큰 |
 | `BUSINESS` | 1xx | 회원가입·로그인·계정 |
-| `INFRA` | 1xx | 카카오 연동 (#12) |
+| `INFRA` | 1xx | 소셜 로그인 제공자 연동: 카카오(#12), 구글·GitHub(#46) |
 
 ## 예외를 던지는 법
 - 서비스는 `throw new CustomException(ErrorCode.XXX)`만 던진다. `ResponseStatusException`은 쓰지 않는다. 던지더라도 상태별로 아래처럼 바뀌므로 원래 상태(예: 409)가 사라진다.

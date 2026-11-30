@@ -9,6 +9,7 @@
 | 이슈 | 내용 | 문서 |
 | --- | --- | --- |
 | [#12](https://github.com/likelion-backendschool-9th/answerfit/issues/12) | 카카오 소셜 로그인 | [kakao-login.md](kakao-login.md) |
+| [#46](https://github.com/likelion-backendschool-9th/answerfit/issues/46) | 구글·GitHub 소셜 로그인 | [social-login.md](social-login.md) |
 
 ## 정한 것
 
@@ -23,6 +24,9 @@
 - `/api/v1/auth/**` 말고는 모든 API가 토큰을 요구한다. 비회원도 써야 하는 API는 `SecurityConfig`의 공개 경로에 추가한다. 새 API가 실수로 열리지 않게 하기 위해서다. (#12, 2026-11-26)
 - 카카오 같은 외부 호출은 트랜잭션 밖에서 하고, 연결·응답 시간 제한을 둔다. 외부 서비스가 느려도 DB 커넥션을 잡고 기다리지 않게 하기 위해서다. (#12, 2026-11-26)
 - 응답과 오류는 [API 응답 형식](../../api-response.md)을 따른다. Security 필터에서 막힌 401·403도 같은 `ApiResponse`로 답한다. (#12, 2026-11-26)
+- 소셜 로그인 제공자는 `SocialLoginClient` 구현체 하나로 붙인다. 로그인 API는 `POST /api/v1/auth/social/{provider}` 하나이고, 가입 규칙은 제공자와 관계없이 같다. (#46, 2026-11-30)
+- 소셜 로그인 오류 코드는 제공자 공통(`SOCIAL_*`)으로 두고, 어느 제공자인지는 `detail` 문장에 넣는다. 제공자가 늘어도 코드와 프론트의 코드 표가 늘지 않게 하기 위해서다. (#46, 2026-11-30)
+- 인터페이스 구현체는 같은 패키지의 `impl/`에 둔다(`service/impl/`, `client/impl/`). (#46, 2026-11-30)
 
 ## 데이터 구조
 
@@ -35,4 +39,4 @@
 - [ ] 정지된 회원의 이미 발급된 토큰을 바로 끊을지
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
 - [ ] 탈퇴한 회원이 같은 소셜 계정으로 다시 가입할 때. `(provider, provider_user_id)` 유일 조건이 탈퇴 회원의 기록에도 걸린다. 지금은 "탈퇴한 계정"으로 안내하고 막는다.
-- [ ] GitHub·구글 로그인, 계정 설정의 소셜 계정 연결·해제
+- [ ] 계정 설정의 소셜 계정 연결·해제
