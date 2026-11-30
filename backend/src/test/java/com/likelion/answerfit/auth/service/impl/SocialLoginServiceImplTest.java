@@ -34,6 +34,7 @@ import com.likelion.answerfit.user.repository.UserSocialAccountRepository;
 class SocialLoginServiceImplTest {
 
     private final SocialLoginClient kakaoClient = mock(SocialLoginClient.class);
+    private final SocialLoginClient githubClient = mock(SocialLoginClient.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final UserSocialAccountRepository socialAccountRepository = mock(UserSocialAccountRepository.class);
     private final TokenService tokenService = mock(TokenService.class);
@@ -42,7 +43,8 @@ class SocialLoginServiceImplTest {
     @BeforeEach
     void setUp() {
         when(kakaoClient.provider()).thenReturn(SocialProvider.KAKAO);
-        service = new SocialLoginServiceImpl(List.of(kakaoClient), userRepository, socialAccountRepository, tokenService,
+        when(githubClient.provider()).thenReturn(SocialProvider.GITHUB);
+        service = new SocialLoginServiceImpl(List.of(kakaoClient, githubClient), userRepository, socialAccountRepository, tokenService,
                 TransactionOperations.withoutTransaction(), () -> 4821);
         when(userRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(tokenService.issue(any())).thenReturn("token");
@@ -193,5 +195,30 @@ class SocialLoginServiceImplTest {
         assertThatThrownBy(() -> service.loginOrSignUp(SocialProvider.GOOGLE, "code", "http://localhost:3000/auth/google/callback"))
                 .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.SOCIAL_NOT_CONFIGURED))
                 .hasMessage("구글 로그인이 아직 설정되지 않았어요.");
+    }
+
+    @Test
+    void GitHub_계정은_GitHub_제공자로_찾고_만든다() {
+        String redirect = "http://localhost:3000/auth/github/callback";
+        when(githubClient.fetchUserInfo("code", redirect)).thenReturn(new SocialUserInfo("583231", "jiwoo@example.com", true, "jiwoo"));
+
+        assertThat(service.loginOrSignUp(SocialProvider.GITHUB, "code", redirect)).isEqualTo("token");
+
+        verify(socialAccountRepository).findByProviderAndProviderUserId(SocialProvider.GITHUB, "583231");
+        verify(kakaoClient, never()).fetchUserInfo(anyString(), anyString());
+        ArgumentCaptor<UserSocialAccount> account = ArgumentCaptor.forClass(UserSocialAccount.class);
+        verify(socialAccountRepository).save(account.capture());
+        assertThat(account.getValue().getProvider()).isEqualTo(SocialProvider.GITHUB);
+        assertThat(account.getValue().getProviderUserId()).isEqualTo("583231");
+    }
+
+    @Test
+    void 인증되지_않은_이메일_안내에_제공자_이름이_들어간다() {
+        String redirect = "http://localhost:3000/auth/github/callback";
+        when(githubClient.fetchUserInfo("code", redirect)).thenReturn(new SocialUserInfo("583231", "jiwoo@example.com", false, "jiwoo"));
+
+        assertThatThrownBy(() -> service.loginOrSignUp(SocialProvider.GITHUB, "code", redirect))
+                .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.EMAIL_NOT_VERIFIED))
+                .hasMessage("GitHub 계정의 이메일 인증을 마친 뒤 다시 시도해 주세요.");
     }
 }

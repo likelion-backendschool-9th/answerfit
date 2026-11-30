@@ -83,6 +83,19 @@ class AuthApiTest {
     }
 
     @Test
+    void 구글과_GitHub_로그인도_토큰_없이_부를_수_있다() throws Exception {
+        when(socialLoginService.loginOrSignUp(SocialProvider.GOOGLE, "code", "http://localhost:3000/auth/kakao/callback")).thenReturn("google-token");
+        when(socialLoginService.loginOrSignUp(SocialProvider.GITHUB, "code", "http://localhost:3000/auth/kakao/callback")).thenReturn("github-token");
+
+        mvc.perform(post("/api/v1/auth/social/google").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").value("google-token"));
+        mvc.perform(post("/api/v1/auth/social/github").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").value("github-token"));
+    }
+
+    @Test
     void 모르는_제공자는_404() throws Exception {
         mvc.perform(post("/api/v1/auth/social/naver").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isNotFound())
