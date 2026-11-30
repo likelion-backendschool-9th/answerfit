@@ -1,8 +1,8 @@
 # 알림
 
-| 이슈 | 내용 | 화면 문서 |
-| --- | --- | --- |
-| [#44](https://github.com/likelion-backendschool-9th/answerfit/issues/44) | 인앱 알림 저장·실시간 수신·읽음 처리와 이벤트 연동 | [헤더 알림 드롭다운](../../frontend/notification/dropdown.md) |
+| 이슈 | 내용 | 백엔드 문서 | 화면 문서 |
+| --- | --- | --- | --- |
+| [#44](https://github.com/likelion-backendschool-9th/answerfit/issues/44) | 인앱 알림 저장·실시간 수신·읽음 처리와 이벤트 연동 | [백엔드 청사진과 TODO](in-app-notification.md) | [헤더 알림 드롭다운](../../frontend/notification/dropdown.md) |
 
 ## 범위와 결정
 
@@ -11,7 +11,5 @@
 
 ## 정할 것
 
-- API 주소·응답 계약과 페이지네이션, 보관 기간·조회 개수.
-- 공지사항 알림을 회원별로 저장할지 공유할지.
-- SSE 재연결·누락 복구와 사용자 인증 방식.
-- 각 도메인 이벤트와 알림 목적 화면의 식별자 매핑.
+- [청사진의 초기 운영 정책](in-app-notification.md#초기-운영-정책안)을 기준으로 공지 수신 범위, 보관 기간, 삭제 예정 알림 시점을 확정한다.
+- 면접 영상 보관·삭제와 분석 완료를 저장하는 생산자 경계를 확정한다.
