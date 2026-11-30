@@ -39,6 +39,7 @@
 | `SECURITY` | 1xx | 인증·인가 일반 |
 | `SECURITY` | 2xx | 리프레시 토큰 |
 | `BUSINESS` | 1xx | 회원가입·로그인·계정 |
+| `BUSINESS` | 2xx | 경험 (#17) |
 | `INFRA` | 1xx | 소셜 로그인 제공자 연동: 카카오(#12), 구글·GitHub(#46) |
 
 ## 예외를 던지는 법

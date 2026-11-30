@@ -35,6 +35,9 @@ public enum ErrorCode {
     SUSPENDED(ErrorDomain.BUSINESS, "110", HttpStatus.FORBIDDEN, "이용이 정지된 계정이에요."),
     WITHDRAWN(ErrorDomain.BUSINESS, "111", HttpStatus.FORBIDDEN, "탈퇴한 계정이에요."),
 
+    // 2xx: 경험
+    EXPERIENCE_NOT_FOUND(ErrorDomain.BUSINESS, "201", HttpStatus.NOT_FOUND, "경험을 찾을 수 없어요."),
+
     // ===== INFRA: 외부 연동 =====
     // 1xx: 소셜 로그인 제공자(카카오·구글·GitHub). detail에 제공자 이름을 넣은 문장을 쓴다
     SOCIAL_AUTH_FAILED(ErrorDomain.INFRA, "101", HttpStatus.BAD_REQUEST, "소셜 로그인 인증에 실패했어요. 다시 시도해 주세요."),
