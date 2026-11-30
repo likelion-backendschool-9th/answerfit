@@ -10,8 +10,14 @@ import jakarta.validation.constraints.Size;
 public final class NoticeDto {
     private NoticeDto() {}
 
-    public record Write(@NotBlank @Size(max = 200) String title, @NotBlank @Size(max = 10000) String content) {}
-    public record WriteComment(@NotBlank @Size(max = 1000) String content) {}
+    public record Write(
+            @NotBlank(message = "제목을 입력해 주세요.")
+            @Size(max = 200, message = "제목은 200자 이하로 입력해 주세요.") String title,
+            @NotBlank(message = "본문을 입력해 주세요.")
+            @Size(max = 10000, message = "본문은 10000자 이하로 입력해 주세요.") String content) {}
+    public record WriteComment(
+            @NotBlank(message = "댓글을 입력해 주세요.")
+            @Size(max = 1000, message = "댓글은 1000자 이하로 입력해 주세요.") String content) {}
     public record Item(String id, String title, Instant createdAt, long views) {
         public static Item from(Notice notice) {
             return new Item(notice.getId().toString(), notice.getTitle(), notice.getCreatedAt(), notice.getViews());
