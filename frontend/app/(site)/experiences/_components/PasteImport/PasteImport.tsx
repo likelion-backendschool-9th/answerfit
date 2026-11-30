@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Modal } from "@/components/ui/Modal/Modal";
 import { importExperiencesAction } from "@/features/experience/actions";
-import { parsePasted } from "@/features/experience/rules";
+import { newId, parsePasted } from "@/features/experience/rules";
 import type { Experience } from "@/features/experience/types";
 import styles from "./PasteImport.module.css";
 
@@ -46,10 +46,11 @@ function Form({ onClose, onImported }: Omit<Props, "open">) {
           disabled={pending || preview.items.length === 0}
           onClick={() =>
             startTransition(async () => {
-              const { items } = parsePasted(text, () => crypto.randomUUID());
-              const result = await importExperiencesAction(items).catch(() => ({ error: "가져오지 못했어요. 다시 시도해 주세요." }));
-              if (result.error) return setError(result.error);
-              onImported(items);
+              // 가져온 행은 모두 새 경험이라 서버가 ID를 만든다. 표에는 서버 ID가 붙은 결과를 더한다
+              const { items } = parsePasted(text, newId);
+              const result: { error?: string; saved?: Experience[] } = await importExperiencesAction(items).catch(() => ({ error: "가져오지 못했어요. 다시 시도해 주세요." }));
+              if (!result.saved) return setError(result.error);
+              onImported(result.saved);
               onClose();
             })
           }

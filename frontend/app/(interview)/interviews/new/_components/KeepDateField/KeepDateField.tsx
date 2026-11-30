@@ -50,7 +50,7 @@ export function KeepDateField({ value, today, onChange }: Props) {
       {open && (
         // 열 때마다 새로 그려 고른 날(없으면 오늘)의 달에서 시작한다
         <div className={styles.popover} role="dialog" aria-modal="false" aria-label="영상 보관 기간 달력">
-          <Calendar unit="day" label="영상 보관 기간" start={value ?? today} min={today} selected={[value]} onPick={pick} onEscape={close} autoFocus />
+          <Calendar label="영상 보관 기간" start={value ?? today} min={today} selected={[value]} onPick={pick} onEscape={close} autoFocus />
         </div>
       )}
     </div>

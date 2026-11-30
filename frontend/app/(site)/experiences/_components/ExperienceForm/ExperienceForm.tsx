@@ -6,8 +6,8 @@ import { Chip } from "@/components/ui/Chip/Chip";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
 import { TextField } from "@/components/ui/TextField/TextField";
-import { saveExperienceAction } from "@/features/experience/actions";
-import { ACTIVITY_LABEL, emptyExperience, emptyStory, experienceError, isCustomTag, LONG_MAX, newExperienceId, SHORT_MAX, STORIES_MAX, TITLE_MAX, titleError, toExperience } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, emptyExperience, emptyStory, experienceError, isCustomTag, LONG_MAX, newId, SHORT_MAX, STORIES_MAX, TITLE_MAX, titleError, toExperience } from "@/features/experience/rules";
+import { saveExperience } from "@/features/experience/saver";
 import type { ActivityType, Experience, Story } from "@/features/experience/types";
 import { PeriodPicker } from "../PeriodPicker/PeriodPicker";
 import { RemoveDialog } from "../RemoveDialog/RemoveDialog";
@@ -22,8 +22,8 @@ type SaveState = "idle" | "saving" | "saved" | { error: string };
 type Props = {
   /** null이면 새 경험이다 */
   experience: Experience | null;
-  /** 새 경험일 때 쓸 ID */
-  newId?: string;
+  /** 새 경험일 때 쓸 임시 ID */
+  draftId?: string;
   custom: string[];
   /** 저장하는 일. 패널은 표가 맡아 응답 전에 표의 값부터 바꾼다 */
   onSave?: (experience: Experience) => Promise<{ error?: string }>;
@@ -39,8 +39,8 @@ type Props = {
  * 경험의 모든 칸. 아래쪽에서 같은 경험을 역량별로 나눠 적는다.
  * 고칠 때마다 저장한다. 제목이 없거나 기간이 틀리면 저장하지 않고 그 칸에 알린다. 닫힐 때 기다리던 저장은 바로 보낸다.
  */
-export function ExperienceForm({ experience, newId, custom, onSave = saveExperienceAction, onRemoved, heading: Heading = "h2", onClose }: Props) {
-  const [draft, setDraft] = useState(() => experience ?? emptyExperience(newId ?? newExperienceId(), crypto.randomUUID()));
+export function ExperienceForm({ experience, draftId, custom, onSave = saveExperience, onRemoved, heading: Heading = "h2", onClose }: Props) {
+  const [draft, setDraft] = useState(() => experience ?? emptyExperience(draftId ?? newId(), newId()));
   const [titleTouched, setTitleTouched] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   /** 서버에 있는 경험인지. 저장한 적 없는 새 경험은 지울 것이 없다 */
@@ -57,8 +57,10 @@ export function ExperienceForm({ experience, newId, custom, onSave = saveExperie
   function persist(next: Experience) {
     // 저장은 없는 경험을 새로 만들기도 하므로, 지운 뒤에는 보내지 않는다
     if (removed.current) return;
-    const clean = toExperience(next);
-    if (!clean || experienceError(clean)) return setSaveState("idle");
+    const checked = toExperience(next);
+    if (!checked || experienceError(checked)) return setSaveState("idle");
+    // 화면의 값은 경험·역량 행 ID가 모두 있다(임시 ID 포함). 다듬은 값에 그 ID를 그대로 둔다
+    const clean = checked as Experience;
     setSaveState("saving");
     save
       .current(clean)
@@ -158,7 +160,7 @@ export function ExperienceForm({ experience, newId, custom, onSave = saveExperie
               />
             ))}
           </ol>
-          <Button variant="outline" className={styles.addStory} disabled={draft.stories.length >= STORIES_MAX} onClick={() => set({ stories: [...latest.current.stories, emptyStory(crypto.randomUUID())] })}>
+          <Button variant="outline" className={styles.addStory} disabled={draft.stories.length >= STORIES_MAX} onClick={() => set({ stories: [...latest.current.stories, emptyStory(newId())] })}>
             <Icon name="plus" size={18} /> 역량 행 추가
           </Button>
         </section>

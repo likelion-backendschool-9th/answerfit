@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customTags, emptyExperience, emptyStory, filterExperiences, isCustomTag, isNewExperienceId, formatPeriod, newExperienceId, parsePasted, periodError, readDate, titleError, toExperience } from "@/features/experience/rules";
+import { customTags, emptyExperience, emptyStory, filterExperiences, isCustomTag, isNewId, formatPeriod, newId, newStoryIds, parsePasted, periodError, readDate, titleError, toExperience } from "@/features/experience/rules";
 import type { Experience, Story } from "@/features/experience/types";
 
 const story = (id: string, patch: Partial<Story> = {}): Story => ({ ...emptyStory(id), ...patch });
@@ -18,32 +18,24 @@ describe("기간", () => {
     expect(periodError(null, "2025-03-03")).toBe("시작일을 먼저 골라 주세요.");
   });
 
-  it("월까지만 고른 기간은 그 자리까지만 비교한다", () => {
-    expect(formatPeriod({ startedOn: "2025-03", endedOn: "2025-08" })).toBe("2025.03 ~ 2025.08");
-    expect(periodError("2025-03", "2025-03-10")).toBeNull();
-    expect(periodError("2025-03-10", "2025-03")).toBeNull();
-    expect(periodError("2025-03", "2025-02-28")).toBe("종료일은 시작일 이후여야 해요.");
-  });
-
-  it("직접 적은 날짜는 일까지 또는 월까지 읽고, 없는 날은 막는다", () => {
+  it("직접 적은 날짜는 일까지 읽고, 월까지만 적거나 없는 날은 막는다(백엔드가 날짜로 저장한다)", () => {
     expect(readDate("2025.3.4")).toBe("2025-03-04");
-    expect(readDate("2025/03")).toBe("2025-03");
+    expect(readDate("2025/03")).toBeNull();
     expect(readDate("2025.02.30")).toBeNull();
-    expect(readDate("2025.13")).toBeNull();
-    expect(readDate("25.03")).toBeNull();
+    expect(readDate("25.03.04")).toBeNull();
   });
 
-  it("서버 입구에서도 월까지만 있는 날짜를 받는다", () => {
-    expect(toExperience(item({ title: "A", startedOn: "2025-03", endedOn: null }))?.startedOn).toBe("2025-03");
+  it("서버 입구에서도 월까지만 있거나 없는 날짜는 받지 않는다", () => {
+    expect(toExperience(item({ title: "A", startedOn: "2025-03", endedOn: null }))).toBeNull();
     expect(toExperience(item({ title: "A", startedOn: "2025-02-30", endedOn: null }))).toBeNull();
   });
 });
 
 describe("새 경험 ID", () => {
   it("추가할 때마다 다르고, 주소만 보고 새 경험인지 안다", () => {
-    const id = newExperienceId();
-    expect(newExperienceId()).not.toBe(id);
-    expect([isNewExperienceId(id), isNewExperienceId("demo-exp-1")]).toEqual([true, false]);
+    const id = newId();
+    expect(newId()).not.toBe(id);
+    expect([isNewId(id), isNewId("demo-exp-1")]).toEqual([true, false]);
     expect(toExperience({ ...item({ title: "A" }), id })?.id).toBe(id);
   });
 });
@@ -65,13 +57,27 @@ describe("서버 입구 검사", () => {
     expect(toExperience(item({ stories: [story("s", { tags: [1 as never] })] }))).toBeNull();
   });
 
-  it("역량 행 아이디가 겹치면 받지 않는다", () => {
+  it("역량 행 아이디가 겹치면 받지 않는다. 새로 만들 행(null)은 여럿이어도 된다", () => {
     expect(toExperience(item({ stories: [story("s"), story("s")] }))).toBeNull();
+    const fresh = { ...item({ title: "A" }), id: null, stories: [{ ...story("x"), id: null }, { ...story("y"), id: null }] };
+    expect(toExperience(fresh)).toMatchObject({ id: null, stories: [{ id: null }, { id: null }] });
   });
 
   it("글자를 다듬고 역량 행마다 겹치는 태그를 하나로 만든다", () => {
     const result = toExperience(item({ title: " 제목 ", stories: [story("s1", { tags: ["협업", " 협업 ", ""] }), story("s2", { tags: ["분석력"] })] }));
     expect(result).toMatchObject({ title: "제목", stories: [{ id: "s1", tags: ["협업"] }, { id: "s2", tags: ["분석력"] }] });
+  });
+});
+
+describe("서버 ID", () => {
+  it("새 역량 행은 서버가 새로 만든 ID와 보낸 순서대로 짝짓는다", () => {
+    const sent = [{ ...story("x"), id: null }, { ...story("y"), id: "10" }, { ...story("z"), id: null }];
+    // 서버는 남긴 행을 먼저, 새 행을 뒤에 돌려준다
+    const saved = [story("10"), story("21"), story("22")];
+    expect([...newStoryIds(sent, saved)]).toEqual([
+      [0, "21"],
+      [2, "22"],
+    ]);
   });
 });
 

@@ -3,7 +3,13 @@
   flex-direction: column;
   gap: var(--space-4);
   width: 100%;
-  max-width: 24rem;
+}
+
+/* 날짜 칸은 상자를 채우고, 달력은 알맞은 폭으로 상자 가운데에 둔다 */
+.calendar {
+  align-self: center;
+  width: 100%;
+  max-width: 20rem;
 }
 
 .fields {

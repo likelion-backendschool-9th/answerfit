@@ -14,7 +14,10 @@ export type Story = {
   result: string;
 };
 
-/** 백엔드 형식은 미확정. 날짜는 YYYY-MM-DD, 종료일이 없으면 진행 중이다. 서술은 하나 이상이다 */
+/**
+ * 날짜는 YYYY-MM-DD, 종료일이 없으면 진행 중이다. 서술은 하나 이상이다.
+ * ID는 서버가 만든다. 아직 저장하지 않은 경험·역량 행은 화면이 만든 임시 ID("new-…")를 쓴다(rules.ts의 newId)
+ */
 export type Experience = {
   id: string;
   title: string;
@@ -25,6 +28,9 @@ export type Experience = {
   role: string;
   stories: Story[];
 };
+
+/** 저장 요청. id가 null이면 새로 만든다(경험은 POST, 역량 행은 새 행) */
+export type ExperienceInput = Omit<Experience, "id" | "stories"> & { id: string | null; stories: (Omit<Story, "id"> & { id: string | null })[] };
 
 /** 표의 열. 태그·활동 내용·성과는 역량 행(stories)에서 모아 보여 준다 */
 export type Column = "title" | "type" | "period" | "organization" | "role" | "tags" | "content" | "result";

@@ -1,4 +1,4 @@
-import { ACTIVITY_TYPES, type ActivityType, type Experience, type Story } from "./types";
+import { ACTIVITY_TYPES, type ActivityType, type Experience, type ExperienceInput, type Story } from "./types";
 
 export const ACTIVITY_LABEL: Record<ActivityType, string> = { PROJECT: "프로젝트", INTERN: "인턴", PART_TIME: "아르바이트", CLUB: "동아리", CONTEST: "공모전·대회", ETC: "기타" };
 
@@ -37,7 +37,25 @@ export function usedTags(items: Experience[]) {
 
 export const formatDate = (date: string) => date.replaceAll("-", ".");
 
-/** "2025.03.04 ~ 2025.08.30"(월까지만 고르면 "2025.03"), 종료일이 없으면 "~ 진행 중". 시작일이 없으면 null */
+/**
+ * 아직 저장하지 않은 경험·역량 행의 임시 ID. 처음 저장하면 서버가 준 ID로 보낸다(saver.ts).
+ * 모바일은 새 경험의 임시 ID를 주소(/experiences/new-…)로 써서 새 경험마다 주소가 다르다.
+ * Next는 떠난 화면의 상태를 주소마다 보존하므로, 주소가 같으면 앞서 적은 경험이 다시 열려 덮어쓰게 된다.
+ */
+export const newId = () => `new-${crypto.randomUUID()}`;
+export const isNewId = (id: string) => id.startsWith("new-");
+
+/**
+ * 보낸 역량 행과 서버가 돌려준 역량 행의 짝. ID를 보낸 행은 그 ID 그대로이고, 새 행(null)은 서버가 새로 만든 ID와 보낸 순서대로 짝짓는다.
+ * 돌려준 값: 새 행의 위치(sent의 인덱스) → 서버 ID
+ */
+export function newStoryIds(sent: ExperienceInput["stories"], saved: Experience["stories"]) {
+  const known = new Set(sent.flatMap(({ id }) => (id === null ? [] : [id])));
+  const fresh = saved.filter(({ id }) => !known.has(id)).map(({ id }) => id);
+  return new Map(sent.flatMap(({ id }, index) => (id === null && fresh.length > 0 ? [[index, fresh.shift()!] as const] : [])));
+}
+
+/** "2025.03.04 ~ 2025.08.30", 종료일이 없으면 "~ 진행 중". 시작일이 없으면 null */
 export function formatPeriod({ startedOn, endedOn }: Pick<Experience, "startedOn" | "endedOn">) {
   if (!startedOn) return null;
   return `${formatDate(startedOn)} ~ ${endedOn ? formatDate(endedOn) : "진행 중"}`;
@@ -51,34 +69,32 @@ export function titleError(title: string) {
 
 export function periodError(startedOn: string | null, endedOn: string | null) {
   if (endedOn && !startedOn) return "시작일을 먼저 골라 주세요.";
-  // 한쪽이 월까지만 있으면 그 자리까지만 비교한다. 2025-03 ~ 2025-03-10은 맞는 기간이다
-  const digits = Math.min(startedOn?.length ?? 0, endedOn?.length ?? 0);
-  if (startedOn && endedOn && endedOn.slice(0, digits) < startedOn.slice(0, digits)) return "종료일은 시작일 이후여야 해요.";
+  if (startedOn && endedOn && endedOn < startedOn) return "종료일은 시작일 이후여야 해요.";
   return null;
 }
 
-/** YYYY-MM-DD, 또는 월까지만 YYYY-MM */
-const DATE = /^\d{4}-\d{2}(-\d{2})?$/;
+/** YYYY-MM-DD. 백엔드가 날짜(DATE)로만 저장한다 */
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** 실제로 있는 날만 받는다. 2025-02-30 같은 값은 막는다 */
 function isDate(value: unknown): value is string {
   if (typeof value !== "string" || !DATE.test(value)) return false;
-  const day = value.length === 7 ? `${value}-01` : value;
-  const date = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
+/** null이면 새로 만든다 */
+const isId = (value: unknown): value is string | null => value === null || (typeof value === "string" && value.length > 0 && value.length <= 64);
 const cleanTags = (tags: string[]) => [...new Set(tags.map((tag) => tag.trim().slice(0, TAG_MAX)).filter(Boolean))].slice(0, TAGS_MAX);
 
-function toStory(value: unknown): Story | null {
+function toStory(value: unknown): ExperienceInput["stories"][number] | null {
   if (typeof value !== "object" || value === null) return null;
   const input = value as Record<string, unknown>;
   if (!isId(input.id) || !Array.isArray(input.tags) || input.tags.length > TAGS_MAX || !input.tags.every((tag) => typeof tag === "string")) return null;
   return { id: input.id, tags: cleanTags(input.tags as string[]), content: text(input.content, LONG_MAX), result: text(input.result, LONG_MAX) };
 }
 
-/** 화면에서 받은 값을 경험으로 고친다. 형식이 틀리면 null(서버 액션의 입구) */
-export function toExperience(value: unknown): Experience | null {
+/** 화면에서 받은 값을 저장 요청으로 고친다. 형식이 틀리면 null(서버 액션의 입구) */
+export function toExperience(value: unknown): ExperienceInput | null {
   if (typeof value !== "object" || value === null) return null;
   const input = value as Record<string, unknown>;
   if (!isId(input.id) || typeof input.title !== "string") return null;
@@ -86,7 +102,8 @@ export function toExperience(value: unknown): Experience | null {
   if ((input.startedOn !== null && !isDate(input.startedOn)) || (input.endedOn !== null && !isDate(input.endedOn))) return null;
   if (!Array.isArray(input.stories) || input.stories.length === 0 || input.stories.length > STORIES_MAX) return null;
   const stories = input.stories.map(toStory);
-  if (stories.some((story) => !story) || new Set(stories.map((story) => story!.id)).size !== stories.length) return null;
+  const ids = stories.flatMap((story) => (story?.id ? [story.id] : []));
+  if (stories.some((story) => !story) || new Set(ids).size !== ids.length) return null;
   return {
     id: input.id,
     title: input.title.trim(),
@@ -95,18 +112,11 @@ export function toExperience(value: unknown): Experience | null {
     endedOn: input.endedOn as string | null,
     organization: text(input.organization, SHORT_MAX),
     role: text(input.role, SHORT_MAX),
-    stories: stories as Story[],
+    stories: stories as ExperienceInput["stories"],
   };
 }
 
-export const experienceError = (experience: Experience) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn);
-
-/**
- * 새 경험의 ID. 모바일은 이 ID를 주소(/experiences/new-…)로 써서 새 경험마다 주소가 다르다.
- * Next는 떠난 화면의 상태를 주소마다 보존하므로, 주소가 같으면 앞서 적은 경험이 다시 열려 덮어쓰게 된다.
- */
-export const newExperienceId = () => `new-${crypto.randomUUID()}`;
-export const isNewExperienceId = (id: string) => id.startsWith("new-");
+export const experienceError = (experience: ExperienceInput) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn);
 
 export const emptyStory = (id: string): Story => ({ id, tags: [], content: "", result: "" });
 
@@ -128,11 +138,11 @@ export function filterExperiences(items: Experience[], { type, tag, keyword }: E
 
 const LABEL_TO_TYPE = new Map(Object.entries(ACTIVITY_LABEL).map(([type, label]) => [label, type as ActivityType]));
 
-/** 2025.03.04, 2025-03-04, 2025/3/4를 YYYY-MM-DD로, 2025.03처럼 월까지만 적으면 YYYY-MM으로. 날짜가 아니면 null */
+/** 2025.03.04, 2025-03-04, 2025/3/4를 YYYY-MM-DD로. 날짜가 아니면 null */
 export function readDate(value: string) {
-  const match = value.trim().match(/^(\d{4})[.\-/]\s*(\d{1,2})(?:[.\-/]\s*(\d{1,2}))?\.?$/);
+  const match = value.trim().match(/^(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})\.?$/);
   if (!match) return null;
-  const date = [match[1], match[2], match[3]].filter(Boolean).map((part) => part.padStart(2, "0")).join("-");
+  const date = [match[1], match[2], match[3]].map((part) => part.padStart(2, "0")).join("-");
   return isDate(date) ? date : null;
 }
 
