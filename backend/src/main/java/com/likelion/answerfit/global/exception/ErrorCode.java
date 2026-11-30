@@ -35,6 +35,9 @@ public enum ErrorCode {
     SUSPENDED(ErrorDomain.BUSINESS, "110", HttpStatus.FORBIDDEN, "이용이 정지된 계정이에요."),
     WITHDRAWN(ErrorDomain.BUSINESS, "111", HttpStatus.FORBIDDEN, "탈퇴한 계정이에요."),
 
+    // 2xx: 경험
+    EXPERIENCE_NOT_FOUND(ErrorDomain.BUSINESS, "201", HttpStatus.NOT_FOUND, "경험을 찾을 수 없어요."),
+
     // ===== INFRA: 외부 연동 =====
     // 1xx: 카카오
     KAKAO_AUTH_FAILED(ErrorDomain.INFRA, "101", HttpStatus.BAD_REQUEST, "카카오 인증에 실패했어요. 다시 시도해 주세요."),

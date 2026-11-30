@@ -1,0 +1,45 @@
+package com.likelion.answerfit.experience.adapter.out.persistence;
+
+import com.likelion.answerfit.experience.adapter.out.persistence.entity.ExperienceJpaEntity;
+import com.likelion.answerfit.experience.adapter.out.persistence.repository.ExperienceJpaRepository;
+import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
+import com.likelion.answerfit.experience.domain.model.Experience;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class ExperiencePersistenceAdapter implements ExperiencePort {
+
+    private final ExperienceJpaRepository repository;
+
+    @Override
+    public List<Experience> findAllByUserId(Long userId) {
+        return repository.findAllByUserIdOrderByIdAsc(userId).stream().map(ExperienceJpaEntity::toDomain).toList();
+    }
+
+    @Override
+    public Optional<Experience> findByIdAndUserId(Long experienceId, Long userId) {
+        return repository.findByIdAndUserId(experienceId, userId).map(ExperienceJpaEntity::toDomain);
+    }
+
+    @Override
+    public Experience save(Experience experience) {
+        ExperienceJpaEntity entity;
+        if (experience.getId() == null) {
+            entity = ExperienceJpaEntity.from(experience);
+        } else {
+            entity = repository.findByIdAndUserId(experience.getId(), experience.getUserId()).orElseThrow();
+            entity.apply(experience);
+        }
+        // 새 역량 행의 ID를 돌려주려면 INSERT가 나가야 한다
+        return repository.saveAndFlush(entity).toDomain();
+    }
+
+    @Override
+    public void delete(Experience experience) {
+        repository.deleteById(experience.getId());
+    }
+}
