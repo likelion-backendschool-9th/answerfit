@@ -1,10 +1,10 @@
-package com.likelion.answerfit.notice.controller;
+package com.likelion.answerfit.notice.adapter.in.web;
 
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
-import com.likelion.answerfit.notice.dto.NoticeDto;
-import com.likelion.answerfit.notice.service.NoticeService;
+import com.likelion.answerfit.notice.adapter.in.web.NoticeDto;
+import com.likelion.answerfit.notice.application.port.in.NoticeUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,16 +25,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/notices")
 @RequiredArgsConstructor
 public class NoticeController {
-    private final NoticeService notices;
+    private final NoticeUseCase notices;
 
     @GetMapping
     public ApiResponse<NoticeDto.Listing> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "1") int page) {
-        return ApiResponse.ok(notices.list(memberId(jwt), page));
+        var result = notices.list(memberId(jwt), page);
+        return ApiResponse.ok(new NoticeDto.Listing(result.items().stream().map(NoticeDto.Item::from).toList(), result.page(), result.pages()));
     }
 
     @GetMapping("/{id}")
     public ApiResponse<NoticeDto.Detail> detail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
-        return ApiResponse.ok(notices.detail(memberId(jwt), id));
+        var result = notices.detail(memberId(jwt), id);
+        var comments = result.comments().stream().map(comment -> NoticeDto.Comment.from(comment,
+                result.authors().getOrDefault(comment.authorId(), "탈퇴한 회원"))).toList();
+        return ApiResponse.ok(new NoticeDto.Detail(NoticeDto.Item.from(result.notice()), result.notice().content(), comments));
     }
 
     @PostMapping("/{id}/views")
@@ -46,18 +50,19 @@ public class NoticeController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<NoticeDto.Comment> comment(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
             @Valid @RequestBody NoticeDto.WriteComment input) {
-        return ApiResponse.ok(notices.comment(memberId(jwt), id, input));
+        var result = notices.comment(memberId(jwt), id, input.content());
+        return ApiResponse.ok(NoticeDto.Comment.from(result.comment(), result.author()));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<NoticeDto.Item> create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody NoticeDto.Write input) {
-        return ApiResponse.ok(notices.create(memberId(jwt), input));
+        return ApiResponse.ok(NoticeDto.Item.from(notices.create(memberId(jwt), input.title(), input.content())));
     }
 
     @PutMapping("/{id}")
     public ApiResponse<Void> edit(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @Valid @RequestBody NoticeDto.Write input) {
-        notices.edit(memberId(jwt), id, input);
+        notices.edit(memberId(jwt), id, input.title(), input.content());
         return ApiResponse.ok();
     }
 

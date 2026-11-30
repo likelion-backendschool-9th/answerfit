@@ -1,4 +1,4 @@
-package com.likelion.answerfit.notice.entity;
+package com.likelion.answerfit.notice.adapter.out.persistence.entity;
 
 import java.time.Instant;
 import jakarta.persistence.Column;

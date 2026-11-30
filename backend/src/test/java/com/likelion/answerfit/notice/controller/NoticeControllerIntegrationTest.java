@@ -8,9 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.likelion.answerfit.notice.entity.Notice;
-import com.likelion.answerfit.notice.repository.NoticeCommentRepository;
-import com.likelion.answerfit.notice.repository.NoticeRepository;
+import com.likelion.answerfit.notice.adapter.out.persistence.entity.Notice;
+import com.likelion.answerfit.notice.adapter.out.persistence.repository.NoticeCommentRepository;
+import com.likelion.answerfit.notice.adapter.out.persistence.repository.NoticeRepository;
 import com.likelion.answerfit.user.entity.Role;
 import com.likelion.answerfit.user.entity.User;
 import com.likelion.answerfit.user.repository.UserRepository;
