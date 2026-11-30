@@ -2,7 +2,7 @@ package com.likelion.answerfit.question.auth;
 
 import java.util.Objects;
 
-import com.likelion.answerfit.user.entity.Role;
+import com.likelion.answerfit.user.domain.model.Role;
 
 /** 계정 접근 검사를 통과한 회원. HTTP 요청 본문으로 바인딩하지 않는다. */
 public record QuestionMember(long userId, Role role) {

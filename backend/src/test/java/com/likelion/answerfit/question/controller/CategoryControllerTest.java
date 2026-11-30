@@ -31,8 +31,8 @@ import com.likelion.answerfit.question.dto.response.CategoryResponse;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
 import com.likelion.answerfit.question.service.CategoryService;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 class CategoryControllerTest {
 

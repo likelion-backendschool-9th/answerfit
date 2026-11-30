@@ -24,8 +24,8 @@ import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.repository.CategoryRepository;
 import com.likelion.answerfit.question.service.CategoryService;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 import jakarta.persistence.EntityManager;
 

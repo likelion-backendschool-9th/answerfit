@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.likelion.answerfit.auth.jwt.JwtConfig;
+import com.likelion.answerfit.auth.adapter.out.token.JwtConfig;
 import com.likelion.answerfit.experience.application.exception.ExperienceNotFoundException;
 import com.likelion.answerfit.experience.application.port.in.ExperienceCommand;
 import com.likelion.answerfit.experience.application.port.in.ExperienceUseCase;

@@ -39,8 +39,8 @@ import com.likelion.answerfit.question.auth.QuestionPrincipal;
 import com.likelion.answerfit.question.dto.request.CreateQuestionRequest;
 import com.likelion.answerfit.question.dto.request.QuestionSearchRequest;
 import com.likelion.answerfit.question.entity.QuestionMajor;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -220,6 +220,7 @@ class QuestionExceptionHandlerTest {
             implements QuestionPrincipal {
     }
 
+    @QuestionPlainApi
     @RestController
     @RequestMapping("/test/question-errors")
     public static class TestController {

@@ -11,9 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.likelion.answerfit.notice.adapter.out.persistence.entity.Notice;
 import com.likelion.answerfit.notice.adapter.out.persistence.repository.NoticeCommentRepository;
 import com.likelion.answerfit.notice.adapter.out.persistence.repository.NoticeRepository;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.User;
-import com.likelion.answerfit.user.repository.UserRepository;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.application.port.out.UserPort;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,7 @@ class NoticeControllerIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper mapper;
-    @Autowired private UserRepository users;
+    @Autowired private UserPort users;
     @Autowired private NoticeRepository notices;
     @Autowired private NoticeCommentRepository comments;
     @Autowired private EntityManager em;
@@ -45,9 +45,9 @@ class NoticeControllerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        member = users.saveAndFlush(User.createSocial("notice-user@example.com", "회원")).getId();
-        admin = users.saveAndFlush(User.createSocial("notice-admin@example.com", "관리자")).getId();
-        em.createQuery("update User u set u.role = :role where u.id = :id")
+        member = users.save(User.createSocial("notice-user@example.com", "회원")).getId();
+        admin = users.save(User.createSocial("notice-admin@example.com", "관리자")).getId();
+        em.createQuery("update UserJpaEntity u set u.role = :role where u.id = :id")
                 .setParameter("role", Role.ADMIN).setParameter("id", admin).executeUpdate();
         em.clear();
     }

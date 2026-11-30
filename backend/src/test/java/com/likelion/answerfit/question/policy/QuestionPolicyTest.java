@@ -12,7 +12,7 @@ import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.exception.QuestionErrorCode;
 import com.likelion.answerfit.question.exception.QuestionException;
-import com.likelion.answerfit.user.entity.Role;
+import com.likelion.answerfit.user.domain.model.Role;
 
 class QuestionPolicyTest {
 
