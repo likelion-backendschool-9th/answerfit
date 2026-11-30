@@ -1,16 +1,14 @@
 package com.likelion.answerfit.question.admin.adapter.in.security;
 
 import java.security.Principal;
-import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 
 import org.jspecify.annotations.Nullable;
-import com.likelion.answerfit.question.admin.domain.AdminAccessPolicy;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
+import com.likelion.answerfit.question.admin.domain.AdminAccessPolicy;
 import com.likelion.answerfit.question.auth.QuestionPrincipal;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
 
 public final class AdminQuestionAuthentication {
 
@@ -33,8 +31,15 @@ public final class AdminQuestionAuthentication {
 
     private static @Nullable ErrorCode failure(Principal principal) {
         if (!(principal instanceof QuestionPrincipal member)) return ErrorCode.UNAUTHORIZED;
-        var decision = AdminAccessPolicy.decide(member.userId(), member.role() != null, member.status() != null,
-                member.deletedAt() != null, member.role() == Role.ADMIN, member.status() == UserStatus.ACTIVE);
+        var role = member.role() == null ? null : switch (member.role()) {
+            case ADMIN -> AdminAccessPolicy.Role.ADMIN;
+            case USER -> AdminAccessPolicy.Role.USER;
+        };
+        var status = member.status() == null ? null : switch (member.status()) {
+            case ACTIVE -> AdminAccessPolicy.Status.ACTIVE;
+            case SUSPENDED -> AdminAccessPolicy.Status.SUSPENDED;
+        };
+        var decision = AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(member.userId(), role, status, member.deletedAt()));
         return switch (decision) {
             case ALLOW -> null;
             case UNAUTHENTICATED -> ErrorCode.UNAUTHORIZED;
