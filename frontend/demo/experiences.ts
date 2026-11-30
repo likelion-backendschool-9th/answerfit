@@ -38,12 +38,13 @@ function seed(): Experience[] {
 
 export const listDemoExperiences = () => readStore(KEY, seed());
 
-/** 백엔드처럼 ID가 없는 경험·역량 행에 ID를 붙여 저장하고 돌려준다. 같은 key로 다시 만들면 같은 경험이다 */
+/** 백엔드처럼 ID가 없는 경험·역량 행에 ID를 붙여 저장하고 돌려준다. 같은 key로 다시 만들면 먼저 만든 경험을 그대로 돌려준다 */
 export async function saveDemoExperience(input: ExperienceInput, key: string): Promise<Experience> {
   const make = () => `demo-${crypto.randomUUID()}`;
   const experience: Experience = { ...input, id: input.id ?? `demo-${key}`, stories: input.stories.map((story) => ({ ...story, id: story.id ?? make() })) };
   const items = await listDemoExperiences();
-  const found = items.some(({ id }) => id === experience.id);
+  const found = items.find(({ id }) => id === experience.id);
+  if (found && input.id === null) return found;
   await writeStore(KEY, found ? items.map((item) => (item.id === experience.id ? experience : item)) : [...items, experience]);
   return experience;
 }
