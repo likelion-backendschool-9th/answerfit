@@ -8,8 +8,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.likelion.answerfit.user.entity.User;
-import com.likelion.answerfit.user.repository.UserRepository;
+import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.domain.model.User;
 
 import lombok.RequiredArgsConstructor;
 
@@ -18,14 +18,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class QuestionJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
-    private final UserRepository userRepository;
+    private final MemberUseCase memberUseCase;
     private final JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
 
     @Override
     @Transactional(readOnly = true)
     public AbstractAuthenticationToken convert(Jwt jwt) {
         Long userId = readUserId(jwt.getSubject());
-        User user = userRepository.findActiveById(userId)
+        User user = memberUseCase.findActiveMember(userId)
                 .orElseThrow(QuestionJwtAuthenticationConverter::invalidToken);
         if (user.getId() == null || !userId.equals(user.getId())
                 || user.getRole() == null || user.getStatus() == null || user.getDeletedAt() != null) {

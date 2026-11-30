@@ -4,7 +4,7 @@ import java.security.Principal;
 
 import com.likelion.answerfit.question.exception.QuestionErrorCode;
 import com.likelion.answerfit.question.exception.QuestionException;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 public final class QuestionAuthentication {
 
