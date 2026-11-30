@@ -90,6 +90,11 @@ export async function signupAction(form: FormData): Promise<SignupResult> {
     return { ok: true, signedIn };
   } catch (error) {
     if (error instanceof ApiError) {
+      const { email, password, nickname, photo, termsOfService, privacyCollection, interviewRecording } = error.validationErrors ?? {};
+      const agreements = termsOfService ?? privacyCollection ?? interviewRecording;
+      const account = email || password || agreements ? { email, password, agreements } : undefined;
+      const profile = nickname || photo ? { nickname, photo } : undefined;
+      if (account || profile) return { ok: false, account, profile };
       if (error.code === "BACKEND-BUSINESS-104") return { ok: false, account: { email: error.message } };
       if (error.code === "BACKEND-BUSINESS-105") return { ok: false, profile: { nickname: error.message } };
       if (error.code === "BACKEND-BUSINESS-106") return { ok: false, account: { agreements: error.message } };
