@@ -12,7 +12,6 @@ import { ACTIVITY_LABEL, customKeywords, emptyExperience, emptyStory, filterExpe
 import { saveExperience } from "@/features/experience/saver";
 import { ACTIVITY_TYPES, type Column, type Experience, type Patch } from "@/features/experience/types";
 import { cn } from "@/lib/cn";
-import { CompetencyMatrix } from "../CompetencyMatrix/CompetencyMatrix";
 import { DetailPanel } from "../DetailPanel/DetailPanel";
 import { ExperienceCards } from "../ExperienceCards/ExperienceCards";
 import { cellKey, ExperienceTable, type CellStatus, type FocusRequest, type RowHeight } from "../ExperienceTable/ExperienceTable";
@@ -44,7 +43,6 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
     setSource(loaded);
     setItems(loaded ?? []);
   }
-  const [view, setView] = useState<"table" | "matrix">("table");
   const [filter, setFilter] = useState(NO_FILTER);
   const [rowHeight, setRowHeight] = useState<RowHeight>("one");
   const [status, setStatus] = useState<Record<string, CellStatus>>({});
@@ -137,7 +135,6 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
     setDrafts((current) => [...current, row.id]);
     // 새 행이 필터에 가려지지 않게 조건을 푼다
     setFilter(NO_FILTER);
-    setView("table");
     setFocus({ key: row.id, expId: row.id, column: "title", edit: true });
   }
 
@@ -150,7 +147,6 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
     setItems((list) => list.map((item) => (item.id === expId ? next : item)));
     // 제목이 없는 임시 행이면 save가 저장하지 않고 화면에만 둔다
     void save(next, cellKey(expId, "keywords", story.id));
-    setView("table");
     setFocus({ key: story.id, expId, storyId: story.id, column: "keywords", edit: false });
   }
 
@@ -215,92 +211,72 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
           <div className={styles.tools}>
             <SelectField label="키워드" value={filter.keyword} options={{ "": "모든 키워드" }} groups={{ ...KEYWORD_GROUPS, ...(custom.length > 0 && { "내 키워드": custom }) }} onChange={(event) => setFilter({ ...filter, keyword: event.target.value })} />
             <SearchField label="제목·내용 검색" size="sm" className={styles.search} value={filter.query} onChange={(event) => setFilter({ ...filter, query: event.target.value })} />
-            {view === "table" && (
-              <div className={styles.segments} role="radiogroup" aria-label="행 높이">
-                <span className={styles.segmentsLabel} aria-hidden="true">
-                  행 높이
-                </span>
-                {ROW_HEIGHTS.map(([value, label]) => (
-                  <button key={value} type="button" role="radio" aria-checked={rowHeight === value} className={styles.segment} onClick={() => setRowHeight(value)}>
-                    {label}
-                  </button>
-                ))}
+            <div className={styles.segments} role="radiogroup" aria-label="행 높이">
+              <span className={styles.segmentsLabel} aria-hidden="true">
+                행 높이
+              </span>
+              {ROW_HEIGHTS.map(([value, label]) => (
+                <button key={value} type="button" role="radio" aria-checked={rowHeight === value} className={styles.segment} onClick={() => setRowHeight(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.view}>
+          <div className={styles.desktop}>
+            <ExperienceTable
+              items={loading ? null : shown}
+              rowHeight={rowHeight}
+              status={status}
+              custom={custom}
+              focus={focus}
+              saveState={<span role="status">{saveState}</span>}
+              empty={
+                filtered ? (
+                  <p className={styles.muted}>조건에 맞는 경험이 없어요.</p>
+                ) : (
+                  <div className={styles.empty}>
+                    <p>아직 정리한 경험이 없어요. 첫 행을 추가해 보세요.</p>
+                    <Button className={styles.button} onClick={add}>
+                      경험 추가
+                    </Button>
+                    {pasteLink}
+                  </div>
+                )
+              }
+              onChange={change}
+              onRetry={retry}
+              onOpen={setOpenId}
+              onAddStory={addStory}
+              onDuplicate={duplicate}
+              onRemove={setRemoveId}
+              onAdd={add}
+            />
+          </div>
+          <div className={styles.mobile}>
+            {!loading && shown.length === 0 ? (
+              <div className={cn(styles.empty, styles.box)}>
+                <p>{filtered ? "조건에 맞는 경험이 없어요." : "아직 정리한 경험이 없어요."}</p>
+                {!filtered && (
+                  <Button className={styles.button} onClick={add}>
+                    경험 추가
+                  </Button>
+                )}
               </div>
+            ) : (
+              <ExperienceCards items={loading ? null : shown} />
             )}
           </div>
         </div>
 
-        <div id="experience-view" role="tabpanel" aria-labelledby={`tab-${view}`} className={styles.view}>
-          {view === "matrix" ? (
-            <CompetencyMatrix items={shown} />
-          ) : (
-            <>
-              <div className={styles.desktop}>
-                <ExperienceTable
-                  items={loading ? null : shown}
-                  rowHeight={rowHeight}
-                  status={status}
-                  custom={custom}
-                  focus={focus}
-                  saveState={<span role="status">{saveState}</span>}
-                  empty={
-                    filtered ? (
-                      <p className={styles.muted}>조건에 맞는 경험이 없어요.</p>
-                    ) : (
-                      <div className={styles.empty}>
-                        <p>아직 정리한 경험이 없어요. 첫 행을 추가해 보세요.</p>
-                        <Button className={styles.button} onClick={add}>
-                          경험 추가
-                        </Button>
-                        {pasteLink}
-                      </div>
-                    )
-                  }
-                  onChange={change}
-                  onRetry={retry}
-                  onOpen={setOpenId}
-                  onAddStory={addStory}
-                  onDuplicate={duplicate}
-                  onRemove={setRemoveId}
-                  onAdd={add}
-                />
-              </div>
-              <div className={styles.mobile}>
-                {!loading && shown.length === 0 ? (
-                  <div className={cn(styles.empty, styles.box)}>
-                    <p>{filtered ? "조건에 맞는 경험이 없어요." : "아직 정리한 경험이 없어요."}</p>
-                    {!filtered && (
-                      <Button className={styles.button} onClick={add}>
-                        경험 추가
-                      </Button>
-                    )}
-                  </div>
-                ) : (
-                  <ExperienceCards items={loading ? null : shown} />
-                )}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* 엑셀의 시트 탭과 상태 표시줄 */}
-        <div className={styles.sheetBar}>
-          <div className={styles.tabs} role="tablist" aria-label="보기">
-            {(
-              [
-                ["table", "표"],
-                ["matrix", "역량 매트릭스"],
-              ] as const
-            ).map(([value, label]) => (
-              <button key={value} type="button" role="tab" id={`tab-${value}`} aria-selected={view === value} aria-controls="experience-view" className={styles.tab} onClick={() => setView(value)}>
-                {label}
-              </button>
-            ))}
-          </div>
+        {/* 엑셀의 상태 표시줄 */}
+        <div className={styles.statusBar}>
           <p className={styles.status} aria-live="polite">
             {loading ? "불러오는 중…" : statusText}
           </p>
-          {view === "table" && <p className={styles.hint}>방향키 이동 · Enter 편집 · Tab 다음 칸 · Esc 취소 · 역량을 나눠 쓰려면 ⋯ 역량 추가</p>}
+          <p className={styles.hint}>방향키 이동 · Enter 편집 · Tab 다음 칸 · Esc 취소 · 역량을 나눠 쓰려면 ⋯ 역량 추가</p>
         </div>
       </div>
 

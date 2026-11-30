@@ -30,12 +30,6 @@ export function myKeywords(keywords: string[]) {
 
 export const customKeywords = (items: Experience[]) => myKeywords(keywordsOf(items));
 
-/** 공기업·사기업·내 키워드 순서로, 쓰인 키워드만 */
-export function usedKeywords(items: Experience[]) {
-  const used = new Set(keywordsOf(items));
-  return [...PRESET_KEYWORDS.filter((keyword) => used.has(keyword)), ...customKeywords(items)];
-}
-
 export const formatDate = (date: string) => date.replaceAll("-", ".");
 
 /**
