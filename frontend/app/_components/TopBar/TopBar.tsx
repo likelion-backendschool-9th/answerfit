@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon/Icon";
 import { getSession } from "@/features/session/session";
 import { BrandLogo } from "../BrandLogo/BrandLogo";
 import { LoginLink } from "../LoginLink/LoginLink";
+import { Notifications } from "../Notifications/Notifications";
 import { ThemeToggle } from "../ThemeToggle/ThemeToggle";
 import styles from "./TopBar.module.css";
 
@@ -56,9 +57,7 @@ async function Account() {
   }
   return (
     <>
-      <Link href={PATHS.notifications} className={styles.icon} aria-label="알림">
-        <Icon name="bell" size={20} />
-      </Link>
+      <Notifications />
       <Link href={PATHS.my} className={`${styles.icon} ${styles.avatar}`} aria-label="내 정보">
         <Icon name="person" size={20} />
       </Link>

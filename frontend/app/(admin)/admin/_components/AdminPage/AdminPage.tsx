@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { PATHS } from "@/app/_lib/paths";
-import { Icon } from "@/components/ui/Icon/Icon";
+import { Suspense } from "react";
+import { Notifications } from "@/app/_components/Notifications/Notifications";
 import { dayLabel } from "@/features/admin/rules";
 import styles from "./AdminPage.module.css";
 
@@ -15,9 +14,7 @@ export function AdminPage({ title, description, today, children }: Props) {
           관리자 <span aria-hidden="true">›</span> {title}
         </p>
         <div className={styles.right}>
-          <Link href={PATHS.notifications} className={styles.bell} aria-label="알림">
-            <Icon name="bell" size={20} />
-          </Link>
+          <Suspense><Notifications /></Suspense>
           <time dateTime={today}>{dayLabel(today)}</time>
         </div>
       </div>
