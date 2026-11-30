@@ -91,6 +91,8 @@ class QuestionUpdateIntegrationTest {
         assertThat(saved.getAuthorId()).isEqualTo(1L);
         assertThat(saved.getSource()).isEqualTo(QuestionSource.USER);
         assertThat(saved.getMajor()).isEqualTo(QuestionMajor.CS);
+        assertThat(saved.getRevision()).isEqualTo(1);
+        assertThat(saved.getInputRevision()).isEqualTo(1);
         assertThat(questionRepository.count()).isEqualTo(before);
     }
 
