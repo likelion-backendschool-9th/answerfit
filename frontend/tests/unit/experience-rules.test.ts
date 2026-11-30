@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customTags, emptyExperience, emptyStory, filterExperiences, isCustomTag, formatPeriod, parsePasted, periodError, readDate, titleError, toExperience } from "@/features/experience/rules";
+import { customTags, emptyExperience, emptyStory, filterExperiences, isCustomTag, isNewExperienceId, formatPeriod, newExperienceId, parsePasted, periodError, readDate, titleError, toExperience } from "@/features/experience/rules";
 import type { Experience, Story } from "@/features/experience/types";
 
 const story = (id: string, patch: Partial<Story> = {}): Story => ({ ...emptyStory(id), ...patch });
@@ -36,6 +36,15 @@ describe("기간", () => {
   it("서버 입구에서도 월까지만 있는 날짜를 받는다", () => {
     expect(toExperience(item({ title: "A", startedOn: "2025-03", endedOn: null }))?.startedOn).toBe("2025-03");
     expect(toExperience(item({ title: "A", startedOn: "2025-02-30", endedOn: null }))).toBeNull();
+  });
+});
+
+describe("새 경험 ID", () => {
+  it("추가할 때마다 다르고, 주소만 보고 새 경험인지 안다", () => {
+    const id = newExperienceId();
+    expect(newExperienceId()).not.toBe(id);
+    expect([isNewExperienceId(id), isNewExperienceId("demo-exp-1")]).toEqual([true, false]);
+    expect(toExperience({ ...item({ title: "A" }), id })?.id).toBe(id);
   });
 });
 
