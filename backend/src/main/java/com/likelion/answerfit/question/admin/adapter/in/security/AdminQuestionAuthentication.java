@@ -1,6 +1,7 @@
-package com.likelion.answerfit.question.admin.auth;
+package com.likelion.answerfit.question.admin.adapter.in.security;
 
 import java.security.Principal;
+import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 
 import org.jspecify.annotations.Nullable;
 
