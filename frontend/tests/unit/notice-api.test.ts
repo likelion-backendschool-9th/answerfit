@@ -14,7 +14,7 @@ import { getDataMode } from "@/demo/mode";
 import { listDemoNotices, saveDemoNotices } from "@/demo/notice";
 import { getSession } from "@/features/session/session";
 import { callBackend } from "@/lib/backend-http";
-import { countNoticeView, createNotice, getNotice, listNotices, postNoticeComment, removeNotice, updateNotice } from "@/features/notice/api";
+import { countNoticeView, createNotice, getNotice, listNotices, postNoticeComment, removeNotice, updateNotice, validNoticeId } from "@/features/notice/api";
 
 describe("공지사항 데이터 모드", () => {
   beforeEach(() => {
@@ -44,5 +44,15 @@ describe("공지사항 데이터 모드", () => {
     vi.mocked(callBackend).mockRejectedValue(new Error("백엔드 연결 실패"));
     await expect(listNotices(1)).rejects.toThrow("백엔드 연결 실패");
     expect(listDemoNotices).not.toHaveBeenCalled();
+  });
+});
+
+describe("공지 ID 경계", () => {
+  it.each([
+    ["0", false], ["01", false], ["1", true],
+    ["9223372036854775807", true], ["9223372036854775808", false],
+    ["-1", false], ["1.0", false],
+  ])("%s 유효성은 %s", (id, valid) => {
+    expect(validNoticeId(id)).toBe(valid);
   });
 });
