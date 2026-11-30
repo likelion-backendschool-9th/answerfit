@@ -26,6 +26,9 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class LocalSignupService {
+    private static final int MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_PHOTO_DIMENSION = 4096;
+
     private final UserRepository users;
     private final UserProfileImageRepository images;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -72,7 +75,7 @@ public class LocalSignupService {
     }
 
     private String storePhoto(MultipartFile photo) {
-        if (photo.getSize() > 5 * 1024 * 1024) {
+        if (photo.getSize() > MAX_PHOTO_BYTES) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "프로필 사진은 5MB 이하로 올려 주세요.");
         }
         try (var contents = photo.getInputStream(); var input = ImageIO.createImageInputStream(contents)) {
@@ -83,15 +86,22 @@ public class LocalSignupService {
             var reader = readers.next();
             String format;
             try {
-                reader.setInput(input);
-                reader.getWidth(0);
-                reader.getHeight(0);
                 format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                if (!"jpeg".equals(format) && !"png".equals(format)) {
+                    throw new CustomException(ErrorCode.INVALID_INPUT, "JPG 또는 PNG 사진을 올려 주세요.");
+                }
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width < 1 || height < 1 || width > MAX_PHOTO_DIMENSION || height > MAX_PHOTO_DIMENSION) {
+                    throw new CustomException(ErrorCode.INVALID_INPUT, "프로필 사진은 가로와 세로 각각 4096픽셀 이하로 올려 주세요.");
+                }
+                reader.addIIOReadWarningListener((source, warning) -> {
+                    throw new CustomException(ErrorCode.INVALID_INPUT, "프로필 사진을 읽을 수 없습니다.");
+                });
+                reader.read(0);
             } finally {
                 reader.dispose();
-            }
-            if (!"jpeg".equals(format) && !"png".equals(format)) {
-                throw new CustomException(ErrorCode.INVALID_INPUT, "JPG 또는 PNG 사진을 올려 주세요.");
             }
             String key = UUID.randomUUID().toString();
             images.save(new UserProfileImage(key, "image/" + format, photo.getBytes()));
