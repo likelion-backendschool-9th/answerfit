@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireMember } from "@/features/session/guard";
 import { getNotice } from "@/features/notice/api";
-import styles from "../../archive/[id]/page.module.css";
+import styles from "../NoticeDetail.module.css";
 import { NoticeDiscussion } from "../_components/NoticeDiscussion/NoticeDiscussion";
 import { noticeDate } from "../_components/notice-date";
 

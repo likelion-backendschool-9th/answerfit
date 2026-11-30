@@ -4,8 +4,8 @@ import { useActionState, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button/Button";
 import { TextField } from "@/components/ui/TextField/TextField";
 import { saveNotice } from "@/features/notice/actions";
-import styles from "@/features/question/components/QuestionForm/QuestionForm.module.css";
-import page from "../../../archive/page.module.css";
+import styles from "../../NoticeForm.module.css";
+import page from "../../NoticeLayout.module.css";
 
 export function NoticeForm({ id = null, title = "", content = "" }: { id?: string | null; title?: string; content?: string }) {
   const [draftTitle, setTitle] = useState(title);

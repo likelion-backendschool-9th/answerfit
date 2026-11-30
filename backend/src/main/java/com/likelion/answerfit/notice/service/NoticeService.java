@@ -73,7 +73,7 @@ public class NoticeService {
         requireAdmin(memberId);
         Notice notice = notices.findForUpdate(id).orElseThrow(NoticeService::missing);
         comments.deleteByNotice_Id(id);
-        notices.delete(notice);
+        notices.deleteById(notice.getId());
     }
 
     @Transactional

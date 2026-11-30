@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
-import styles from "../archive/page.module.css";
+import styles from "./NoticeLayout.module.css";
 
 export const metadata = { title: "공지사항" };
 

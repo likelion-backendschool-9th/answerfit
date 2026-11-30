@@ -4,11 +4,11 @@ import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/Button/Button";
 import { Modal } from "@/components/ui/Modal/Modal";
-import dialog from "@/app/(admin)/admin/_components/ConfirmDialog/ConfirmDialog.module.css";
+import dialog from "../../NoticeDialog.module.css";
 import { addNoticeComment, deleteNotice, recordNoticeView } from "@/features/notice/actions";
 import type { NoticeComment } from "@/features/notice/api";
-import formStyle from "@/features/question/components/QuestionForm/QuestionForm.module.css";
-import styles from "../../../archive/[id]/page.module.css";
+import formStyle from "../../NoticeForm.module.css";
+import styles from "../../NoticeDetail.module.css";
 import { noticeDate } from "../notice-date";
 
 type Props = { id: string; content: string; views: number; comments: NoticeComment[]; canManage: boolean };

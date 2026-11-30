@@ -3,8 +3,8 @@ import { ButtonLink } from "@/components/ui/Button/Button";
 import { Pagination } from "@/components/ui/Pagination/Pagination";
 import { listNotices } from "@/features/notice/api";
 import { requireMember } from "@/features/session/guard";
-import styles from "../archive/page.module.css";
-import table from "../my/interviews/_components/RecordTable/RecordTable.module.css";
+import styles from "./NoticeLayout.module.css";
+import table from "./NoticeTable.module.css";
 import { noticeDate } from "./_components/notice-date";
 
 type Props = { searchParams: Promise<{ page?: string }> };
