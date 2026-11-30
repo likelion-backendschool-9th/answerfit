@@ -11,8 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionExceptionHandler;
-import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
 import java.util.Arrays;
 import java.util.stream.Stream;
 
@@ -45,6 +43,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.GlobalExceptionHandler;
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionExceptionHandler;
+import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
 import com.likelion.answerfit.question.controller.CategoryController;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
@@ -54,6 +54,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+
+
+
+
 
 class AdminQuestionExceptionHandlerTest {
 

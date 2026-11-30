@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.security.Principal;
-import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
-import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
@@ -32,8 +30,8 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,11 +42,17 @@ import org.springframework.web.bind.annotation.RestController;
 import com.likelion.answerfit.auth.jwt.TokenService;
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
+import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 import com.likelion.answerfit.user.entity.Role;
 import com.likelion.answerfit.user.entity.User;
 import com.likelion.answerfit.user.repository.UserRepository;
 
 import jakarta.persistence.EntityManager;
+
+
+
+
 
 @SpringBootTest(properties = {
         "answerfit.jwt.secret=admin-question-security-test-secret-at-least-32-bytes",

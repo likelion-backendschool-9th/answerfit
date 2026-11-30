@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionInput;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.LongStream;
@@ -16,8 +15,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionInput;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.QuestionMajor;
+
+
+
 
 class AdminQuestionInputTest {
 

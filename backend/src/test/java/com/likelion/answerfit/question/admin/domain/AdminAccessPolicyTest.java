@@ -1,25 +1,28 @@
 package com.likelion.answerfit.question.admin.domain;
 
 import static com.likelion.answerfit.question.admin.domain.AdminAccessPolicy.Decision.*;
+import static com.likelion.answerfit.question.admin.domain.AdminAccessPolicy.Role.*;
+import static com.likelion.answerfit.question.admin.domain.AdminAccessPolicy.Status.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class AdminAccessPolicyTest {
     @Test
-    void 유효한_활성_관리자만_허용한다() {
-        assertThat(AdminAccessPolicy.decide(1L, true, true, false, true, true)).isEqualTo(ALLOW);
-        assertThat(AdminAccessPolicy.decide(1L, true, true, false, false, true)).isEqualTo(FORBIDDEN);
-        assertThat(AdminAccessPolicy.decide(1L, true, true, false, true, false)).isEqualTo(FORBIDDEN);
+    void 활성_관리자만_허용하고_나머지는_권한을_거부한다() {
+        assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(1L, ADMIN, ACTIVE, null))).isEqualTo(ALLOW);
+        assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(1L, USER, ACTIVE, null))).isEqualTo(FORBIDDEN);
+        assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(1L, ADMIN, SUSPENDED, null))).isEqualTo(FORBIDDEN);
     }
 
     @Test
-    void 잘못된_인증정보와_탈퇴는_권한보다_먼저_거절한다() {
-        assertThat(AdminAccessPolicy.decide(null, true, true, false, true, true)).isEqualTo(UNAUTHENTICATED);
-        assertThat(AdminAccessPolicy.decide(0L, true, true, false, true, true)).isEqualTo(UNAUTHENTICATED);
-        assertThat(AdminAccessPolicy.decide(-1L, true, true, false, true, true)).isEqualTo(UNAUTHENTICATED);
-        assertThat(AdminAccessPolicy.decide(1L, false, true, false, false, true)).isEqualTo(UNAUTHENTICATED);
-        assertThat(AdminAccessPolicy.decide(1L, true, false, false, true, false)).isEqualTo(UNAUTHENTICATED);
-        assertThat(AdminAccessPolicy.decide(1L, true, true, true, false, false)).isEqualTo(UNAUTHENTICATED);
+    void 누락되거나_탈퇴한_인증정보를_권한보다_먼저_거부한다() {
+        assertThat(AdminAccessPolicy.decide(null)).isEqualTo(UNAUTHENTICATED);
+        for (Long id : new Long[] {null, 0L, -1L})
+            assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(id, ADMIN, ACTIVE, null))).isEqualTo(UNAUTHENTICATED);
+        assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(1L, null, ACTIVE, null))).isEqualTo(UNAUTHENTICATED);
+        assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(1L, ADMIN, null, null))).isEqualTo(UNAUTHENTICATED);
+        assertThat(AdminAccessPolicy.decide(new AdminAccessPolicy.Candidate(1L, USER, SUSPENDED, Instant.now()))).isEqualTo(UNAUTHENTICATED);
     }
 }
