@@ -1,8 +1,6 @@
 package com.likelion.answerfit.auth.service.impl;
 
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
 import java.util.regex.Pattern;
@@ -33,7 +31,7 @@ public class SocialLoginServiceImpl implements SocialLoginService {
     static final Pattern NICKNAME = Pattern.compile("^[가-힣A-Za-z0-9]{2,12}$");
     private static final int NICKNAME_TRIES = 20;
 
-    private final Map<SocialProvider, SocialLoginClient> clients = new EnumMap<>(SocialProvider.class);
+    private final List<SocialLoginClient> clients;
     private final UserRepository userRepository;
     private final UserSocialAccountRepository socialAccountRepository;
     private final TokenService tokenService;
@@ -59,7 +57,7 @@ public class SocialLoginServiceImpl implements SocialLoginService {
             TokenService tokenService,
             TransactionOperations transaction,
             IntSupplier nicknameNumber) {
-        clients.forEach(client -> this.clients.put(client.provider(), client));
+        this.clients = List.copyOf(clients);
         this.userRepository = userRepository;
         this.socialAccountRepository = socialAccountRepository;
         this.tokenService = tokenService;
@@ -85,11 +83,12 @@ public class SocialLoginServiceImpl implements SocialLoginService {
     }
 
     private SocialLoginClient clientFor(SocialProvider provider) {
-        SocialLoginClient client = clients.get(provider);
-        if (client == null) {
-            throw new CustomException(ErrorCode.SOCIAL_NOT_CONFIGURED, provider.getDisplayName() + " 로그인이 아직 설정되지 않았어요.");
-        }
-        return client;
+        // 부를 때마다 고른다. 테스트가 클라이언트 빈을 목으로 바꿔도 provider()를 나중에 정할 수 있다
+        return clients.stream()
+                .filter(client -> client.provider() == provider)
+                .findFirst()
+                .orElseThrow(() -> new CustomException(ErrorCode.SOCIAL_NOT_CONFIGURED,
+                        provider.getDisplayName() + " 로그인이 아직 설정되지 않았어요."));
     }
 
     private User findMemberOrSignUp(SocialProvider provider, SocialUserInfo userInfo) {
