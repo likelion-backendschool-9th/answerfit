@@ -6,6 +6,10 @@ const make = (id: string, change: Partial<ArchiveQuestion> = {}): ArchiveQuestio
 const query = readQuery({});
 
 describe("readQuery", () => {
+  it("백엔드 범위를 넘는 페이지를 보정한다", () => {
+    expect(readQuery({ page: "2147483648" }).page).toBe(2_147_483_647);
+  });
+
   it("값이 없으면 기본값", () => expect(query).toEqual({ kind: "cs", category: null, keyword: "", likedOnly: false, sort: "latest", page: 1 }));
   it("잘못된 값을 무시한다", () => expect(readQuery({ kind: "x", sort: "x", page: "-1", liked: "yes", q: ["a", "b"] })).toEqual(query));
   it("검색어는 이모지도 한 글자로 세어 100 code point까지 전달한다", () => {

@@ -51,6 +51,10 @@ describe("명시한 문제은행 평문 응답 읽기", () => {
     expect(readApiResponse(200, [question], "plain")).toEqual({ ok: true, data: [question] });
   });
 
+  it.each([null, "HTML", false, 123])("평문 성공의 잘못된 본문 %s를 거절한다", (body) => {
+    expect(readApiResponse(200, body, "plain")).toMatchObject({ ok: false, notConnected: false });
+  });
+
   it("본문 없는 삭제 성공을 허용한다", () => {
     expect(readApiResponse(204, null, "plain")).toEqual({ ok: true, data: null });
   });
