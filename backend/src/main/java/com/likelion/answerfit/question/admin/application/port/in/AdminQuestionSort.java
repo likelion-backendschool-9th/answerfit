@@ -1,4 +1,4 @@
-package com.likelion.answerfit.question.admin.dto;
+package com.likelion.answerfit.question.admin.application.port.in;
 
 public enum AdminQuestionSort {
     LATEST,

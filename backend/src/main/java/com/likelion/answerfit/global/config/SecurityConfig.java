@@ -21,7 +21,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.ErrorResponse;
-import com.likelion.answerfit.question.admin.auth.AdminQuestionAuthentication;
+import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 
 import jakarta.servlet.http.HttpServletRequest;

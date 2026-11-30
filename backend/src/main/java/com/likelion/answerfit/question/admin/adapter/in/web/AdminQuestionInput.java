@@ -1,10 +1,10 @@
-package com.likelion.answerfit.question.admin.validation;
+package com.likelion.answerfit.question.admin.adapter.in.web;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 
 import com.likelion.answerfit.global.exception.CustomException;
-import com.likelion.answerfit.question.admin.exception.AdminQuestionValidationException;
+import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.QuestionMajor;

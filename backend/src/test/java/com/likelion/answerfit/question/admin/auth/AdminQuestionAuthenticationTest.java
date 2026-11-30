@@ -13,9 +13,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
+import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 import com.likelion.answerfit.question.auth.QuestionPrincipal;
 import com.likelion.answerfit.user.entity.Role;
 import com.likelion.answerfit.user.entity.UserStatus;
+
+
+
 
 class AdminQuestionAuthenticationTest {
 

@@ -15,8 +15,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionInput;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.QuestionMajor;
+
+
+
 
 class AdminQuestionInputTest {
 
