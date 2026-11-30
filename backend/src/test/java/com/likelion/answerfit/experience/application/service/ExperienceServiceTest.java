@@ -12,6 +12,7 @@ import com.likelion.answerfit.experience.domain.model.ActivityType;
 import com.likelion.answerfit.experience.domain.model.Experience;
 import com.likelion.answerfit.experience.domain.model.ExperienceDetail;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +37,8 @@ class ExperienceServiceTest {
 
     @Test
     void 만들면_서버가_만든_ID가_붙고_내_목록에만_보인다() {
-        Experience created = service.create(ME, command("공모전", detail(null, "역할 분담"), detail(null, "회귀 분석")));
-        service.create(OTHER, command("남의 경험", detail(null, "")));
+        Experience created = service.create(ME, command("공모전", detail(null, "역할 분담"), detail(null, "회귀 분석")), null);
+        service.create(OTHER, command("남의 경험", detail(null, "")), null);
 
         assertThat(created.getId()).isNotNull();
         assertThat(created.getDetails()).extracting(ExperienceDetail::getId).doesNotContainNull();
@@ -46,7 +47,7 @@ class ExperienceServiceTest {
 
     @Test
     void 고치면_역량_행을_고치고_더하고_지운다() {
-        Experience created = service.create(ME, command("공모전", detail(null, "역할 분담"), detail(null, "회귀 분석")));
+        Experience created = service.create(ME, command("공모전", detail(null, "역할 분담"), detail(null, "회귀 분석")), null);
         Long kept = created.getDetails().get(1).getId();
 
         Experience updated = service.update(ME, created.getId(), command("공모전 본선", detail(kept, "회귀 분석 고침"), detail(null, "발표")));
@@ -58,7 +59,7 @@ class ExperienceServiceTest {
 
     @Test
     void 지우면_목록에서_사라진다() {
-        Experience created = service.create(ME, command("공모전", detail(null, "")));
+        Experience created = service.create(ME, command("공모전", detail(null, "")), null);
 
         service.delete(ME, created.getId());
 
@@ -67,7 +68,7 @@ class ExperienceServiceTest {
 
     @Test
     void 없거나_남의_경험은_읽고_고치고_지울_수_없다() {
-        Experience others = service.create(OTHER, command("남의 경험", detail(null, "")));
+        Experience others = service.create(OTHER, command("남의 경험", detail(null, "")), null);
 
         assertThatThrownBy(() -> service.update(ME, others.getId(), command("가로채기", detail(null, ""))))
                 .isInstanceOf(ExperienceNotFoundException.class);
@@ -78,16 +79,36 @@ class ExperienceServiceTest {
 
     @Test
     void 규칙을_어기면_저장하지_않는다() {
-        assertThatThrownBy(() -> service.create(ME, command(" ", detail(null, "")))).isInstanceOf(InvalidExperienceException.class);
-        assertThatThrownBy(() -> service.create(ME, command("공모전"))).isInstanceOf(InvalidExperienceException.class);
+        assertThatThrownBy(() -> service.create(ME, command(" ", detail(null, "")), null)).isInstanceOf(InvalidExperienceException.class);
+        assertThatThrownBy(() -> service.create(ME, command("공모전"), null)).isInstanceOf(InvalidExperienceException.class);
 
         assertThat(service.list(ME)).isEmpty();
+    }
+
+    @Test
+    void 같은_키로_다시_만들면_먼저_만든_경험을_그대로_돌려준다() {
+        Experience first = service.create(ME, command("공모전", detail(null, "역할 분담")), "key-1");
+        Experience again = service.create(ME, command("바뀐 제목", detail(null, "")), "key-1");
+        service.create(ME, command("다른 경험", detail(null, "")), "key-2");
+        service.create(OTHER, command("남의 경험", detail(null, "")), "key-1");
+
+        assertThat(again.getId()).isEqualTo(first.getId());
+        assertThat(service.list(ME)).extracting(experience -> experience.getProfile().title()).containsExactly("공모전", "다른 경험");
+        assertThat(service.list(OTHER)).hasSize(1);
+    }
+
+    @Test
+    void 키는_1자부터_64자까지다() {
+        assertThatThrownBy(() -> service.create(ME, command("공모전", detail(null, "")), " ")).isInstanceOf(InvalidExperienceException.class);
+        assertThatThrownBy(() -> service.create(ME, command("공모전", detail(null, "")), "k".repeat(65))).isInstanceOf(InvalidExperienceException.class);
+        assertThat(service.create(ME, command("공모전", detail(null, "")), "k".repeat(64)).getId()).isNotNull();
     }
 
     /** 메모리에 두는 가짜 저장소. 저장할 때 DB처럼 ID를 붙인다 */
     private static class FakeExperiencePort implements ExperiencePort {
 
         private final Map<Long, Experience> store = new LinkedHashMap<>();
+        private final Map<String, Long> keys = new HashMap<>();
         private long nextId = 1;
 
         @Override
@@ -101,11 +122,25 @@ class ExperienceServiceTest {
         }
 
         @Override
-        public Experience save(Experience experience) {
+        public Optional<Experience> findByIdempotencyKey(Long userId, String idempotencyKey) {
+            return Optional.ofNullable(keys.get(userId + ":" + idempotencyKey)).map(store::get);
+        }
+
+        @Override
+        public Experience create(Experience experience, String idempotencyKey) {
+            Experience saved = update(experience);
+            if (idempotencyKey != null) {
+                keys.put(saved.getUserId() + ":" + idempotencyKey, saved.getId());
+            }
+            return saved;
+        }
+
+        @Override
+        public Experience update(Experience experience) {
             List<ExperienceDetail> details = new ArrayList<>();
             for (ExperienceDetail detail : experience.getDetails()) {
                 Long id = detail.getId() == null ? nextId++ : detail.getId();
-                details.add(ExperienceDetail.restore(id, detail.getTags(), detail.getContent(), detail.getPerformance()));
+                details.add(ExperienceDetail.restore(id, detail.getKeywords(), detail.getContent(), detail.getPerformance()));
             }
             Long id = experience.getId() == null ? nextId++ : experience.getId();
             Experience saved = Experience.restore(id, experience.getUserId(), experience.getProfile(), details);

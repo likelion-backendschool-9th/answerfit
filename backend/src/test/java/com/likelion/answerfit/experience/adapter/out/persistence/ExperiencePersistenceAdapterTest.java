@@ -1,6 +1,7 @@
 package com.likelion.answerfit.experience.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.likelion.answerfit.experience.domain.model.ActivityType;
 import com.likelion.answerfit.experience.domain.model.Experience;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @DataJpaTest
 @Import(ExperiencePersistenceAdapter.class)
@@ -30,12 +32,12 @@ class ExperiencePersistenceAdapterTest {
         return new Profile(title, ActivityType.CONTEST, LocalDate.of(2025, 3, 4), null, "학교", "팀장");
     }
 
-    private static ExperienceDetail detail(Long id, String content, String... tags) {
-        return ExperienceDetail.of(id, List.of(tags), content, "");
+    private static ExperienceDetail detail(Long id, String content, String... keywords) {
+        return ExperienceDetail.of(id, List.of(keywords), content, "");
     }
 
     private Experience saveNew(Long userId, String title, ExperienceDetail... details) {
-        Experience saved = adapter.save(Experience.create(userId, profile(title), List.of(details)));
+        Experience saved = adapter.create(Experience.create(userId, profile(title), List.of(details)), null);
         entityManager.clear();
         return saved;
     }
@@ -45,14 +47,14 @@ class ExperiencePersistenceAdapterTest {
     }
 
     @Test
-    void 저장하면_경험과_역량_행에_ID가_붙고_태그_배열과_값이_그대로_읽힌다() {
+    void 저장하면_경험과_역량_행에_ID가_붙고_키워드_배열과_값이_그대로_읽힌다() {
         Experience saved = saveNew(ME, "공모전", detail(null, "역할 분담", "협업", "리더십"), detail(null, "회귀 분석", "분석력"));
 
         Experience found = adapter.findByIdAndUserId(saved.getId(), ME).orElseThrow();
 
         assertThat(found.getProfile()).isEqualTo(profile("공모전"));
         assertThat(found.getDetails()).extracting(ExperienceDetail::getId).doesNotContainNull().isEqualTo(saved.getDetails().stream().map(ExperienceDetail::getId).toList());
-        assertThat(found.getDetails().get(0).getTags()).containsExactly("협업", "리더십");
+        assertThat(found.getDetails().get(0).getKeywords()).containsExactly("협업", "리더십");
     }
 
     @Test
@@ -78,16 +80,29 @@ class ExperiencePersistenceAdapterTest {
 
         Experience experience = adapter.findByIdAndUserId(saved.getId(), ME).orElseThrow();
         experience.update(profile("공모전 본선"), List.of(detail(kept, "회귀 분석 고침", "분석력", "협업"), detail(null, "발표", "소통")));
-        Experience updated = adapter.save(experience);
+        Experience updated = adapter.update(experience);
         entityManager.clear();
 
         Experience found = adapter.findByIdAndUserId(saved.getId(), ME).orElseThrow();
         assertThat(found.getProfile().title()).isEqualTo("공모전 본선");
         assertThat(found.getDetails()).extracting(ExperienceDetail::getContent).containsExactly("회귀 분석 고침", "발표");
         assertThat(found.getDetails().get(0).getId()).isEqualTo(kept);
-        assertThat(found.getDetails().get(0).getTags()).containsExactly("분석력", "협업");
+        assertThat(found.getDetails().get(0).getKeywords()).containsExactly("분석력", "협업");
         assertThat(updated.getDetails()).extracting(ExperienceDetail::getId).doesNotContainNull();
         assertThat(detailRows()).isEqualTo(2);
+    }
+
+    @Test
+    void 키는_회원마다_하나만_쓸_수_있고_그_키로_찾는다() {
+        Experience mine = adapter.create(Experience.create(ME, profile("공모전"), List.of(detail(null, ""))), "key-1");
+        adapter.create(Experience.create(8L, profile("남의 경험"), List.of(detail(null, ""))), "key-1");
+        saveNew(ME, "키 없음 1", detail(null, ""));
+        saveNew(ME, "키 없음 2", detail(null, ""));
+
+        assertThat(adapter.findByIdempotencyKey(ME, "key-1").orElseThrow().getId()).isEqualTo(mine.getId());
+        assertThat(adapter.findByIdempotencyKey(ME, "key-2")).isEmpty();
+        assertThatThrownBy(() -> adapter.create(Experience.create(ME, profile("또"), List.of(detail(null, ""))), "key-1"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
