@@ -16,24 +16,15 @@
 
 ```text
 auth/
-├── client/
-│   ├── SocialLoginClient.java        # 제공자 공통: provider(), fetchUserInfo(code, redirectUri)
-│   └── impl/
-│       ├── AbstractSocialLoginClient.java  # 키 확인, 시간 제한, 토큰 교환, 오류 변환
-│       ├── KakaoLoginClient.java
-│       ├── GoogleLoginClient.java
-│       └── GithubLoginClient.java
-├── dto/
-│   ├── SocialLoginRequest.java       # { code, redirectUri }
-│   ├── SocialUserInfo.java           # 제공자 공통 회원 정보
-│   └── TokenResponse.java
-├── service/
-│   ├── SocialLoginService.java       # loginOrSignUp(provider, code, redirectUri)
-│   └── impl/SocialLoginServiceImpl.java
-└── controller/AuthController.java    # POST /api/v1/auth/social/{provider}
+├── application/port/out/SocialUserInfoPort   # 제공자 공통: provider(), fetchUserInfo(code, redirectUri)
+├── adapter/out/social/
+│   ├── AbstractSocialLoginClient             # 키 확인, 시간 제한, 토큰 교환, 오류 변환
+│   ├── KakaoLoginClient, GoogleLoginClient, GithubLoginClient
+├── application/service/SocialLoginService    # loginOrSignUp(SocialLoginCommand)
+└── adapter/in/web/AuthController             # POST /api/v1/auth/social/{provider}
 ```
 
-서비스는 `SocialLoginClient` 빈을 모두 받아 `provider()`로 고른다. 새 제공자는 `impl/`에 클라이언트 하나를 더하면 된다.
+서비스는 `SocialUserInfoPort` 어댑터를 모두 받아 `provider()`로 고른다. 새 제공자는 `adapter/out/social`에 어댑터 하나를 더하면 된다. 전체 구조는 [user README](README.md#구조)에 있다.
 
 ## API
 
@@ -69,7 +60,7 @@ auth/
 
 ## 작업 순서
 
-1. 카카오 전용 구조를 제공자 공통 구조로 바꾸기(`auth/client`, `impl/`, 메서드명)
+1. 카카오 전용 구조를 제공자 공통 구조로 바꾸기(제공자 공통 인터페이스, 메서드명)
 2. 구글·GitHub 클라이언트와 `POST /api/v1/auth/social/{provider}`
 3. 프론트: 제공자별 동의 화면 주소, `/auth/{provider}/callback`, 제공자 이름이 들어간 안내
 4. 구글 OAuth 클라이언트, GitHub OAuth App을 등록하고 실제 계정으로 `#46-S1`, `#46-S4` 확인

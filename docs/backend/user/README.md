@@ -11,6 +11,7 @@
 | [#12](https://github.com/likelion-backendschool-9th/answerfit/issues/12) | 카카오 소셜 로그인 | [kakao-login.md](kakao-login.md) |
 | [#15](https://github.com/likelion-backendschool-9th/answerfit/issues/15) | 이메일 회원가입 | [local-signup.md](local-signup.md) |
 | [#46](https://github.com/likelion-backendschool-9th/answerfit/issues/46) | 구글·GitHub 소셜 로그인 | [social-login.md](social-login.md) |
+| [#51](https://github.com/likelion-backendschool-9th/answerfit/issues/51) | user·auth를 헥사고날 구조로 옮기기 | 이 문서의 [구조](#구조) |
 
 ## 정한 것
 
@@ -25,9 +26,37 @@
 - `/api/v1/auth/**` 말고는 모든 API가 토큰을 요구한다. 비회원도 써야 하는 API는 `SecurityConfig`의 공개 경로에 추가한다. 새 API가 실수로 열리지 않게 하기 위해서다. (#12, 2026-11-26)
 - 카카오 같은 외부 호출은 트랜잭션 밖에서 하고, 연결·응답 시간 제한을 둔다. 외부 서비스가 느려도 DB 커넥션을 잡고 기다리지 않게 하기 위해서다. (#12, 2026-11-26)
 - 응답과 오류는 [API 응답 형식](../../api-response.md)을 따른다. Security 필터에서 막힌 401·403도 같은 `ApiResponse`로 답한다. (#12, 2026-11-26)
-- 소셜 로그인 제공자는 `SocialLoginClient` 구현체 하나로 붙인다. 로그인 API는 `POST /api/v1/auth/social/{provider}` 하나이고, 가입 규칙은 제공자와 관계없이 같다. (#46, 2026-11-30)
+- 소셜 로그인 제공자는 `SocialUserInfoPort` 어댑터 하나로 붙인다. 로그인 API는 `POST /api/v1/auth/social/{provider}` 하나이고, 가입 규칙은 제공자와 관계없이 같다. (#46, 2026-11-30)
 - 소셜 로그인 오류 코드는 제공자 공통(`SOCIAL_*`)으로 두고, 어느 제공자인지는 `detail` 문장에 넣는다. 제공자가 늘어도 코드와 프론트의 코드 표가 늘지 않게 하기 위해서다. (#46, 2026-11-30)
-- 인터페이스 구현체는 같은 패키지의 `impl/`에 둔다(`service/impl/`, `client/impl/`). (#46, 2026-11-30)
+- `user`와 `auth`는 경험(`experience`)과 같은 헥사고날 구조다. `domain`은 스프링·JPA·Lombok 없는 순수 자바이고, 저장은 `adapter/out/persistence`의 JPA 엔티티(`UserJpaEntity` 등)가 도메인 모델과 서로 바꾼다. (#51, 2026-11-30)
+- `auth`는 회원을 찾거나 만들 때 `user`의 in 포트(`SocialMemberUseCase`)를 부르고, `user`의 저장소·엔티티를 쓰지 않는다. 다른 도메인도 회원이 필요하면 `user`의 in 포트(`MemberUseCase`)를 쓴다. (#51, 2026-11-30)
+- `Role`·`UserStatus`·`SocialProvider`는 `user/domain/model`에 있고, in 포트를 통해 다른 도메인도 쓴다. (#51, 2026-11-30)
+
+## 구조
+
+```text
+user/
+├── domain/model         User, SocialAccount, Role, UserStatus, SocialProvider, Nickname
+├── application
+│   ├── port/in          MemberUseCase(내 정보, 다른 도메인의 회원 확인), SignupUseCase(이메일 가입·이메일·닉네임 확인),
+│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입)
+│   ├── port/out         UserPort, SocialAccountPort, ProfileImagePort, PasswordHashPort
+│   ├── service          MemberService, SignupService, SocialMemberService
+│   └── exception        DuplicateUserException
+└── adapter
+    ├── in/web           MemberController, LocalSignupController, NicknameAvailabilityController
+    └── out              persistence(UserJpaEntity…, JPA 저장소), security(BCrypt)
+
+auth/
+├── domain/model         SocialUserInfo
+├── application
+│   ├── port/in          SocialLoginUseCase
+│   ├── port/out         SocialUserInfoPort(제공자), AccessTokenPort(토큰 발급)
+│   └── service          SocialLoginService → user의 SocialMemberUseCase
+└── adapter
+    ├── in/web           AuthController
+    └── out              social(카카오·구글·GitHub), token(JWT 발급, JwtConfig)
+```
 
 ## 데이터 구조
 
