@@ -149,6 +149,11 @@
 
 /* 좁은 화면에서는 제목을 붙잡아 두면 다른 열 볼 자리가 없다. 행 번호만 남긴다 */
 @media (max-width: 48rem) {
+  /* 헤더가 두 줄(5rem)이다 */
+  .scroll {
+    height: calc(100dvh - 5rem - 8.5rem);
+  }
+
   .table .sticky {
     position: static;
     box-shadow: none;

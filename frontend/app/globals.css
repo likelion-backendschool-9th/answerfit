@@ -292,13 +292,13 @@ h1:focus {
 }
 
 /*
- * 구역 단위 스크롤. 홈이 보이는 동안 SnapScroll이 <html data-snap="sections">을 달 때만, 모바일보다 넓을 때만 켠다.
+ * 구역 단위 스크롤. 홈이 보이는 동안 SnapScroll이 <html data-snap="sections">을 달 때만, 헤더가 한 줄일 때(48rem 초과)만 켠다.
  * html:has()로 켜면 Next.js가 숨겨 둔 홈(Activity)에도 맞아 다른 화면에 스냅이 남는다.
  * 구역마다 한 화면 높이를 차지하고 내용은 가운데에 둔다. 푸터도 맞춤 지점이라 맨 아래까지 내려갈 수 있다.
- * 모바일에서는 스냅과 화면 높이 고정을 모두 풀어 자유롭게 스크롤한다.
+ * 더 좁은 화면에서는 스냅과 화면 높이 고정을 모두 풀어 자유롭게 스크롤한다.
  * 위에 붙는 헤더(TopBar, 3rem)에 가리지 않게 스냅 위치와 구역 높이에서 헤더 높이를 뺀다.
  */
-@media (min-width: 40rem) {
+@media not (max-width: 48rem) {
   html[data-snap="sections"] {
     scroll-snap-type: y mandatory;
     scroll-padding-top: 3rem;
