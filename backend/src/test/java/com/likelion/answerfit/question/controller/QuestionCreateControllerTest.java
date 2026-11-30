@@ -37,8 +37,8 @@ import com.likelion.answerfit.question.exception.QuestionErrorCode;
 import com.likelion.answerfit.question.exception.QuestionException;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
 import com.likelion.answerfit.question.service.QuestionCommandService;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 class QuestionCreateControllerTest {
 

@@ -44,8 +44,8 @@ import com.likelion.answerfit.question.entity.QuestionReport;
 import com.likelion.answerfit.question.entity.ReportReasonType;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
 import com.likelion.answerfit.question.service.QuestionReportService;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 @DataJpaTest
 class QuestionReportConstraintTest {

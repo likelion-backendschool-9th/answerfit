@@ -1,4 +1,4 @@
-package com.likelion.answerfit.auth.client.impl;
+package com.likelion.answerfit.auth.adapter.out.social;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,7 +18,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 
-import com.likelion.answerfit.auth.dto.SocialUserInfo;
+import com.likelion.answerfit.auth.domain.model.SocialUserInfo;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 

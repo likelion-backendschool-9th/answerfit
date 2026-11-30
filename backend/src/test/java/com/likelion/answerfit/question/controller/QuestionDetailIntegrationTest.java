@@ -31,8 +31,8 @@ import com.likelion.answerfit.question.entity.QuestionModeration;
 import com.likelion.answerfit.question.entity.QuestionReport;
 import com.likelion.answerfit.question.entity.QuestionStatus;
 import com.likelion.answerfit.question.entity.ReportReasonType;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 import jakarta.persistence.EntityManager;
 

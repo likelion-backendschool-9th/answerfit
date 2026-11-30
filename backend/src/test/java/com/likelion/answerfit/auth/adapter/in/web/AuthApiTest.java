@@ -1,4 +1,4 @@
-package com.likelion.answerfit.auth.controller;
+package com.likelion.answerfit.auth.adapter.in.web;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -15,16 +15,19 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.likelion.answerfit.auth.jwt.JwtConfig;
-import com.likelion.answerfit.auth.service.SocialLoginService;
+import com.likelion.answerfit.auth.adapter.out.token.JwtConfig;
+import com.likelion.answerfit.auth.application.port.in.SocialLoginCommand;
+import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
 import com.likelion.answerfit.global.config.SecurityConfig;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
-import com.likelion.answerfit.user.controller.MemberController;
-import com.likelion.answerfit.user.dto.MemberResponse;
-import com.likelion.answerfit.user.entity.SocialProvider;
-import com.likelion.answerfit.user.service.MemberService;
+import com.likelion.answerfit.user.adapter.in.web.MemberController;
+import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.SocialProvider;
+import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 // 권한 확인 테스트: 지우지 않는다 (docs/testing.md)
 @WebMvcTest({AuthController.class, MemberController.class})
@@ -37,17 +40,17 @@ class AuthApiTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private SocialLoginService socialLoginService;
+    private SocialLoginUseCase socialLoginUseCase;
 
     @MockitoBean
-    private MemberService memberService;
+    private MemberUseCase memberUseCase;
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
 
     @Test
     void 카카오_로그인은_토큰_없이_부를_수_있다() throws Exception {
-        when(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback")).thenReturn("token");
+        when(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback"))).thenReturn("token");
 
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
@@ -58,7 +61,7 @@ class AuthApiTest {
 
     @Test
     void 거절은_ApiResponse_실패_형식으로_답한다() throws Exception {
-        when(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback"))
+        when(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback")))
                 .thenThrow(new CustomException(ErrorCode.EMAIL_ALREADY_REGISTERED));
 
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -70,7 +73,7 @@ class AuthApiTest {
 
     @Test
     void 정지_사유처럼_바꾼_문장은_detail로_나간다() throws Exception {
-        when(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback"))
+        when(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback")))
                 .thenThrow(new CustomException(ErrorCode.SUSPENDED, "이용이 정지된 계정이에요. 사유: 반복 등록"));
 
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -88,8 +91,8 @@ class AuthApiTest {
 
     @Test
     void 구글과_GitHub_로그인도_토큰_없이_부를_수_있다() throws Exception {
-        when(socialLoginService.loginOrSignUp(SocialProvider.GOOGLE, "code", "http://localhost:3000/auth/kakao/callback")).thenReturn("google-token");
-        when(socialLoginService.loginOrSignUp(SocialProvider.GITHUB, "code", "http://localhost:3000/auth/kakao/callback")).thenReturn("github-token");
+        when(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.GOOGLE, "code", "http://localhost:3000/auth/kakao/callback"))).thenReturn("google-token");
+        when(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.GITHUB, "code", "http://localhost:3000/auth/kakao/callback"))).thenReturn("github-token");
 
         mvc.perform(post("/api/v1/auth/social/google").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
@@ -127,7 +130,7 @@ class AuthApiTest {
 
     @Test
     void 로그인한_회원은_자기_정보를_받는다() throws Exception {
-        when(memberService.getMe(7L)).thenReturn(new MemberResponse("jiwoo@kakao.com", "지우", "member"));
+        when(memberUseCase.getMe(7L)).thenReturn(User.restore(7L, "jiwoo@kakao.com", null, "지우", null, Role.USER, UserStatus.ACTIVE, null, null, null));
 
         mvc.perform(get("/api/v1/members/me").with(jwt().jwt(token -> token.subject("7"))))
                 .andExpect(status().isOk())
@@ -138,7 +141,7 @@ class AuthApiTest {
 
     @Test
     void 탈퇴한_회원의_토큰은_401() throws Exception {
-        when(memberService.getMe(7L)).thenThrow(new CustomException(ErrorCode.UNAUTHORIZED));
+        when(memberUseCase.getMe(7L)).thenThrow(new CustomException(ErrorCode.UNAUTHORIZED));
 
         mvc.perform(get("/api/v1/members/me").with(jwt().jwt(token -> token.subject("7"))))
                 .andExpect(status().isUnauthorized())

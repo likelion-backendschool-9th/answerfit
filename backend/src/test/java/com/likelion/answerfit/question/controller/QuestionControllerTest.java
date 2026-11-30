@@ -40,8 +40,8 @@ import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.entity.QuestionStatus;
 import com.likelion.answerfit.question.exception.QuestionExceptionHandler;
 import com.likelion.answerfit.question.service.QuestionQueryService;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 class QuestionControllerTest {
 

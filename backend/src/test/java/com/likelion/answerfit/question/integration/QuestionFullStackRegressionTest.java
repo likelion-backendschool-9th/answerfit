@@ -21,10 +21,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.likelion.answerfit.auth.client.impl.KakaoLoginClient;
-import com.likelion.answerfit.auth.dto.SocialUserInfo;
-import com.likelion.answerfit.user.entity.SocialProvider;
-import com.likelion.answerfit.auth.service.SocialLoginService;
+import com.likelion.answerfit.auth.adapter.out.social.KakaoLoginClient;
+import com.likelion.answerfit.auth.application.port.in.SocialLoginCommand;
+import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
+import com.likelion.answerfit.auth.domain.model.SocialUserInfo;
+import com.likelion.answerfit.user.domain.model.SocialProvider;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.ModerationType;
 import com.likelion.answerfit.question.entity.Question;
@@ -59,7 +60,7 @@ class QuestionFullStackRegressionTest {
     private int port;
 
     @Autowired
-    private SocialLoginService socialLoginService;
+    private SocialLoginUseCase socialLoginUseCase;
 
     @Autowired
     private JwtDecoder jwtDecoder;
@@ -95,8 +96,8 @@ class QuestionFullStackRegressionTest {
                 .thenReturn(new SocialUserInfo("fixture-other-account", "fixture-other@example.com", true, "회귀다른회원"));
 
         // 실제 가입·소셜 계정 연결·JWT 발급을 거쳐 얻은 ID로만 fixture의 작성자를 정한다.
-        Long ownerId = memberId(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, OWNER_CODE, CALLBACK_URI));
-        Long otherId = memberId(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, OTHER_CODE, CALLBACK_URI));
+        Long ownerId = memberId(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.KAKAO, OWNER_CODE, CALLBACK_URI)));
+        Long otherId = memberId(socialLoginUseCase.loginOrSignUp(new SocialLoginCommand(SocialProvider.KAKAO, OTHER_CODE, CALLBACK_URI)));
         Fixture fixture = new TransactionTemplate(transactionManager)
                 .execute(status -> seedQuestions(ownerId, otherId));
         assertThat(fixture).isNotNull();

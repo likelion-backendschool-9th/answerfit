@@ -1,4 +1,4 @@
-package com.likelion.answerfit.user.controller;
+package com.likelion.answerfit.user.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -19,16 +19,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.likelion.answerfit.user.repository.UserProfileImageRepository;
-import com.likelion.answerfit.user.repository.UserRepository;
+import com.likelion.answerfit.user.adapter.out.persistence.repository.UserJpaRepository;
+import com.likelion.answerfit.user.adapter.out.persistence.repository.UserProfileImageJpaRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class LocalSignupControllerTest {
     @Autowired private MockMvc mvc;
-    @Autowired private UserRepository users;
-    @Autowired private UserProfileImageRepository images;
+    @Autowired private UserJpaRepository users;
+    @Autowired private UserProfileImageJpaRepository images;
 
     @Test
     void 비회원이_사진을_첨부해_가입하면_회원과_사진이_저장된다() throws Exception {

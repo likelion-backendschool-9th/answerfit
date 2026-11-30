@@ -35,18 +35,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.likelion.answerfit.auth.jwt.TokenService;
-import com.likelion.answerfit.auth.client.impl.KakaoLoginClient;
-import com.likelion.answerfit.auth.dto.SocialUserInfo;
-import com.likelion.answerfit.user.entity.SocialProvider;
+import com.likelion.answerfit.auth.adapter.out.social.KakaoLoginClient;
+import com.likelion.answerfit.auth.adapter.out.token.JwtTokenAdapter;
+import com.likelion.answerfit.auth.domain.model.SocialUserInfo;
+import com.likelion.answerfit.user.domain.model.SocialProvider;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionMajor;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.User;
-import com.likelion.answerfit.user.entity.UserStatus;
-import com.likelion.answerfit.user.repository.UserRepository;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.domain.model.UserStatus;
+import com.likelion.answerfit.user.application.port.out.UserPort;
 
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.json.JsonMapper;
@@ -66,13 +66,13 @@ class QuestionJwtIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private UserRepository userRepository;
+    private UserPort userPort;
 
     @Autowired
     private EntityManager entityManager;
 
     @Autowired
-    private TokenService tokenService;
+    private JwtTokenAdapter tokenAdapter;
 
     @Autowired
     private JwtEncoder jwtEncoder;
@@ -107,8 +107,8 @@ class QuestionJwtIntegrationTest {
         String token = jsonMapper.readTree(login.getResponse().getContentAsString()).path("data").path("accessToken").asText();
         assertThat(token).isNotBlank();
         Long userId = Long.valueOf(jwtDecoder.decode(token).getSubject());
-        assertThat(userRepository.findActiveById(userId)).isPresent();
-        assertThat(userRepository.existsByEmailIgnoreCase("jwt-kakao@example.com")).isTrue();
+        assertThat(userPort.findActiveById(userId)).isPresent();
+        assertThat(userPort.existsByEmail("jwt-kakao@example.com")).isTrue();
         flushAndClear();
 
         mockMvc.perform(bearer(get(ME), token))
@@ -144,8 +144,8 @@ class QuestionJwtIntegrationTest {
         User other = user("other");
         Question pending = Question.createByUser(QuestionMajor.CS, category(), "실제 JWT의 소유권을 확인하는 질문입니다.", owner.getId());
         entityManager.persist(pending);
-        String ownerToken = tokenService.issue(owner);
-        String otherToken = tokenService.issue(other);
+        String ownerToken = tokenAdapter.issue(owner.getId(), owner.getRole());
+        String otherToken = tokenAdapter.issue(other.getId(), other.getRole());
         flushAndClear();
 
         mockMvc.perform(bearer(get(QUESTIONS + "/{id}", pending.getId())
@@ -166,8 +166,8 @@ class QuestionJwtIntegrationTest {
     void 서명된_JWT의_권한_클레임보다_DB의_현재_권한을_사용한다(Role databaseRole) throws Exception {
         User user = user("role");
         Role tokenRole = databaseRole == Role.USER ? Role.ADMIN : Role.USER;
-        String token = signedToken(user.getId().toString(), TokenService.ISSUER, tokenRole.name(), false);
-        entityManager.createQuery("update User u set u.role = :role where u.id = :id")
+        String token = signedToken(user.getId().toString(), JwtTokenAdapter.ISSUER, tokenRole.name(), false);
+        entityManager.createQuery("update UserJpaEntity u set u.role = :role where u.id = :id")
                 .setParameter("role", databaseRole).setParameter("id", user.getId()).executeUpdate();
         flushAndClear();
 
@@ -187,11 +187,13 @@ class QuestionJwtIntegrationTest {
     @Test
     void 발급_후_이용정지된_회원은_문제은행에서_현재_DB_상태로_403을_받는다() throws Exception {
         User user = user("suspended");
-        String token = tokenService.issue(user);
+        String token = tokenAdapter.issue(user.getId(), user.getRole());
         flushAndClear();
         mockMvc.perform(bearer(get(CATEGORIES), token)).andExpect(status().isOk());
 
-        userRepository.findById(user.getId()).orElseThrow().suspend("테스트 이용 정지");
+        User found = userPort.findActiveById(user.getId()).orElseThrow();
+        found.suspend("테스트 이용 정지");
+        userPort.save(found);
         flushAndClear();
 
         mockMvc.perform(bearer(get(QUESTIONS), token))
@@ -204,11 +206,13 @@ class QuestionJwtIntegrationTest {
     @Test
     void 발급_후_탈퇴한_회원은_같은_토큰으로도_필터에서_401을_받는다() throws Exception {
         User user = user("deleted");
-        String token = tokenService.issue(user);
+        String token = tokenAdapter.issue(user.getId(), user.getRole());
         flushAndClear();
         mockMvc.perform(bearer(get(CATEGORIES), token)).andExpect(status().isOk());
 
-        userRepository.findById(user.getId()).orElseThrow().delete();
+        User found = userPort.findActiveById(user.getId()).orElseThrow();
+        found.delete();
+        userPort.save(found);
         flushAndClear();
 
         assertUnauthorized(token);
@@ -216,7 +220,7 @@ class QuestionJwtIntegrationTest {
 
     @Test
     void 서명은_유효해도_존재하지_않는_회원의_토큰은_401이다() throws Exception {
-        assertUnauthorized(signedToken(Long.toString(Long.MAX_VALUE), TokenService.ISSUER, "USER", false));
+        assertUnauthorized(signedToken(Long.toString(Long.MAX_VALUE), JwtTokenAdapter.ISSUER, "USER", false));
     }
 
     @Test
@@ -227,7 +231,7 @@ class QuestionJwtIntegrationTest {
     @Test
     void 정상_발급된_토큰의_서명을_변조하면_401이다() throws Exception {
         User user = user("signature");
-        String token = tokenService.issue(user);
+        String token = tokenAdapter.issue(user.getId(), user.getRole());
         flushAndClear();
         String[] sections = token.split("\\.");
         byte[] signature = Base64.getUrlDecoder().decode(sections[2]);
@@ -243,7 +247,7 @@ class QuestionJwtIntegrationTest {
         User user = user("claims");
         flushAndClear();
         boolean expired = scenario.equals("EXPIRED");
-        String issuer = expired ? TokenService.ISSUER : "other-service";
+        String issuer = expired ? JwtTokenAdapter.ISSUER : "other-service";
 
         assertUnauthorized(signedToken(user.getId().toString(), issuer, "USER", expired));
     }
@@ -251,7 +255,7 @@ class QuestionJwtIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "NaN", "9223372036854775808"})
     void 잘못된_subject는_서명이_유효해도_전역_401이다(String subject) throws Exception {
-        assertUnauthorized(signedToken(subject, TokenService.ISSUER, "ADMIN", false));
+        assertUnauthorized(signedToken(subject, JwtTokenAdapter.ISSUER, "ADMIN", false));
     }
 
     private String signedToken(String subject, String issuer, String role, boolean expired) {
@@ -278,7 +282,7 @@ class QuestionJwtIntegrationTest {
     }
 
     private User user(String label) {
-        return userRepository.saveAndFlush(User.createSocial("jwt-" + label + "@example.com", "회원" + label));
+        return userPort.save(User.createSocial("jwt-" + label + "@example.com", "회원" + label));
     }
 
     private Question publicQuestion() {

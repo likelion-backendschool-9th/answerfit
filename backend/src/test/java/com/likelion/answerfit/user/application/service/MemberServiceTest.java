@@ -1,4 +1,4 @@
-package com.likelion.answerfit.user.service.impl;
+package com.likelion.answerfit.user.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,37 +8,34 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
-import com.likelion.answerfit.user.dto.MemberResponse;
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.User;
-import com.likelion.answerfit.user.repository.UserRepository;
-import com.likelion.answerfit.user.service.MemberService;
+import com.likelion.answerfit.user.application.port.out.UserPort;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
-class MemberServiceImplTest {
+class MemberServiceTest {
 
-    private final UserRepository userRepository = mock(UserRepository.class);
-    private final MemberService memberService = new MemberServiceImpl(userRepository);
+    private final UserPort userPort = mock(UserPort.class);
+    private final MemberService memberService = new MemberService(userPort);
 
     @Test
-    void 회원의_이메일_닉네임_역할을_돌려준다() {
-        User admin = User.createSocial("admin@answerfit.kr", "운영자");
-        ReflectionTestUtils.setField(admin, "role", Role.ADMIN);
-        when(userRepository.findActiveById(1L)).thenReturn(Optional.of(User.createSocial("jiwoo@kakao.com", "지우")));
-        when(userRepository.findActiveById(2L)).thenReturn(Optional.of(admin));
+    void 회원_정보를_돌려준다() {
+        User user = User.restore(1L, "jiwoo@kakao.com", null, "지우", null, Role.USER, UserStatus.ACTIVE, null, null, null);
+        when(userPort.findActiveById(1L)).thenReturn(Optional.of(user));
 
-        assertThat(memberService.getMe(1L)).isEqualTo(new MemberResponse("jiwoo@kakao.com", "지우", "member"));
-        assertThat(memberService.getMe(2L).role()).isEqualTo("admin");
+        assertThat(memberService.getMe(1L)).isSameAs(user);
+        assertThat(memberService.findActiveMember(1L)).contains(user);
     }
 
     @Test
-    void 탈퇴했거나_없는_회원은_UNAUTHORIZED() {
-        when(userRepository.findActiveById(7L)).thenReturn(Optional.empty());
+    void 탈퇴했거나_없는_회원이면_401() {
+        when(userPort.findActiveById(1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> memberService.getMe(7L))
-                .satisfies(e -> assertThat(((CustomException) e).getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+        assertThatThrownBy(() -> memberService.getMe(1L))
+                .isInstanceOfSatisfying(CustomException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+        assertThat(memberService.findActiveMember(1L)).isEmpty();
     }
 }

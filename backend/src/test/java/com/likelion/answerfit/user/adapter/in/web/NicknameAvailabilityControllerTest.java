@@ -1,4 +1,4 @@
-package com.likelion.answerfit.user.controller;
+package com.likelion.answerfit.user.adapter.in.web;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,10 +14,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.likelion.answerfit.auth.jwt.JwtConfig;
+import com.likelion.answerfit.auth.adapter.out.token.JwtConfig;
 import com.likelion.answerfit.global.config.SecurityConfig;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
-import com.likelion.answerfit.user.service.NicknameAvailabilityService;
+import com.likelion.answerfit.user.application.port.in.SignupUseCase;
 
 @WebMvcTest(NicknameAvailabilityController.class)
 @Import({SecurityConfig.class, JwtConfig.class})
@@ -28,7 +28,7 @@ class NicknameAvailabilityControllerTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private NicknameAvailabilityService nicknames;
+    private SignupUseCase signupUseCase;
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
@@ -36,7 +36,7 @@ class NicknameAvailabilityControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"지우", "abc123abc123"})
     void 유효한_닉네임은_토큰_없이_조회한다(String nickname) throws Exception {
-        when(nicknames.isAvailable(nickname)).thenReturn(true);
+        when(signupUseCase.isNicknameAvailable(nickname)).thenReturn(true);
 
         mvc.perform(get(PATH).param("nickname", nickname))
                 .andExpect(status().isOk())
