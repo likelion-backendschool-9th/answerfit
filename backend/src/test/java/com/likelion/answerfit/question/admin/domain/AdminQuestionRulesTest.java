@@ -6,8 +6,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import com.likelion.answerfit.question.validation.QuestionText;
+import com.likelion.answerfit.question.validation.QuestionInputLimits;
 
 class AdminQuestionRulesTest {
+    @Test
+    void 사용자와_관리자_질문_길이와_공백_처리가_일치한다() {
+        String minimum = "가".repeat(QuestionInputLimits.CONTENT_MIN);
+        String maximum = "가".repeat(QuestionInputLimits.CONTENT_MAX);
+        assertThat(AdminQuestionRules.content(minimum)).isEqualTo(minimum);
+        assertThat(AdminQuestionRules.content(maximum)).isEqualTo(maximum);
+        assertThatThrownBy(() -> AdminQuestionRules.content("가".repeat(QuestionInputLimits.CONTENT_MIN - 1)))
+                .isInstanceOf(AdminQuestionRules.RuleViolation.class);
+        assertThatThrownBy(() -> AdminQuestionRules.content("가".repeat(QuestionInputLimits.CONTENT_MAX + 1)))
+                .isInstanceOf(AdminQuestionRules.RuleViolation.class);
+        for (int point = 0; point <= 0xFFFF; point++) {
+            if (Character.isSurrogate((char) point)) continue;
+            String character = String.valueOf((char) point);
+            String padded = character + minimum + character;
+            assertThat(AdminQuestionRules.content(padded)).as("U+%04X", point).isEqualTo(QuestionText.trim(padded));
+        }
+    }
+
     @Test
     void 질문과_키워드는_유니코드_코드포인트로_검사한다() {
         assertThat(AdminQuestionRules.content("\uFEFF" + "😀".repeat(200) + "\u3000")).isEqualTo("😀".repeat(200));
