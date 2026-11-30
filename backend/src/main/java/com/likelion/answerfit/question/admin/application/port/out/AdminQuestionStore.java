@@ -17,7 +17,7 @@ public interface AdminQuestionStore {
     Optional<Snapshot> lockQuestionIncludingDeleted(long id);
     Optional<Category> category(long id);
     Snapshot create(Major major, Long categoryId, Fields fields, long adminId);
-    Snapshot update(long id, Long categoryId, Fields fields, boolean manualAnswer, boolean manualKeywords);
+    Snapshot update(long id, Long categoryId, Fields fields);
     Snapshot restore(long id);
     Snapshot delete(long id);
     Snapshot hide(long id);

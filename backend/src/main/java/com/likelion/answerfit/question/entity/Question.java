@@ -182,31 +182,32 @@ public class Question {
         }
     }
 
-    /** 관리자가 지정한 답안과 키워드는 진행 중인 생성 결과보다 우선한다. */
+    /** 관리자가 실제로 변경한 답안과 키워드는 진행 중인 생성 결과보다 우선한다. */
     public void editByAdmin(Category category, String content, String modelAnswer, String hint,
-            List<String> selectedKeywords, boolean manualAnswer, boolean manualKeywords) {
-        boolean changed = !sameCategory(this.category, category) || !Objects.equals(this.content, content)
-                || !Objects.equals(this.hint, hint) || !Objects.equals(this.modelAnswer, modelAnswer)
-                || !keywords.stream().map(QuestionKeyword::getKeyword).toList().equals(selectedKeywords);
-        boolean pending = modelAnswerStatus == ModelAnswerStatus.PENDING;
-        ModelAnswerStatus nextAnswerStatus = modelAnswerStatus;
-        if (manualAnswer) {
-            nextAnswerStatus = source == QuestionSource.ADMIN ? null : ModelAnswerStatus.DONE;
-        } else if (pending && (changed || manualKeywords)) {
-            nextAnswerStatus = ModelAnswerStatus.FAILED;
+            List<String> selectedKeywords) {
+        boolean answerChanged = !Objects.equals(this.modelAnswer, modelAnswer);
+        boolean keywordsChanged = !keywords.stream().map(QuestionKeyword::getKeyword).toList().equals(selectedKeywords);
+        if (!answerChanged && !keywordsChanged && sameCategory(this.category, category)
+                && Objects.equals(this.content, content) && Objects.equals(this.hint, hint)) {
+            return;
         }
-        if (changed || manualAnswer || manualKeywords) {
-            validateCategory(major, category);
-            Assert.hasText(content, "질문 내용은 필수입니다.");
-            this.category = category;
-            this.content = content;
-            this.modelAnswer = modelAnswer;
-            this.hint = hint;
+
+        validateCategory(major, category);
+        Assert.hasText(content, "질문 내용은 필수입니다.");
+        this.category = category;
+        this.content = content;
+        this.modelAnswer = modelAnswer;
+        this.hint = hint;
+        if (keywordsChanged) {
             replaceKeywords(selectedKeywords);
-            modelAnswerStatus = nextAnswerStatus;
-            revision++;
-            inputRevision++;
         }
+        if (answerChanged) {
+            modelAnswerStatus = source == QuestionSource.ADMIN ? null : ModelAnswerStatus.DONE;
+        } else if (modelAnswerStatus == ModelAnswerStatus.PENDING) {
+            modelAnswerStatus = ModelAnswerStatus.FAILED;
+        }
+        revision++;
+        inputRevision++;
     }
 
     public void restoreByAdmin() {

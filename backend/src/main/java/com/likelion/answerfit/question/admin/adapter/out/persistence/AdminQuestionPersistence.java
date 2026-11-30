@@ -78,10 +78,10 @@ public class AdminQuestionPersistence implements AdminQuestionStore {
     }
 
     @Override
-    public Snapshot update(long id, Long categoryId, Fields fields, boolean manualAnswer, boolean manualKeywords) {
+    public Snapshot update(long id, Long categoryId, Fields fields) {
         Question question = writable(id);
         question.editByAdmin(categoryReference(categoryId), fields.content(), fields.modelAnswer(), fields.hint(),
-                fields.keywords(), manualAnswer, manualKeywords);
+                fields.keywords());
         return snapshot(question);
     }
 

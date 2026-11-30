@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 import com.likelion.answerfit.question.admin.adapter.out.generation.HttpQuestionAnswerGenerator;
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionCommands;
@@ -24,7 +23,6 @@ import com.likelion.answerfit.question.admin.application.service.AdminQuestionQu
 import com.likelion.answerfit.question.admin.application.service.QuestionAnswerJobService;
 
 @Configuration(proxyBeanMethods = false)
-@EnableScheduling
 class AdminQuestionConfiguration {
 
     @Bean

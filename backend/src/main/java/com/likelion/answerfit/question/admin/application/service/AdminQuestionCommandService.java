@@ -53,7 +53,7 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
                     command.modelAnswer() == null ? previous.modelAnswer() : AdminQuestionRules.modelAnswer(command.modelAnswer().value()),
                     command.hint() == null ? previous.hint() : AdminQuestionRules.hint(command.hint().value()),
                     command.keywords() == null ? previous.keywords() : AdminQuestionRules.keywords(command.keywords().value()));
-            Snapshot saved = store.update(id, categoryId, fields, command.modelAnswer() != null, command.keywords() != null);
+            Snapshot saved = store.update(id, categoryId, fields);
             return new Edited(id(id), id(saved.revision()), id(saved.inputRevision()), saved.status(), saved.answerStatus());
         });
     }
