@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/Button/Button";
 import { Modal } from "@/components/ui/Modal/Modal";
@@ -15,7 +15,6 @@ type Props = { id: string; content: string; views: number; comments: NoticeComme
 
 export function NoticeDiscussion({ id, content, views, comments, canManage }: Props) {
   const router = useRouter();
-  const counted = useRef(false);
   const [total, setTotal] = useState(views);
   const [viewError, setViewError] = useState(false);
   const [entries, setEntries] = useState(comments);
@@ -26,9 +25,19 @@ export function NoticeDiscussion({ id, content, views, comments, canManage }: Pr
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (counted.current) return;
-    counted.current = true;
-    void recordNoticeView(id).then(setTotal, () => setViewError(true));
+    let visible = true;
+    // The router can keep this page mounted while hiding it. Count each time it becomes visible.
+    const timer = setTimeout(() => {
+      setViewError(false);
+      void recordNoticeView(id).then(
+        (count) => { if (visible) setTotal(count); },
+        () => { if (visible) setViewError(true); },
+      );
+    }, 0);
+    return () => {
+      visible = false;
+      clearTimeout(timer);
+    };
   }, [id]);
 
   function closeDelete() {
