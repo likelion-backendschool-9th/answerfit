@@ -1,16 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PATHS } from "@/app/_lib/paths";
 import { Button } from "@/components/ui/Button/Button";
 import { FilterChips } from "@/components/ui/FilterChips/FilterChips";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { Modal } from "@/components/ui/Modal/Modal";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
-import { removeExperienceAction, saveExperienceAction } from "@/features/experience/actions";
-import { ACTIVITY_LABEL, customTags, emptyExperience, emptyStory, filterExperiences, STORIES_MAX, TAG_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
+import { saveExperienceAction } from "@/features/experience/actions";
+import { ACTIVITY_LABEL, customTags, emptyExperience, emptyStory, filterExperiences, newExperienceId, STORIES_MAX, TAG_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
 import { ACTIVITY_TYPES, type Column, type Experience, type Patch } from "@/features/experience/types";
 import { cn } from "@/lib/cn";
 import { CompetencyMatrix } from "../CompetencyMatrix/CompetencyMatrix";
@@ -18,6 +17,7 @@ import { DetailPanel } from "../DetailPanel/DetailPanel";
 import { ExperienceCards } from "../ExperienceCards/ExperienceCards";
 import { cellKey, ExperienceTable, type CellStatus, type FocusRequest, type RowHeight } from "../ExperienceTable/ExperienceTable";
 import { PasteImport } from "../PasteImport/PasteImport";
+import { RemoveDialog } from "../RemoveDialog/RemoveDialog";
 import styles from "./ExperienceBoard.module.css";
 
 const NO_FILTER: ExperienceFilter = { type: null, tag: "", keyword: "" };
@@ -73,14 +73,31 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
   }
 
   /** 셀을 고칠 때마다 경험 하나를 통째로 저장한다. 실패하면 그 셀에 오류와 다시 시도를 띄운다 */
-  async function save(experience: Experience, key: string) {
-    if (titleError(experience.title)) return setCell(key, null);
+  async function save(experience: Experience, key: string): Promise<{ error?: string }> {
+    if (titleError(experience.title)) {
+      setCell(key, null);
+      return {};
+    }
     setCell(key, "saving");
     const result = await saveExperienceAction(experience).catch(() => ({ error: "저장하지 못했어요. 다시 시도해 주세요." }));
-    if (result.error) return setCell(key, { error: result.error, expId: experience.id });
+    if (result.error) {
+      setCell(key, { error: result.error, expId: experience.id });
+      return result;
+    }
     setCell(key, "saved");
     // 그사이 다시 고쳐 저장 중이면 그 상태를 지우지 않는다
     setTimeout(() => setStatus((current) => (current[key] === "saved" ? Object.fromEntries(Object.entries(current).filter(([name]) => name !== key)) : current)), SAVED_MS);
+    return result;
+  }
+
+  /**
+   * 패널에서 고친 값. 응답을 기다리지 않고 표에 먼저 넣는다. 그래야 저장 중에 패널을 다시 열어도 새 값에서 이어 적는다.
+   * 패널을 닫은 뒤 실패하면 제목 칸에 오류와 다시 시도가 보인다.
+   */
+  function saveFromPanel(next: Experience) {
+    setItems((list) => list.map((item) => (item.id === next.id ? next : item)));
+    dropDraft(next.id);
+    return save(next, cellKey(next.id, "title"));
   }
 
   /** 실패한 셀을 지금 화면의 값으로 다시 저장한다 */
@@ -115,7 +132,7 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
 
   /** 맨 아래에 임시 행을 더하고 제목 칸을 바로 편집한다. 제목을 적어야 저장된다 */
   function add() {
-    if (!window.matchMedia(DESKTOP).matches) return router.push(PATHS.experience("new"));
+    if (!window.matchMedia(DESKTOP).matches) return router.push(PATHS.experience(newExperienceId()));
     const row = emptyExperience(newId(), newId());
     setItems((list) => [...list, row]);
     setDrafts((current) => [...current, row.id]);
@@ -291,10 +308,7 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
       <DetailPanel
         experience={opened}
         custom={custom}
-        onSaved={(next) => {
-          setItems((list) => list.map((item) => (item.id === next.id ? next : item)));
-          dropDraft(next.id);
-        }}
+        onSave={saveFromPanel}
         onClose={() => setOpenId(null)}
       />
       <PasteImport open={pasting} onClose={() => setPasting(false)} onImported={(rows) => setItems((list) => [...list, ...rows])} />
@@ -308,45 +322,5 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
         }}
       />
     </>
-  );
-}
-
-type RemoveProps = { id: string | null; draft: boolean; onClose: () => void; onRemoved: (id: string) => void };
-
-/** 지우면 되돌릴 수 없으니 한 번 더 묻는다. 저장 전 임시 행은 화면에서만 지운다 */
-function RemoveDialog({ id, draft, onClose, onRemoved }: RemoveProps) {
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-  const close = () => {
-    setError(undefined);
-    onClose();
-  };
-
-  async function run() {
-    if (!id) return;
-    if (!draft) {
-      const result = await removeExperienceAction(id).catch(() => ({ error: "삭제하지 못했어요. 다시 시도해 주세요." }));
-      if (result.error) return setError(result.error);
-    }
-    onRemoved(id);
-    close();
-  }
-
-  return (
-    <Modal open={id !== null} title="경험을 삭제할까요?" description="역량별로 나눠 쓴 활동 내용과 성과까지 모두 삭제돼요. 되돌릴 수 없어요." size="sm" icon="trash" onClose={close}>
-      {error && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
-      <div className={styles.dialogButtons}>
-        <Button variant="outline" className={styles.button} onClick={close} disabled={pending}>
-          취소
-        </Button>
-        <Button variant="danger" className={styles.button} disabled={pending} onClick={() => startTransition(run)}>
-          삭제하기
-        </Button>
-      </div>
-    </Modal>
   );
 }

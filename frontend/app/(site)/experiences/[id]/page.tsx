@@ -6,15 +6,12 @@ import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { getExperiences } from "@/features/experience/api";
-import { customTags } from "@/features/experience/rules";
+import { customTags, isNewExperienceId } from "@/features/experience/rules";
 import { requireMember } from "@/features/session/guard";
-import { ExperienceForm } from "../_components/ExperienceForm/ExperienceForm";
+import { ExperienceDetail } from "../_components/ExperienceDetail/ExperienceDetail";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "경험 상세" };
-
-/** 이 주소면 새 경험을 적는다 */
-const NEW = "new";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -40,11 +37,12 @@ async function Detail({ params }: Props) {
   await requireMember(PATHS.experience(id));
   const items = await getExperiences();
   const experience = items.find((item) => item.id === id) ?? null;
-  if (id !== NEW && !experience) notFound();
+  // 새 경험의 주소인데 아직 저장하지 않았으면 빈 폼을 연다
+  if (!experience && !isNewExperienceId(id)) notFound();
   return (
     <>
       <div className={styles.form}>
-        <ExperienceForm experience={experience} custom={customTags(items)} heading="h1" />
+        <ExperienceDetail id={id} experience={experience} custom={customTags(items)} />
       </div>
     </>
   );

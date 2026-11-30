@@ -101,6 +101,13 @@ export function toExperience(value: unknown): Experience | null {
 
 export const experienceError = (experience: Experience) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn);
 
+/**
+ * 새 경험의 ID. 모바일은 이 ID를 주소(/experiences/new-…)로 써서 새 경험마다 주소가 다르다.
+ * Next는 떠난 화면의 상태를 주소마다 보존하므로, 주소가 같으면 앞서 적은 경험이 다시 열려 덮어쓰게 된다.
+ */
+export const newExperienceId = () => `new-${crypto.randomUUID()}`;
+export const isNewExperienceId = (id: string) => id.startsWith("new-");
+
 export const emptyStory = (id: string): Story => ({ id, tags: [], content: "", result: "" });
 
 export const emptyExperience = (id: string, storyId: string): Experience => ({ id, title: "", type: null, startedOn: null, endedOn: null, organization: "", role: "", stories: [emptyStory(storyId)] });

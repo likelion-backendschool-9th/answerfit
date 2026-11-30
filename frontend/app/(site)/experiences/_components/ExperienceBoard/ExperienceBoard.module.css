@@ -22,15 +22,9 @@
   line-height: var(--leading-sm);
 }
 
-.buttons,
-.dialogButtons {
+.buttons {
   display: flex;
   gap: var(--space-2);
-}
-
-.dialogButtons {
-  justify-content: flex-end;
-  margin-top: var(--space-6);
 }
 
 .button {
@@ -198,12 +192,6 @@
   font-weight: 500;
   text-decoration: underline;
   cursor: pointer;
-}
-
-.error {
-  margin-top: var(--space-4);
-  color: var(--color-danger);
-  font-size: var(--text-sm);
 }
 
 /* 모바일은 표 대신 카드 목록. 시트 탭은 목록 위로 올린다 */

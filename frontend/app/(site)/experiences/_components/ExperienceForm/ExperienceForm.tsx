@@ -7,9 +7,10 @@ import { Icon } from "@/components/ui/Icon/Icon";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
 import { TextField } from "@/components/ui/TextField/TextField";
 import { saveExperienceAction } from "@/features/experience/actions";
-import { ACTIVITY_LABEL, emptyExperience, emptyStory, experienceError, isCustomTag, LONG_MAX, SHORT_MAX, STORIES_MAX, TITLE_MAX, titleError, toExperience } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, emptyExperience, emptyStory, experienceError, isCustomTag, LONG_MAX, newExperienceId, SHORT_MAX, STORIES_MAX, TITLE_MAX, titleError, toExperience } from "@/features/experience/rules";
 import type { ActivityType, Experience, Story } from "@/features/experience/types";
 import { PeriodPicker } from "../PeriodPicker/PeriodPicker";
+import { RemoveDialog } from "../RemoveDialog/RemoveDialog";
 import { TagPicker } from "../TagPicker/TagPicker";
 import styles from "./ExperienceForm.module.css";
 
@@ -21,9 +22,13 @@ type SaveState = "idle" | "saving" | "saved" | { error: string };
 type Props = {
   /** null이면 새 경험이다 */
   experience: Experience | null;
+  /** 새 경험일 때 쓸 ID */
+  newId?: string;
   custom: string[];
-  /** 저장할 때마다 부른다(표가 바로 바뀐 값을 보여 준다) */
-  onSaved?: (experience: Experience) => void;
+  /** 저장하는 일. 패널은 표가 맡아 응답 전에 표의 값부터 바꾼다 */
+  onSave?: (experience: Experience) => Promise<{ error?: string }>;
+  /** 있으면 맨 아래에 경험 삭제 버튼을 두고, 지운 뒤 부른다 */
+  onRemoved?: () => void;
   /** 맨 위 제목의 단계. 패널은 h2, 모바일 상세 화면은 h1 */
   heading?: "h1" | "h2";
   /** 있으면 좁은 화면에서 제목 줄 끝에 닫기 버튼을 둔다. 패널이 화면을 다 덮어 바탕을 누를 수 없을 때 쓴다 */
@@ -34,28 +39,43 @@ type Props = {
  * 경험의 모든 칸. 아래쪽에서 같은 경험을 역량별로 나눠 적는다.
  * 고칠 때마다 저장한다. 제목이 없거나 기간이 틀리면 저장하지 않고 그 칸에 알린다. 닫힐 때 기다리던 저장은 바로 보낸다.
  */
-export function ExperienceForm({ experience, custom, onSaved, heading: Heading = "h2", onClose }: Props) {
-  const [draft, setDraft] = useState(() => experience ?? emptyExperience(crypto.randomUUID(), crypto.randomUUID()));
+export function ExperienceForm({ experience, newId, custom, onSave = saveExperienceAction, onRemoved, heading: Heading = "h2", onClose }: Props) {
+  const [draft, setDraft] = useState(() => experience ?? emptyExperience(newId ?? newExperienceId(), crypto.randomUUID()));
   const [titleTouched, setTitleTouched] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  /** 서버에 있는 경험인지. 저장한 적 없는 새 경험은 지울 것이 없다 */
+  const [stored, setStored] = useState(experience !== null);
+  const [removing, setRemoving] = useState(false);
+  const removed = useRef(false);
   const latest = useRef(draft);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const saved = useRef(onSaved);
+  const save = useRef(onSave);
   useLayoutEffect(() => {
-    saved.current = onSaved;
+    save.current = onSave;
   });
 
   function persist(next: Experience) {
+    // 저장은 없는 경험을 새로 만들기도 하므로, 지운 뒤에는 보내지 않는다
+    if (removed.current) return;
     const clean = toExperience(next);
     if (!clean || experienceError(clean)) return setSaveState("idle");
     setSaveState("saving");
-    saveExperienceAction(clean)
+    save
+      .current(clean)
       .catch(() => ({ error: "저장하지 못했어요." }))
       .then((result) => {
         if (result.error) return setSaveState({ error: result.error });
         setSaveState("saved");
-        saved.current?.(clean);
+        setStored(true);
       });
+  }
+
+  /** 기다리던 저장이 있으면 바로 보낸다 */
+  function flush() {
+    if (timer.current === undefined) return;
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    persist(latest.current);
   }
 
   function update(next: Experience) {
@@ -69,15 +89,12 @@ export function ExperienceForm({ experience, custom, onSaved, heading: Heading =
   }
 
   // 패널을 닫거나 화면을 떠나 사라질 때, 기다리던 저장이 있으면 바로 보낸다
-  useEffect(
-    () => () => {
-      if (timer.current === undefined) return;
-      clearTimeout(timer.current);
-      persist(latest.current);
-    },
-    // 사라질 때 한 번만 실행한다. 값은 ref로 읽는다
-    [],
-  );
+  // 사라질 때 한 번만 실행한다. 값은 ref로 읽는다
+  const leave = useRef(flush);
+  useLayoutEffect(() => {
+    leave.current = flush;
+  });
+  useEffect(() => () => leave.current(), []);
 
   const set = (patch: Partial<Experience>) => update({ ...latest.current, ...patch });
   const setStory = (id: string, patch: Partial<Story>) => update({ ...latest.current, stories: latest.current.stories.map((story) => (story.id === id ? { ...story, ...patch } : story)) });
@@ -145,7 +162,30 @@ export function ExperienceForm({ experience, custom, onSaved, heading: Heading =
             <Icon name="plus" size={18} /> 역량 행 추가
           </Button>
         </section>
+        {onRemoved && stored && (
+          <Button
+            variant="outline"
+            className={styles.removeAll}
+            onClick={() => {
+              // 기다리던 저장을 먼저 보내, 지운 뒤에 저장이 나가 경험이 되살아나지 않게 한다
+              flush();
+              setRemoving(true);
+            }}
+          >
+            <Icon name="trash" size={18} /> 경험 삭제
+          </Button>
+        )}
       </div>
+      {onRemoved && (
+        <RemoveDialog
+          id={removing ? draft.id : null}
+          onClose={() => setRemoving(false)}
+          onRemoved={() => {
+            removed.current = true;
+            onRemoved();
+          }}
+        />
+      )}
     </form>
   );
 }

@@ -251,3 +251,8 @@
     padding-inline: var(--space-5);
   }
 }
+
+/* 모바일 상세의 경험 전체 삭제 */
+.removeAll {
+  color: var(--color-danger);
+}

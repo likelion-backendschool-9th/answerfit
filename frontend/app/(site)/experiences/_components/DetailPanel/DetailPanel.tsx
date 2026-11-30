@@ -12,10 +12,10 @@ const PANEL_MIN = 400;
 /** 화면 왼쪽에 이만큼은 남겨 표가 보이게 한다 */
 const PANEL_GAP = 48;
 
-type Props = { experience: Experience | null; custom: string[]; onSaved: (experience: Experience) => void; onClose: () => void };
+type Props = { experience: Experience | null; custom: string[]; onSave: (experience: Experience) => Promise<{ error?: string }>; onClose: () => void };
 
 /** 행 메뉴의 "상세 열기"로 오른쪽에서 열린다. experience가 null이면 닫혀 있다 */
-export function DetailPanel({ experience, custom, onSaved, onClose }: Props) {
+export function DetailPanel({ experience, custom, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [width, setWidth] = useState(PANEL_WIDTH);
   const pressedBackdrop = useRef(false);
@@ -63,7 +63,7 @@ export function DetailPanel({ experience, custom, onSaved, onClose }: Props) {
             onDoubleClick={() => setWidth(PANEL_WIDTH)}
           />
           {/* 제목과 저장 표시는 폼이 그린다. 고칠 때마다 저장하고, 닫기는 바탕을 누르거나 Esc, 좁은 화면은 닫기 버튼 */}
-          <ExperienceForm key={experience.id} experience={experience} custom={custom} onSaved={onSaved} onClose={onClose} />
+          <ExperienceForm key={experience.id} experience={experience} custom={custom} onSave={onSave} onClose={onClose} />
         </>
       )}
     </dialog>
