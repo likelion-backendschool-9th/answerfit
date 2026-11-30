@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.security.Principal;
+import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
+import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;

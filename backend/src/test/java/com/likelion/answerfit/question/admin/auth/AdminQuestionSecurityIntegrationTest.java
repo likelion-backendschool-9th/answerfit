@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.security.Principal;
+import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
+import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;

@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionExceptionHandler;
+import com.likelion.answerfit.question.admin.application.exception.AdminQuestionValidationException;
 import java.util.Arrays;
 import java.util.stream.Stream;
 
@@ -205,7 +207,7 @@ class AdminQuestionExceptionHandlerTest {
 
         @GetMapping("/input")
         public void input() {
-            com.likelion.answerfit.question.admin.validation.AdminQuestionInput.content(" ");
+            com.likelion.answerfit.question.admin.adapter.in.web.AdminQuestionInput.content(" ");
         }
 
         @GetMapping("/query")
