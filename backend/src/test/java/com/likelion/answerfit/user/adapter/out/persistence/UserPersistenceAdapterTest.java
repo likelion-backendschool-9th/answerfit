@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 
+import com.likelion.answerfit.user.application.exception.DuplicateUserException;
 import com.likelion.answerfit.user.domain.model.SocialAccount;
 import com.likelion.answerfit.user.domain.model.SocialProvider;
 import com.likelion.answerfit.user.domain.model.User;
@@ -90,7 +90,8 @@ class UserPersistenceAdapterTest {
         User second = saveNew("b@kakao.com", "회원2");
         socialAccounts.save(SocialAccount.link(first.getId(), SocialProvider.KAKAO, "777", null));
 
+        // 동시 가입 재시도가 Spring 예외를 몰라도 되게 user의 예외로 바꾼다
         assertThatThrownBy(() -> socialAccounts.save(SocialAccount.link(second.getId(), SocialProvider.KAKAO, "777", null)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOf(DuplicateUserException.class);
     }
 }

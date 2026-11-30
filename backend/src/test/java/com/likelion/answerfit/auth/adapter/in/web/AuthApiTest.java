@@ -24,9 +24,9 @@ import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.adapter.in.web.MemberController;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.MemberView;
 import com.likelion.answerfit.user.domain.model.Role;
 import com.likelion.answerfit.user.domain.model.SocialProvider;
-import com.likelion.answerfit.user.domain.model.User;
 import com.likelion.answerfit.user.domain.model.UserStatus;
 
 // 권한 확인 테스트: 지우지 않는다 (docs/testing.md)
@@ -130,7 +130,7 @@ class AuthApiTest {
 
     @Test
     void 로그인한_회원은_자기_정보를_받는다() throws Exception {
-        when(memberUseCase.getMe(7L)).thenReturn(User.restore(7L, "jiwoo@kakao.com", null, "지우", null, Role.USER, UserStatus.ACTIVE, null, null, null));
+        when(memberUseCase.getMe(7L)).thenReturn(new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, UserStatus.ACTIVE, null, null));
 
         mvc.perform(get("/api/v1/members/me").with(jwt().jwt(token -> token.subject("7"))))
                 .andExpect(status().isOk())

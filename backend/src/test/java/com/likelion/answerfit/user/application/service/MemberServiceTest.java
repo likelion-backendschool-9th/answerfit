@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.user.application.port.in.MemberView;
 import com.likelion.answerfit.user.application.port.out.UserPort;
 import com.likelion.answerfit.user.domain.model.Role;
 import com.likelion.answerfit.user.domain.model.User;
@@ -26,8 +27,9 @@ class MemberServiceTest {
         User user = User.restore(1L, "jiwoo@kakao.com", null, "지우", null, Role.USER, UserStatus.ACTIVE, null, null, null);
         when(userPort.findActiveById(1L)).thenReturn(Optional.of(user));
 
-        assertThat(memberService.getMe(1L)).isSameAs(user);
-        assertThat(memberService.findActiveMember(1L)).contains(user);
+        assertThat(memberService.getMe(1L)).isEqualTo(MemberView.from(user));
+        assertThat(memberService.getMe(1L).email()).isEqualTo("jiwoo@kakao.com");
+        assertThat(memberService.findActiveMember(1L)).contains(MemberView.from(user));
     }
 
     @Test

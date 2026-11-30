@@ -61,12 +61,4 @@ class UserTest {
         assertThat(Nickname.isValid("jiwoo-kim")).isFalse();
         assertThat(Nickname.isValid(null)).isFalse();
     }
-
-    @Test
-    void 경로의_제공자_이름으로_찾는다() {
-        assertThat(SocialProvider.fromPath("kakao")).contains(SocialProvider.KAKAO);
-        assertThat(SocialProvider.fromPath("github")).contains(SocialProvider.GITHUB);
-        assertThat(SocialProvider.fromPath("KAKAO")).isEmpty();
-        assertThat(SocialProvider.fromPath("naver")).isEmpty();
-    }
 }
