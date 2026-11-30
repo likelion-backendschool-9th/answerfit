@@ -10,7 +10,8 @@ export const TAG_GROUPS = {
 const PRESET_TAGS: readonly string[] = [...TAG_GROUPS.공기업, ...TAG_GROUPS.사기업];
 
 export const TITLE_MAX = 100;
-export const SHORT_MAX = 50;
+/** 소속·역할. 길이 제한은 모두 백엔드와 같다 */
+export const SHORT_MAX = 100;
 export const LONG_MAX = 5000;
 export const TAG_MAX = 20;
 export const TAGS_MAX = 20;
@@ -81,7 +82,8 @@ function isDate(value: unknown): value is string {
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+/** 길이를 넘어도 자르지 않는다. 저장은 경험 전체를 보내므로, 자르면 고치지 않은 값까지 덮어쓴다(길이는 experienceError가 막는다) */
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 /** null이면 새로 만든다 */
 const isId = (value: unknown): value is string | null => value === null || (typeof value === "string" && value.length > 0 && value.length <= 64);
 const cleanTags = (tags: string[]) => [...new Set(tags.map((tag) => tag.trim().slice(0, TAG_MAX)).filter(Boolean))].slice(0, TAGS_MAX);
@@ -90,7 +92,7 @@ function toStory(value: unknown): ExperienceInput["stories"][number] | null {
   if (typeof value !== "object" || value === null) return null;
   const input = value as Record<string, unknown>;
   if (!isId(input.id) || !Array.isArray(input.tags) || input.tags.length > TAGS_MAX || !input.tags.every((tag) => typeof tag === "string")) return null;
-  return { id: input.id, tags: cleanTags(input.tags as string[]), content: text(input.content, LONG_MAX), result: text(input.result, LONG_MAX) };
+  return { id: input.id, tags: cleanTags(input.tags as string[]), content: text(input.content), result: text(input.result) };
 }
 
 /** 화면에서 받은 값을 저장 요청으로 고친다. 형식이 틀리면 null(서버 액션의 입구) */
@@ -110,13 +112,19 @@ export function toExperience(value: unknown): ExperienceInput | null {
     type: input.type as ActivityType | null,
     startedOn: input.startedOn as string | null,
     endedOn: input.endedOn as string | null,
-    organization: text(input.organization, SHORT_MAX),
-    role: text(input.role, SHORT_MAX),
+    organization: text(input.organization),
+    role: text(input.role),
     stories: stories as ExperienceInput["stories"],
   };
 }
 
-export const experienceError = (experience: ExperienceInput) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn);
+function lengthError({ organization, role, stories }: ExperienceInput) {
+  if (organization.length > SHORT_MAX || role.length > SHORT_MAX) return `소속과 역할은 ${SHORT_MAX}자까지 적을 수 있어요.`;
+  if (stories.some(({ content, result }) => content.length > LONG_MAX || result.length > LONG_MAX)) return `활동 내용과 성과는 ${LONG_MAX}자까지 적을 수 있어요.`;
+  return null;
+}
+
+export const experienceError = (experience: ExperienceInput) => titleError(experience.title) ?? periodError(experience.startedOn, experience.endedOn) ?? lengthError(experience);
 
 export const emptyStory = (id: string): Story => ({ id, tags: [], content: "", result: "" });
 
