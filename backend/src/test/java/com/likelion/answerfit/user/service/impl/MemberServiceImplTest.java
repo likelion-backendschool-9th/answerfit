@@ -1,4 +1,4 @@
-package com.likelion.answerfit.user.service;
+package com.likelion.answerfit.user.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,6 +16,7 @@ import com.likelion.answerfit.user.dto.MemberResponse;
 import com.likelion.answerfit.user.entity.Role;
 import com.likelion.answerfit.user.entity.User;
 import com.likelion.answerfit.user.repository.UserRepository;
+import com.likelion.answerfit.user.service.MemberService;
 
 class MemberServiceImplTest {
 

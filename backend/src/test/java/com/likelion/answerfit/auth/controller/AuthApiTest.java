@@ -22,6 +22,7 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.controller.MemberController;
 import com.likelion.answerfit.user.dto.MemberResponse;
+import com.likelion.answerfit.user.entity.SocialProvider;
 import com.likelion.answerfit.user.service.MemberService;
 
 // 권한 확인 테스트: 지우지 않는다 (docs/testing.md)
@@ -42,7 +43,7 @@ class AuthApiTest {
 
     @Test
     void 카카오_로그인은_토큰_없이_부를_수_있다() throws Exception {
-        when(socialLoginService.loginWithKakao("code", "http://localhost:3000/auth/kakao/callback")).thenReturn("token");
+        when(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback")).thenReturn("token");
 
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
@@ -53,7 +54,7 @@ class AuthApiTest {
 
     @Test
     void 거절은_ApiResponse_실패_형식으로_답한다() throws Exception {
-        when(socialLoginService.loginWithKakao("code", "http://localhost:3000/auth/kakao/callback"))
+        when(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback"))
                 .thenThrow(new CustomException(ErrorCode.EMAIL_ALREADY_REGISTERED));
 
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -65,7 +66,7 @@ class AuthApiTest {
 
     @Test
     void 정지_사유처럼_바꾼_문장은_detail로_나간다() throws Exception {
-        when(socialLoginService.loginWithKakao("code", "http://localhost:3000/auth/kakao/callback"))
+        when(socialLoginService.loginOrSignUp(SocialProvider.KAKAO, "code", "http://localhost:3000/auth/kakao/callback"))
                 .thenThrow(new CustomException(ErrorCode.SUSPENDED, "이용이 정지된 계정이에요. 사유: 반복 등록"));
 
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -79,6 +80,13 @@ class AuthApiTest {
         mvc.perform(post("/api/v1/auth/social/kakao").contentType(MediaType.APPLICATION_JSON).content("{\"redirectUri\":\"x\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.INVALID_INPUT.getCode()));
+    }
+
+    @Test
+    void 모르는_제공자는_404() throws Exception {
+        mvc.perform(post("/api/v1/auth/social/naver").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.API_NOT_FOUND.getCode()));
     }
 
     @Test
