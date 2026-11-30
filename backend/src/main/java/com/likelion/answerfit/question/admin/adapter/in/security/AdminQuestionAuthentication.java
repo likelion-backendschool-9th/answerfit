@@ -4,6 +4,7 @@ import java.security.Principal;
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionActor;
 
 import org.jspecify.annotations.Nullable;
+import com.likelion.answerfit.question.admin.domain.AdminAccessPolicy;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
@@ -31,15 +32,13 @@ public final class AdminQuestionAuthentication {
     }
 
     private static @Nullable ErrorCode failure(Principal principal) {
-        if (!(principal instanceof QuestionPrincipal member)
-                || member.userId() == null || member.userId() <= 0
-                || member.role() == null || member.status() == null
-                || member.deletedAt() != null) {
-            return ErrorCode.UNAUTHORIZED;
-        }
-        if (member.status() != UserStatus.ACTIVE || member.role() != Role.ADMIN) {
-            return ErrorCode.FORBIDDEN;
-        }
-        return null;
+        if (!(principal instanceof QuestionPrincipal member)) return ErrorCode.UNAUTHORIZED;
+        var decision = AdminAccessPolicy.decide(member.userId(), member.role() != null, member.status() != null,
+                member.deletedAt() != null, member.role() == Role.ADMIN, member.status() == UserStatus.ACTIVE);
+        return switch (decision) {
+            case ALLOW -> null;
+            case UNAUTHENTICATED -> ErrorCode.UNAUTHORIZED;
+            case FORBIDDEN -> ErrorCode.FORBIDDEN;
+        };
     }
 }
