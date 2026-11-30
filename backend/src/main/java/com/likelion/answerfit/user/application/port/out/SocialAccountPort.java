@@ -11,4 +11,7 @@ public interface SocialAccountPort {
     Optional<SocialAccount> findByProviderAndProviderUserId(SocialProvider provider, String providerUserId);
 
     SocialAccount save(SocialAccount account);
+
+    /** 회원의 소셜 연결을 모두 지운다. 탈퇴할 때 쓴다 */
+    void deleteAllByUserId(Long userId);
 }
