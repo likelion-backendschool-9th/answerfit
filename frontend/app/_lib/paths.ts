@@ -8,6 +8,7 @@ export const PATHS = {
   newInterview: "/interviews/new",
   guide: "/guide",
   archive: "/archive",
+  notices: "/notices",
   experiences: "/experiences",
   question: questionHref,
   my: "/my",

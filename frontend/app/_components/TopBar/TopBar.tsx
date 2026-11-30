@@ -11,6 +11,7 @@ import styles from "./TopBar.module.css";
 const MENU = [
   { href: PATHS.newInterview, label: "모의면접" },
   { href: PATHS.archive, label: "질문 아카이브" },
+  { href: PATHS.notices, label: "공지사항" },
   { href: PATHS.experiences, label: "이력 관리" },
 ];
 
