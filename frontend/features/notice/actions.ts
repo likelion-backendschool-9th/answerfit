@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { requireAdmin, requireMember } from "@/features/session/guard";
-import { ApiError } from "@/lib/backend-http";
-import { noticeRequest, validNoticeId, type NoticeComment, type NoticeItem } from "./api";
+import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
+import { countNoticeView, createNotice, postNoticeComment, removeNotice, updateNotice, validNoticeId } from "./api";
 
 type State = { error?: string };
 
 function message(error: unknown) {
+  if (error instanceof ApiNotConnectedError) return "아직 연동되지 않은 API예요.";
   return error instanceof ApiError ? error.message : "요청을 처리하지 못했어요. 다시 시도해 주세요.";
 }
 
@@ -26,10 +27,10 @@ export async function saveNotice(id: string | null, _: State, form: FormData): P
   let target: string;
   try {
     if (id) {
-      await noticeRequest<null>(`/${id}`, { method: "PUT", body: { title, content } });
+      await updateNotice(id, title, content);
       target = id;
     } else {
-      const notice = await noticeRequest<NoticeItem>("", { method: "POST", body: { title, content } });
+      const notice = await createNotice(title, content);
       target = notice.id;
     }
   } catch (error) {
@@ -44,7 +45,7 @@ export async function deleteNotice(id: string): Promise<State> {
   if (!validNoticeId(id)) notFound();
   await requireAdmin(`/notices/${id}`);
   try {
-    await noticeRequest<null>(`/${id}`, { method: "DELETE" });
+    await removeNotice(id);
     revalidatePath("/notices");
     revalidatePath(`/notices/${id}`);
     return {};
@@ -58,7 +59,7 @@ export async function addNoticeComment(id: string, content: string) {
   await requireMember(`/notices/${id}`);
   if (typeof content !== "string" || !content.trim()) return { error: "댓글을 입력해 주세요." };
   try {
-    return { comment: await noticeRequest<NoticeComment>(`/${id}/comments`, { method: "POST", body: { content } }) };
+    return { comment: await postNoticeComment(id, content) };
   } catch (error) {
     return { error: message(error) };
   }
@@ -67,5 +68,5 @@ export async function addNoticeComment(id: string, content: string) {
 export async function recordNoticeView(id: string) {
   if (!validNoticeId(id)) notFound();
   await requireMember(`/notices/${id}`);
-  return noticeRequest<number>(`/${id}/views`, { method: "POST" });
+  return countNoticeView(id);
 }
