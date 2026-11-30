@@ -14,6 +14,10 @@ it.each([
 
 it.each([
   ["abcdefg1", true],
+  [`a1${"a".repeat(70)}`, true],
+  [`a1${"a".repeat(71)}`, false],
+  [`a1${"가".repeat(23)}a`, true],
+  [`a1${"가".repeat(24)}`, false],
   ["abcdef1", false],
   ["abcdefgh", false],
   ["12345678", false],

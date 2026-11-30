@@ -39,6 +39,16 @@ describe("백엔드 응답 읽기 (docs/api-response.md)", () => {
     expect(readApiResponse(404, fail("BACKEND-BUSINESS-103", "존재하지 않는 회원입니다."))).toMatchObject({ ok: false, notConnected: false });
   });
 
+  it("서버 필드 오류의 유효한 문구를 보존한다", () => {
+    expect(readApiResponse(400, {
+      success: false,
+      error: {
+        detail: "입력 오류",
+        validationErrors: { password: "비밀번호를 확인해 주세요.", nickname: "닉네임을 확인해 주세요.", empty: "", invalid: 123 },
+      },
+    })).toMatchObject({ validationErrors: { password: "비밀번호를 확인해 주세요.", nickname: "닉네임을 확인해 주세요." } });
+  });
+
   it("문장이 없으면 기본 문장", () => {
     expect(readApiResponse(500, { success: false })).toMatchObject({ ok: false, message: "요청을 처리하지 못했어요." });
   });

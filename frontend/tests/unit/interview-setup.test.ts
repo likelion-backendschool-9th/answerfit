@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { initialSetup, isDate, longDateLabel, monthDays, setupError, shiftMonth, todayInSeoul } from "@/features/interview/setup";
+import { initialSetup, isDate, longDateLabel, setupError, todayInSeoul } from "@/features/interview/setup";
+import { monthDays, shiftMonth } from "@/lib/calendar";
 import type { DocumentGroup, InterviewSetup } from "@/features/interview/types";
 
 const group = (id: string, error: string | null = null): DocumentGroup => ({ id, name: id, shortName: id, description: "", interviewDate: null, error, createdOn: "2026-11-01", files: [] });
