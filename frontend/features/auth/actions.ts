@@ -43,7 +43,7 @@ export async function socialLoginAction(_: LoginState, form: FormData): Promise<
   } catch (error) {
     return { error: messageOf(error) };
   }
-  // 실제 카카오 로그인은 카카오 동의 화면으로 보낸다. 돌아오면 /auth/kakao/callback이 로그인을 마친다
+  // 실제 소셜 로그인은 제공자의 동의 화면으로 보낸다. 돌아오면 /auth/{provider}/callback이 로그인을 마친다
   redirect(redirectTo ?? (await landing(form.get("next"))));
 }
 

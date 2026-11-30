@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { finishKakaoLogin, loginWithSocial } from "@/features/auth/api";
+import { finishSocialLogin, loginWithSocial } from "@/features/auth/api";
 import { getAccessToken, getSession } from "@/features/session/session";
 import { getArchive, getLikedAnswers, getMyLikedQuestions, getMyQuestions, getQuestionDetail } from "@/features/question/api";
 import { likeAction, loadQuestionCategoriesAction, removeQuestionAction, reportAction, saveQuestionAction, similarAction } from "@/features/question/actions";
@@ -46,7 +46,7 @@ async function login(code: string) {
   if (!authorization) throw new Error("The integration suite must not enter mock mode.");
   const state = new URL(authorization).searchParams.get("state");
   if (!state) throw new Error("The Kakao state cookie was not created.");
-  const result = await finishKakaoLogin(new URLSearchParams({ code, state }));
+  const result = await finishSocialLogin("kakao", new URLSearchParams({ code, state }));
   expect(result).toEqual({ ok: true, next: "/archive" });
   const token = await getAccessToken();
   if (!token) throw new Error("The real login response did not set an access-token cookie.");

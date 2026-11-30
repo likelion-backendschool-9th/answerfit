@@ -25,9 +25,9 @@
 
 | `ErrorCode` | 코드 | 상태 | 경우 |
 | --- | --- | --- | --- |
-| `KAKAO_AUTH_FAILED` | `BACKEND-INFRA-101` | 400 | 카카오가 인가 코드나 토큰을 거절했다(4xx) |
-| `KAKAO_UNAVAILABLE` | `BACKEND-INFRA-102` | 502 | 카카오가 5xx로 답했거나, 연결하지 못했거나, 시간이 지났다(연결 3초, 응답 5초) |
-| `KAKAO_NOT_CONFIGURED` | `BACKEND-INFRA-103` | 503 | `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`이 없다 |
+| `SOCIAL_AUTH_FAILED` | `BACKEND-INFRA-101` | 400 | 카카오가 인가 코드나 토큰을 거절했다(4xx) |
+| `SOCIAL_UNAVAILABLE` | `BACKEND-INFRA-102` | 502 | 카카오가 5xx로 답했거나, 연결하지 못했거나, 시간이 지났다(연결 3초, 응답 5초) |
+| `SOCIAL_NOT_CONFIGURED` | `BACKEND-INFRA-103` | 503 | `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`이 없다 |
 | `EMAIL_NOT_VERIFIED` | `BACKEND-BUSINESS-108` | 403 | 카카오 이메일이 없거나 인증되지 않았다 |
 | `EMAIL_ALREADY_REGISTERED` | `BACKEND-BUSINESS-109` | 409 | 같은 이메일의 회원이 있다 |
 | `SUSPENDED` | `BACKEND-BUSINESS-110` | 403 | 이용 정지된 회원이다. `detail`에 정지 사유를 붙인다 |
@@ -35,7 +35,9 @@
 | `UNAUTHORIZED` | `BACKEND-SECURITY-101` | 401 | 토큰이 없거나 틀렸다 |
 | `INVALID_INPUT` | `BACKEND-GLOBAL-101` | 400 | 요청 값이 비었거나 JSON 형식이 깨졌다 |
 
-프론트는 이 코드를 로그인 화면의 안내 코드로 바꿔 쓴다(`frontend/features/auth/kakao.ts`의 `socialErrorOf`).
+`SOCIAL_*` 코드는 #46에서 제공자 공통 이름으로 바꿨다(처음 이름은 `KAKAO_*`). 코드 값은 그대로다.
+
+프론트는 이 코드를 로그인 화면의 안내 코드로 바꿔 쓴다(`frontend/features/auth/social.ts`의 `socialErrorOf`).
 
 ## 닉네임
 

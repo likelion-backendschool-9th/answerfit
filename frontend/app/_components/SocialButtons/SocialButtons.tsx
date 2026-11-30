@@ -30,7 +30,7 @@ const PROVIDERS = [
   { id: "kakao", label: "카카오로 계속하기", icon: KakaoIcon },
 ];
 
-/** notice: 카카오 로그인이 실패해 돌아왔을 때의 안내 */
+/** notice: 소셜 로그인이 실패해 돌아왔을 때의 안내 */
 export function SocialButtons({ next, notice }: { next: string; notice?: string }) {
   const [state, action, pending] = useActionState(socialLoginAction, { error: notice });
   return (
