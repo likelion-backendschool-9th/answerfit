@@ -19,6 +19,9 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(false);
+  const reading = useRef(false);
+  const revision = useRef(0);
   const [inbox, setInbox] = useState(initialInbox);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -34,11 +37,32 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
     panel.current.style.setProperty("--notification-height", `${Math.max(0, window.innerHeight - rect.bottom)}px`);
   }, []);
 
-  // 숨겼던 페이지로 돌아와도 읽음 상태와 개수를 다시 확인한다.
+  // 최초 목록은 서버가 준 값을 쓴다. 탭·BFCache·Activity 복귀 때만 갱신한다.
   useEffect(() => {
     let active = true;
-    void loadAction().then((value) => { if (active) setInbox(value); }).catch(() => {});
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || reading.current) return;
+      const requested = ++revision.current;
+      void loadAction().then((value) => {
+        if (active && requested === revision.current) setInbox(value);
+      }).catch(() => {});
+    };
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    if (mounted.current) refresh();
+    mounted.current = true;
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [loadAction]);
+
+  useEffect(() => {
     const reposition = (event: Event) => {
+      if (!panel.current?.matches(":popover-open")) return;
       if (event.target instanceof Node && panel.current?.contains(event.target)) return;
       positionPanel();
     };
@@ -46,19 +70,20 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
     window.addEventListener("scroll", reposition, true);
     const element = panel.current;
     return () => {
-      active = false;
       element?.hidePopover();
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
     };
-  }, [loadAction, positionPanel]);
+  }, [positionPanel]);
 
   async function visit(event: MouseEvent<HTMLAnchorElement>, item: Notification) {
     // 보조 키로 새 탭을 열 때도 읽음 처리하되 브라우저의 링크 동작은 유지한다.
     if (item.readAt) return;
     const separateTab = event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
     if (!separateTab) event.preventDefault();
-    if (pending) return;
+    if (reading.current) return;
+    reading.current = true;
+    revision.current += 1;
     setPending(item.id);
     setError("");
     try {
@@ -70,6 +95,7 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
     } catch {
       setError("읽음 처리하지 못했어요. 다시 시도해 주세요.");
     } finally {
+      reading.current = false;
       setPending(null);
     }
   }
@@ -94,7 +120,10 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
             <Link href={notificationHref(item.href)} prefetch={false} className={styles.item} data-unread={!item.readAt || undefined}
               onClick={(event) => void visit(event, item)} onAuxClick={(event) => { if (event.button === 1) void visit(event, item); }}
               onNavigate={() => panel.current?.hidePopover()}>
-              <span className={styles.content}>{!item.readAt && <span className={styles.dot} aria-label="읽지 않음" />}{item.content}</span>
+              <span className={styles.content}>{!item.readAt && <>
+                <span className={styles.dot} aria-hidden="true" />
+                <span className={styles.srOnly}>읽지 않음: </span>
+              </>}{item.content}</span>
               <time dateTime={item.createdAt}>{notificationTime(item.createdAt)}</time>
             </Link>
           </li>)}
