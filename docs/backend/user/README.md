@@ -12,6 +12,7 @@
 | [#15](https://github.com/likelion-backendschool-9th/answerfit/issues/15) | 이메일 회원가입 | [local-signup.md](local-signup.md) |
 | [#46](https://github.com/likelion-backendschool-9th/answerfit/issues/46) | 구글·GitHub 소셜 로그인 | [social-login.md](social-login.md) |
 | [#51](https://github.com/likelion-backendschool-9th/answerfit/issues/51) | user·auth를 헥사고날 구조로 옮기기 | 이 문서의 [구조](#구조) |
+| [#61](https://github.com/likelion-backendschool-9th/answerfit/issues/61) | 프로필·비밀번호 변경 | [profile.md](profile.md) |
 
 ## 정한 것
 
@@ -34,6 +35,8 @@
 - 다른 도메인이 import해도 되는 `user` 타입은 in 포트(`port/in`의 UseCase·Command·`MemberView`)와 값 타입 `Role`·`UserStatus`·`SocialProvider`뿐이다(공유 커널). `User`·`SocialAccount`·`Nickname`과 `application/service`·`exception`·`adapter`는 `user` 안에서만 쓴다. (고침 #51: 리뷰에서 허용 범위가 문서에 없다는 지적, 2026-11-30)
 - 동시 가입 충돌(유일 조건)의 재시도는 유일 조건을 가진 `user`가 맡는다. 저장 어댑터가 유일 조건 위반을 `DuplicateUserException`으로 바꾸고, `SocialMemberService`(트랜잭션 없음)가 `SocialMemberWriter`의 새 트랜잭션으로 한 번 다시 한다. `auth`는 `user`의 예외나 Spring DAO 예외를 모른다. (고침 #51: 리뷰에서 auth가 user 내부 예외를 잡는 문제 지적, 2026-11-30)
 - URL 경로의 제공자 이름(`kakao` 등)을 `SocialProvider`로 바꾸는 일은 웹 어댑터(`AuthController`)가 한다. 도메인 모델은 URL 형식을 모른다. (고침 #51: 리뷰 반영, 2026-11-30)
+- 소셜 전용 회원은 비밀번호가 없고, 계정 설정에서도 비밀번호를 만들지 않는다. 프로필에 `hasPassword`를 내려 화면이 비밀번호 폼을 숨기고, 백엔드는 변경 요청을 `PASSWORD_NOT_SET`으로 거절한다. (#61, 2026-11-30)
+- 프로필 사진 검사·저장은 이메일 가입과 프로필 수정이 같은 규칙(`ProfilePhotoStore`)을 쓴다. 사진을 바꾸면 예전 사진을 지운다. (#61, 2026-11-30)
 
 ## 구조
 
@@ -42,12 +45,14 @@ user/
 ├── domain/model         User, SocialAccount, Role, UserStatus, SocialProvider, Nickname
 ├── application
 │   ├── port/in          MemberUseCase(내 정보, 다른 도메인의 회원 확인), SignupUseCase(이메일 가입·이메일·닉네임 확인),
-│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), MemberView(밖으로 넘기는 읽기 전용 회원)
+│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), MemberView(밖으로 넘기는 읽기 전용 회원),
+│   │                    ProfileUseCase(계정 설정: 프로필 조회·수정, 비밀번호 변경)
 │   ├── port/out         UserPort, SocialAccountPort, ProfileImagePort, PasswordHashPort
-│   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션)
+│   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션),
+│   │                    ProfileService, ProfilePhotoStore(가입·프로필 공통 사진 검사)
 │   └── exception        DuplicateUserException
 └── adapter
-    ├── in/web           MemberController, LocalSignupController, NicknameAvailabilityController
+    ├── in/web           MemberController, ProfileController, LocalSignupController, NicknameAvailabilityController
     └── out              persistence(UserJpaEntity…, JPA 저장소), security(BCrypt)
 
 auth/

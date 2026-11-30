@@ -1,0 +1,35 @@
+# 프로필·비밀번호 변경 (#61)
+
+화면: [마이페이지](../../frontend/my.md#계정-설정-61) 계정 설정(`/my/settings`). 결정은 [README](README.md#정한-것)에 있다.
+
+## 시나리오
+
+- `#61-S1` 로그인한 회원은 `GET /api/v1/members/me/profile`로 닉네임, 이메일, 비밀번호가 있는지(`hasPassword`), 카카오·구글·GitHub 연결 상태(`links`)를 받는다.
+- `#61-S2` `PUT /api/v1/members/me/profile`(multipart)로 닉네임과 프로필 사진을 바꾼다. 사진은 가입과 같은 규칙(JPG·PNG, 5MB, 4096픽셀 이하)이다. `useDefaultPhoto=true`면 기본 사진으로 되돌린다. 사진이 바뀌면 예전 사진은 지운다.
+- `#61-S3` 다른 회원이 쓰는 닉네임이면 `DUPLICATE_NICKNAME`(409)이다. 자기 닉네임을 그대로 보내는 것은 된다.
+- `#61-S4` `PUT /api/v1/members/me/password`(`{ current, next }`)는 현재 비밀번호가 맞을 때만 바꾼다. 틀리면 `PASSWORD_MISMATCH`(400), 새 비밀번호가 규칙에 맞지 않거나 지금과 같으면 `INVALID_INPUT`(400)이다.
+- `#61-S5` 소셜 전용 회원(`hasPassword=false`)에게는 비밀번호 변경 폼을 보이지 않는다. 백엔드도 `PASSWORD_NOT_SET`(409)으로 거절한다.
+- `#61-S6` [직접] 개발 모드 계정 설정 화면에서 닉네임·사진·비밀번호를 바꾸고, 소셜 전용 회원은 비밀번호 폼 대신 안내를 본다.
+
+## 응답 형식
+
+```json
+{
+  "nickname": "지우",
+  "email": "jiwoo@kakao.com",
+  "hasPassword": false,
+  "links": [
+    { "provider": "google", "label": "구글", "account": null },
+    { "provider": "github", "label": "GitHub", "account": null },
+    { "provider": "kakao", "label": "카카오", "account": "jiwoo@kakao.com" }
+  ]
+}
+```
+
+`links`는 로그인 화면의 소셜 버튼과 같은 순서(구글, GitHub, 카카오)다. `account`는 연결한 제공자 계정의 이메일이고, 연결하지 않았으면 `null`이다.
+
+## 범위 밖
+
+- 소셜 계정 연결·해제(`PUT·DELETE /api/v1/members/me/links/{provider}`). 연결 목록은 보기만 한다.
+- 프로필 사진을 보여 주는 API. 아직 사진을 보여 주는 화면이 없다.
+- 소셜 전용 회원이 비밀번호를 새로 만드는 것.
