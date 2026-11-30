@@ -47,7 +47,7 @@ export function AccountStep({ values, errors, error, pending, onChange, onSubmit
           name="password"
           autoComplete="new-password"
           placeholder="8자 이상 입력"
-          hint="영문 · 숫자를 섞어 8자 이상"
+          hint="영문 · 숫자를 섞어 8자 이상, 최대 72바이트"
           value={values.password}
           error={errors.password}
           onChange={set("password")}

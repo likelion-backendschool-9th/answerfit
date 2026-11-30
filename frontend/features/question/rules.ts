@@ -26,7 +26,7 @@ export function readQuery(params: Params): ArchiveQuery {
     keyword: [...one("q").trim()].slice(0, 100).join(""),
     likedOnly: one("liked") === "1",
     sort: one("sort") === "likes" ? "likes" : "latest",
-    page: Number.isInteger(page) && page > 0 ? page : 1,
+    page: Number.isInteger(page) && page > 0 ? Math.min(page, 2_147_483_647) : 1,
   };
 }
 

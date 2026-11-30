@@ -220,6 +220,8 @@ class QuestionUpdateControllerTest {
                 Arguments.of("최소 길이 미만", contentBody("가".repeat(9))),
                 Arguments.of("최대 길이 초과", contentBody("가".repeat(201))),
                 Arguments.of("이모지 최대 길이 초과", contentBody("😀".repeat(201))),
+                Arguments.of("소수 카테고리 ID", "{\"categoryId\":1.9}"),
+                Arguments.of("숫자형 질문 내용", "{\"content\":1234567890}"),
                 Arguments.of("카테고리 타입 오류", "{\"categoryId\":\"not-an-id\"}"),
                 Arguments.of("질문 타입 오류", "{\"content\":{}}"),
                 Arguments.of("객체가 아닌 본문", "42"),

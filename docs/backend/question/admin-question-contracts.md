@@ -25,7 +25,7 @@
 업무 오류 예:
 
 ```json
-{"success":false,"data":null,"error":{"type":"/api/v1/admin/questions/42","errorCode":"BACKEND-BUSINESS-205","httpTitle":"CONFLICT","httpStatus":409,"detail":"질문 내용이 변경되었습니다. 최신 내용을 확인해 주세요.","validationErrors":null,"timestamp":"2026-11-28T12:00:00+09:00"}}
+{"success":false,"data":null,"error":{"type":"/api/v1/admin/questions/42","errorCode":"BACKEND-BUSINESS-305","httpTitle":"CONFLICT","httpStatus":409,"detail":"질문 내용이 변경되었습니다. 최신 내용을 확인해 주세요.","validationErrors":null,"timestamp":"2026-11-28T12:00:00+09:00"}}
 ```
 
 ID·revision은 JSON에서 10진 문자열이다. 요청도 양수 ID 문자열, 0 이상의 expectedRevision 문자열을 사용한다. page/pageSize와 집계는 JSON 정수다. 질문·신고·검토의 업무 시각은 ISO 8601 UTC, 공통 오류 timestamp는 기존 KST(+09:00)다. 서버 시간·검토자·작성자·상태를 요청 값으로 덮어쓰지 않는다.
@@ -146,14 +146,14 @@ HIDE는 APPROVED→HIDDEN, DELETE는 soft delete이며 선택 신고를 ACCEPTED
 
 | ErrorCode | 외부 코드 | HTTP |
 | --- | --- | --- |
-| ADMIN_QUESTION_NOT_FOUND | BACKEND-BUSINESS-201 | 404 |
-| ADMIN_REPORT_NOT_FOUND | BACKEND-BUSINESS-202 | 404 |
-| ADMIN_QUESTION_STATE_CHANGED | BACKEND-BUSINESS-203 | 409 |
-| ADMIN_REPORT_ALREADY_HANDLED | BACKEND-BUSINESS-204 | 409 |
-| ADMIN_REVISION_CONFLICT | BACKEND-BUSINESS-205 | 409 |
-| ADMIN_INVALID_CATEGORY | BACKEND-BUSINESS-206 | 400 |
-| ADMIN_INVALID_REPORT_SELECTION | BACKEND-BUSINESS-207 | 400 |
-| ADMIN_INVALID_ACTION | BACKEND-BUSINESS-208 | 400 |
+| ADMIN_QUESTION_NOT_FOUND | BACKEND-BUSINESS-301 | 404 |
+| ADMIN_REPORT_NOT_FOUND | BACKEND-BUSINESS-302 | 404 |
+| ADMIN_QUESTION_STATE_CHANGED | BACKEND-BUSINESS-303 | 409 |
+| ADMIN_REPORT_ALREADY_HANDLED | BACKEND-BUSINESS-304 | 409 |
+| ADMIN_REVISION_CONFLICT | BACKEND-BUSINESS-305 | 409 |
+| ADMIN_INVALID_CATEGORY | BACKEND-BUSINESS-306 | 400 |
+| ADMIN_INVALID_REPORT_SELECTION | BACKEND-BUSINESS-307 | 400 |
+| ADMIN_INVALID_ACTION | BACKEND-BUSINESS-308 | 400 |
 | QUESTION_AI_NOT_CONFIGURED | BACKEND-INFRA-201 | 503 |
 | QUESTION_AI_UNAVAILABLE | BACKEND-INFRA-202 | 502 |
 

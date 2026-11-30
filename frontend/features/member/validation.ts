@@ -3,7 +3,8 @@ export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
 export function passwordError(password: string) {
   if (!password) return "비밀번호를 입력해 주세요.";
-  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return "영문과 숫자를 섞어 8자 이상 입력해 주세요.";
+  if ([...password].length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) return "영문과 숫자를 섞어 8자 이상 입력해 주세요.";
+  if (new TextEncoder().encode(password).length > 72) return "비밀번호는 UTF-8 기준 72바이트 이하로 입력해 주세요.";
 }
 
 export function nicknameError(nickname: string) {

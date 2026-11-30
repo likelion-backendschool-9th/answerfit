@@ -174,6 +174,8 @@ class QuestionCreateControllerTest {
                 Arguments.of("카테고리 null", "{\"categoryId\":null,\"content\":\"" + QUESTION + "\"}"),
                 Arguments.of("카테고리 0", "{\"categoryId\":0,\"content\":\"" + QUESTION + "\"}"),
                 Arguments.of("카테고리 음수", "{\"categoryId\":-1,\"content\":\"" + QUESTION + "\"}"),
+                Arguments.of("소수 카테고리 ID", "{\"categoryId\":1.9,\"content\":\"" + QUESTION + "\"}"),
+                Arguments.of("숫자형 질문 내용", "{\"categoryId\":1,\"content\":1234567890}"),
                 Arguments.of("카테고리 타입 오류", "{\"categoryId\":\"not-an-id\",\"content\":\"" + QUESTION + "\"}"),
                 Arguments.of("질문 null", "{\"categoryId\":1,\"content\":null}"),
                 Arguments.of("빈 질문", questionBody("")),

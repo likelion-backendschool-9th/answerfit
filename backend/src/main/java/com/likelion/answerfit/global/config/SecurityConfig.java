@@ -6,10 +6,13 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.oauth2.server.resource.OAuth2ResourceServerConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
@@ -36,7 +39,21 @@ public class SecurityConfig {
     private final QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
 
     @Bean
+    @Order(1)
+    public SecurityFilterChain questionSecurityFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/api/v1/categories", "/api/v1/learning/questions/**", "/api/v1/admin", "/api/v1/admin/**");
+        configure(http, jwt -> jwt.jwtAuthenticationConverter(questionJwtAuthenticationConverter));
+        return http.build();
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        configure(http, Customizer.withDefaults());
+        return http.build();
+    }
+
+    private void configure(HttpSecurity http, Customizer<OAuth2ResourceServerConfigurer<HttpSecurity>.JwtConfigurer> jwtConfiguration)
+            throws Exception {
         // 필터에서 막힌 요청도 컨트롤러와 같은 ApiResponse 형식으로 답한다 (docs/api-response.md)
         AuthenticationEntryPoint unauthorized = (request, response, e) -> fail(request, response, ErrorCode.UNAUTHORIZED);
         AccessDeniedHandler forbidden = (request, response, e) -> fail(request, response, ErrorCode.FORBIDDEN);
@@ -55,13 +72,12 @@ public class SecurityConfig {
                         })
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(questionJwtAuthenticationConverter))
+                        .jwt(jwtConfiguration)
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden))
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden));
-        return http.build();
     }
 
     private void fail(HttpServletRequest request, HttpServletResponse response, ErrorCode errorCode) throws IOException {

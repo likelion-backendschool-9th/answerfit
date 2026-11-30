@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useRef, useState, useTransition } from "react";
-import { Icon } from "@/components/ui/Icon/Icon";
+import { LikeHeart } from "@/components/ui/LikeHeart/LikeHeart";
 import { likeAction } from "@/features/question/actions";
 import { cn } from "@/lib/cn";
 import styles from "./LikeButton.module.css";
@@ -32,7 +32,7 @@ export function LikeButton({ id, liked, likes, wide = false }: Props) {
   return (
     <span className={styles.wrap}>
       <button type="button" className={cn(wide ? styles.wide : styles.small, shown.isLiked && styles.liked)} aria-pressed={shown.isLiked} aria-label={wide ? undefined : "좋아요"} disabled={pending} onClick={toggle}>
-        <Icon name="heart" size={20} filled={shown.isLiked} />
+        <LikeHeart liked={shown.isLiked} />
         {wide && (
           <>
             좋아요 <span className={styles.count}>{shown.likeCount}</span>

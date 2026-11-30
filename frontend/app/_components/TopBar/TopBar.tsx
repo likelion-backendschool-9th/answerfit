@@ -4,12 +4,15 @@ import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { getSession } from "@/features/session/session";
 import { BrandLogo } from "../BrandLogo/BrandLogo";
+import { LoginLink } from "../LoginLink/LoginLink";
+import { Notifications } from "../Notifications/Notifications";
+import { ThemeToggle } from "../ThemeToggle/ThemeToggle";
 import styles from "./TopBar.module.css";
 
 const MENU = [
   { href: PATHS.newInterview, label: "모의면접" },
   { href: PATHS.archive, label: "질문 아카이브" },
-  { href: PATHS.experiences, label: "이력 관리" },
+  { href: PATHS.experiences, label: "경험 정리" },
 ];
 
 /** 모든 화면의 머리글. 스크롤해도 위에 붙어 있다. 오른쪽은 로그인 여부에 따라 바뀐다 */
@@ -27,6 +30,8 @@ export function TopBar({ current }: { current: string }) {
         ))}
       </nav>
       <div className={styles.icons}>
+        <ThemeToggle />
+        <span className={styles.divider} aria-hidden="true" />
         {/* 세션을 읽는 동안에는 비워 둔다. 회원에게 로그인 버튼이 잠깐 보이지 않게 하기 위해서다 */}
         <Suspense>
           <Account />
@@ -43,9 +48,7 @@ async function Account() {
   if (!session) {
     return (
       <>
-        <Link href={PATHS.login} className={`${styles.text} ${styles.login}`}>
-          로그인
-        </Link>
+        <LoginLink className={`${styles.text} ${styles.login}`}>로그인</LoginLink>
         <Link href={PATHS.signup} className={styles.text}>
           회원가입
         </Link>
@@ -54,9 +57,7 @@ async function Account() {
   }
   return (
     <>
-      <Link href={PATHS.notifications} className={styles.icon} aria-label="알림">
-        <Icon name="bell" size={20} />
-      </Link>
+      <Notifications />
       <Link href={PATHS.my} className={`${styles.icon} ${styles.avatar}`} aria-label="내 정보">
         <Icon name="person" size={20} />
       </Link>
