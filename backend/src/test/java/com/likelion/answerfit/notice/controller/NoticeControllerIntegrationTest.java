@@ -107,6 +107,19 @@ class NoticeControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].title").value("공지 1"));
     }
 
+    @Test
+    void 공지와_댓글_입력_오류를_한글로_반환한다() throws Exception {
+        mvc.perform(post(PATH).with(as(admin)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"\",\"content\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.validationErrors.title").value("제목을 입력해 주세요."))
+                .andExpect(jsonPath("$.error.validationErrors.content").value("본문을 입력해 주세요."));
+        mvc.perform(post(PATH + "/1/comments").with(as(member)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.validationErrors.content").value("댓글을 입력해 주세요."));
+    }
+
     private static RequestPostProcessor as(long id) {
         return jwt().jwt(token -> token.subject(Long.toString(id)));
     }
