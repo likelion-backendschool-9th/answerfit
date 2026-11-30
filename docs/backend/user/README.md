@@ -12,6 +12,7 @@
 | [#15](https://github.com/likelion-backendschool-9th/answerfit/issues/15) | 이메일 회원가입 | [local-signup.md](local-signup.md) |
 | [#46](https://github.com/likelion-backendschool-9th/answerfit/issues/46) | 구글·GitHub 소셜 로그인 | [social-login.md](social-login.md) |
 | [#51](https://github.com/likelion-backendschool-9th/answerfit/issues/51) | user·auth를 헥사고날 구조로 옮기기 | 이 문서의 [구조](#구조) |
+| [#55](https://github.com/likelion-backendschool-9th/answerfit/issues/55) | 회원 탈퇴 | [withdrawal.md](withdrawal.md) |
 
 ## 정한 것
 
@@ -34,6 +35,8 @@
 - 다른 도메인이 import해도 되는 `user` 타입은 in 포트(`port/in`의 UseCase·Command·`MemberView`)와 값 타입 `Role`·`UserStatus`·`SocialProvider`뿐이다(공유 커널). `User`·`SocialAccount`·`Nickname`과 `application/service`·`exception`·`adapter`는 `user` 안에서만 쓴다. (고침 #51: 리뷰에서 허용 범위가 문서에 없다는 지적, 2026-11-30)
 - 동시 가입 충돌(유일 조건)의 재시도는 유일 조건을 가진 `user`가 맡는다. 저장 어댑터가 유일 조건 위반을 `DuplicateUserException`으로 바꾸고, `SocialMemberService`(트랜잭션 없음)가 `SocialMemberWriter`의 새 트랜잭션으로 한 번 다시 한다. `auth`는 `user`의 예외나 Spring DAO 예외를 모른다. (고침 #51: 리뷰에서 auth가 user 내부 예외를 잡는 문제 지적, 2026-11-30)
 - URL 경로의 제공자 이름(`kakao` 등)을 `SocialProvider`로 바꾸는 일은 웹 어댑터(`AuthController`)가 한다. 도메인 모델은 URL 형식을 모른다. (고침 #51: 리뷰 반영, 2026-11-30)
+- 탈퇴는 soft delete다. 회원 행을 남겨 다른 도메인이 `user_id`로 가리키는 기록이 깨지지 않게 하고, 이메일·닉네임은 알아볼 수 없는 값으로 바꾸고 비밀번호 해시와 프로필 사진은 지운다. 개인정보는 탈퇴하면 바로 파기하는 것이 원칙이기 때문이다. (#55, 2026-11-30)
+- 탈퇴하면 소셜 연결을 지워 같은 소셜 계정·이메일로 바로 다시 가입할 수 있게 한다. 다시 가입하면 새 회원이다. (#55, 2026-11-30)
 
 ## 구조
 
@@ -42,9 +45,9 @@ user/
 ├── domain/model         User, SocialAccount, Role, UserStatus, SocialProvider, Nickname
 ├── application
 │   ├── port/in          MemberUseCase(내 정보, 다른 도메인의 회원 확인), SignupUseCase(이메일 가입·이메일·닉네임 확인),
-│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), MemberView(밖으로 넘기는 읽기 전용 회원)
+│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), WithdrawUseCase(탈퇴), MemberView(밖으로 넘기는 읽기 전용 회원)
 │   ├── port/out         UserPort, SocialAccountPort, ProfileImagePort, PasswordHashPort
-│   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션)
+│   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션), WithdrawService
 │   └── exception        DuplicateUserException
 └── adapter
     ├── in/web           MemberController, LocalSignupController, NicknameAvailabilityController
@@ -71,6 +74,6 @@ auth/
 - [ ] 리프레시 토큰과 로그아웃할 때 토큰을 무효로 만드는 방법
 - [ ] 정지된 회원의 이미 발급된 토큰을 바로 끊을지
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
-- [ ] 탈퇴한 회원이 같은 소셜 계정으로 다시 가입할 때. `(provider, provider_user_id)` 유일 조건이 탈퇴 회원의 기록에도 걸린다. 지금은 "탈퇴한 계정"으로 안내하고 막는다.
+- [ ] 탈퇴 회원의 서류·경험·질문·면접 기록을 지울지, 언제 지울지 (각 도메인)
 - [ ] 계정 설정의 소셜 계정 연결·해제
 - [ ] application 계층이 `global`의 `CustomException`·`ErrorCode`(HTTP 상태 포함)에 의존한다. `global`을 정리할 때 도메인 예외와 HTTP 변환을 나눌지 같이 본다. (#51 리뷰)
