@@ -4,30 +4,35 @@ import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chip } from "@/components/ui/Chip/Chip";
+import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { newestFirst, notificationHref, notificationTime } from "@/features/notification/rules";
-import type { Notification, NotificationInbox } from "@/features/notification/types";
+import type { Notification, NotificationInbox, NotificationReadResult } from "@/features/notification/types";
 import styles from "./NotificationDropdown.module.css";
 
 type Props = {
   initialInbox: NotificationInbox;
-  loadAction: () => Promise<NotificationInbox>;
-  readAction: (id: string) => Promise<{ ok: boolean; message?: string }>;
+  live: boolean;
+  loadAction: (cursor?: string) => Promise<NotificationInbox>;
+  readAction: (id: string) => Promise<NotificationReadResult>;
 };
 
-export function NotificationDropdown({ initialInbox, loadAction, readAction }: Props) {
+export function NotificationDropdown({ initialInbox, live, loadAction, readAction }: Props) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const mounted = useRef(false);
+  const active = useRef(false);
   const reading = useRef(false);
   const revision = useRef(0);
+  const refreshInbox = useRef(() => {});
   const [inbox, setInbox] = useState(initialInbox);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
-  const unread = inbox.items.filter((item) => !item.readAt).length;
+  const unread = inbox.unreadCount ?? inbox.items.filter((item) => !item.readAt).length;
 
   const positionPanel = useCallback(() => {
     const rect = button.current?.getBoundingClientRect();
@@ -37,28 +42,44 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
     panel.current.style.setProperty("--notification-height", `${Math.max(0, window.innerHeight - rect.bottom)}px`);
   }, []);
 
-  // 최초 목록은 서버가 준 값을 쓴다. 탭·BFCache·Activity 복귀 때만 갱신한다.
   useEffect(() => {
-    let active = true;
+    active.current = true;
+    let stopped = false;
+    let fetching = false;
+    let queued = false;
     const refresh = () => {
-      if (document.visibilityState !== "visible" || reading.current) return;
+      if (stopped || document.visibilityState !== "visible") return;
+      if (fetching || reading.current) { queued = true; return; }
+      fetching = true;
+      queued = false;
       const requested = ++revision.current;
       void loadAction().then((value) => {
-        if (active && requested === revision.current) setInbox(value);
-      }).catch(() => {});
+        if (!stopped && requested === revision.current) {
+          setInbox((current) => value.error && !current.error ? current : value);
+        }
+      }).catch(() => {}).finally(() => {
+        fetching = false;
+        if (queued) refresh();
+      });
     };
+    refreshInbox.current = refresh;
     const visible = () => { if (document.visibilityState === "visible") refresh(); };
     const restored = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    const connection = live ? new EventSource("/api/notifications/stream") : null;
+    connection?.addEventListener("ready", refresh);
+    connection?.addEventListener("notifications.changed", refresh);
     if (mounted.current) refresh();
     mounted.current = true;
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", restored);
     return () => {
-      active = false;
+      active.current = false;
+      stopped = true;
+      connection?.close();
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("pageshow", restored);
     };
-  }, [loadAction]);
+  }, [live, loadAction]);
 
   useEffect(() => {
     const reposition = (event: Event) => {
@@ -88,8 +109,14 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
     setError("");
     try {
       const result = await readAction(item.id);
+      if (!active.current) return;
       if (!result.ok) { setError(result.message ?? "읽음 처리하지 못했어요. 다시 시도해 주세요."); return; }
-      setInbox((value) => ({ ...value, items: value.items.map((value) => value.id === item.id ? { ...value, readAt: new Date().toISOString() } : value) }));
+      setInbox((value) => ({
+        ...value,
+        unreadCount: result.unreadCount,
+        items: value.items.map((entry) => entry.id === item.id
+          ? { ...entry, readAt: result.readAt ?? new Date().toISOString() } : entry),
+      }));
       panel.current?.hidePopover();
       if (!separateTab) router.push(notificationHref(item.href));
     } catch {
@@ -97,6 +124,27 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
     } finally {
       reading.current = false;
       setPending(null);
+      if (live) refreshInbox.current();
+    }
+  }
+
+  async function loadMore() {
+    if (!inbox.nextCursor || loadingMore || reading.current) return;
+    setLoadingMore(true);
+    setError("");
+    const requested = revision.current;
+    try {
+      const page = await loadAction(inbox.nextCursor);
+      if (!active.current || requested !== revision.current) return;
+      if (page.error) { setError(page.error); return; }
+      setInbox((current) => {
+        const ids = new Set(current.items.map((item) => item.id));
+        return { ...page, items: [...current.items, ...page.items.filter((item) => !ids.has(item.id))] };
+      });
+    } catch {
+      if (active.current) setError("알림을 더 불러오지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -108,7 +156,14 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
         {unread > 0 && <span className={styles.badge} aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
       </button>
       <div ref={panel} id={id} popover="auto" className={styles.panel} role="dialog" aria-labelledby={`${id}-title`}
-        onToggle={(event) => { setOpen(event.newState === "open"); if (event.newState === "open") setError(""); }}>
+        onToggle={(event) => {
+          const opened = event.newState === "open";
+          setOpen(opened);
+          if (opened) {
+            setError("");
+            if (live) refreshInbox.current();
+          }
+        }}>
         <div className={styles.heading}>
           <h2 id={`${id}-title`}>알림</h2>
           {unread > 0 && <Chip>읽지 않음 {unread}</Chip>}
@@ -128,6 +183,9 @@ export function NotificationDropdown({ initialInbox, loadAction, readAction }: P
             </Link>
           </li>)}
         </ul>}
+        {!inbox.error && inbox.nextCursor && <Button variant="light" disabled={loadingMore} onClick={() => void loadMore()}>
+          {loadingMore ? "불러오는 중" : "알림 더 보기"}
+        </Button>}
       </div>
     </>
   );

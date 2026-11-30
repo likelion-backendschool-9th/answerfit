@@ -51,6 +51,10 @@ public enum ErrorCode {
     // 4xx: 공지사항
     NOTICE_NOT_FOUND(ErrorDomain.BUSINESS, "401", HttpStatus.NOT_FOUND, "공지를 찾을 수 없어요."),
 
+    // 5xx: 인앱 알림
+    NOTIFICATION_NOT_FOUND(ErrorDomain.BUSINESS, "501", HttpStatus.NOT_FOUND, "알림을 찾을 수 없어요."),
+    NOTIFICATION_STREAM_BUSY(ErrorDomain.BUSINESS, "502", HttpStatus.SERVICE_UNAVAILABLE, "알림 연결이 많아요. 잠시 뒤 다시 시도해 주세요."),
+
     // ===== INFRA: 외부 연동 =====
     // 1xx: 소셜 로그인 제공자(카카오·구글·GitHub). detail에 제공자 이름을 넣은 문장을 쓴다
     SOCIAL_AUTH_FAILED(ErrorDomain.INFRA, "101", HttpStatus.BAD_REQUEST, "소셜 로그인 인증에 실패했어요. 다시 시도해 주세요."),
