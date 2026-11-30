@@ -1,5 +1,7 @@
 package com.likelion.answerfit.question.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.likelion.answerfit.question.validation.CodePointLength;
 import com.likelion.answerfit.question.validation.QuestionInputLimits;
 import com.likelion.answerfit.question.validation.QuestionText;
@@ -7,6 +9,8 @@ import com.likelion.answerfit.question.validation.QuestionText;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+
+import tools.jackson.databind.JsonNode;
 
 public record CreateQuestionRequest(
         @NotNull(message = "카테고리는 필수입니다.")
@@ -16,6 +20,12 @@ public record CreateQuestionRequest(
         @CodePointLength(min = QuestionInputLimits.CONTENT_MIN, max = QuestionInputLimits.CONTENT_MAX)
         String content
 ) {
+
+    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    public static CreateQuestionRequest fromJson(@JsonProperty("categoryId") JsonNode categoryId,
+            @JsonProperty("content") JsonNode content) {
+        return new CreateQuestionRequest(QuestionRequestJson.categoryId(categoryId), QuestionRequestJson.content(content));
+    }
 
     public CreateQuestionRequest {
         content = QuestionText.trim(content);
