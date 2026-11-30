@@ -32,7 +32,7 @@ ID·revision은 JSON에서 10진 문자열이다. 요청도 양수 ID 문자열,
 
 ## 입력 규칙
 
-`AdminQuestionInput`은 후속 요청 DTO·유스케이스에서 재사용할 정규화/검증이다. 브라우저와 같은 공백 집합으로 양 끝만 trim하고 길이는 Unicode code point로 센다.
+`AdminQuestionInput`은 후속 요청 DTO·유스케이스에서 재사용할 정규화/검증이다. 브라우저와 같은 공백 집합으로 양 끝을 검사하고 길이는 Unicode code point로 센다. 힌트는 비어 있는지 검사한 뒤 원문을 보존한다.
 
 | 필드 | 계약 |
 | --- | --- |
