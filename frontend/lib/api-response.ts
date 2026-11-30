@@ -21,7 +21,10 @@ export function readApiResponse<T>(status: number, body: unknown, format: ApiRes
   // 같은 요청도 Security 필터·전역 오류는 ApiResponse로 답하므로 그 형식은 공통 경로로 읽는다.
   const envelope = isRecord(body) && "success" in body;
   if (format === "plain" && !envelope) {
-    if (success) return { ok: true, data: body as T };
+    if (success) {
+      if (isRecord(body) || (status === 204 && body === null)) return { ok: true, data: body as T };
+      return { ok: false, notConnected: false, message: "응답 형식이 올바르지 않아요." };
+    }
     const code = isRecord(body) && typeof body.code === "string" ? body.code : undefined;
     const message = isRecord(body) && typeof body.message === "string" && body.message ? body.message : DEFAULT_MESSAGE;
     return failure(status, code, message);
