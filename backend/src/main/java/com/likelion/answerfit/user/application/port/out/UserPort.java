@@ -1,0 +1,22 @@
+package com.likelion.answerfit.user.application.port.out;
+
+import java.util.Optional;
+
+import com.likelion.answerfit.user.domain.model.User;
+
+/** 회원 저장소. 탈퇴한 회원은 찾지 않는다 */
+public interface UserPort {
+
+    Optional<User> findActiveById(Long userId);
+
+    /** 대소문자를 무시한다 */
+    boolean existsByEmail(String email);
+
+    boolean existsByNickname(String nickname);
+
+    /**
+     * 저장하고 서버가 만든 ID가 붙은 회원을 돌려준다.
+     * 이메일·닉네임 유일 조건에 걸리면 DuplicateUserException, 다른 유일 조건은 DataIntegrityViolationException
+     */
+    User save(User user);
+}

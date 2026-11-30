@@ -1,0 +1,96 @@
+package com.likelion.answerfit.user.adapter.out.persistence.entity;
+
+import java.time.Instant;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.User;
+import com.likelion.answerfit.user.domain.model.UserStatus;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+// 이메일·닉네임 유니크는 "탈퇴 회원 제외(+이메일 대소문자 무시)" 부분 인덱스라 @Table로 표현할 수 없어 DDL에서 관리한다.
+@Entity
+@Table(name = "users")
+@SQLRestriction("deleted_at IS NULL")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class UserJpaEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "email", nullable = false, length = 255)
+    private String email;
+
+    @Column(name = "password_hash", length = 255)
+    private String passwordHash;
+
+    @Column(name = "nickname", nullable = false, length = 30)
+    private String nickname;
+
+    @Column(name = "profile_image_key", length = 500)
+    private String profileImageKey;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    private Role role;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private UserStatus status;
+
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    @Column(name = "suspended_reason", length = 500)
+    private String suspendedReason;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    public static UserJpaEntity from(User user) {
+        UserJpaEntity entity = new UserJpaEntity();
+        entity.email = user.getEmail();
+        entity.apply(user);
+        return entity;
+    }
+
+    /** 도메인 회원의 값으로 바꾼다. 이메일과 ID는 바꾸지 않는다 */
+    public void apply(User user) {
+        this.passwordHash = user.getPasswordHash();
+        this.nickname = user.getNickname();
+        this.profileImageKey = user.getProfileImageKey();
+        this.role = user.getRole();
+        this.status = user.getStatus();
+        this.suspendedAt = user.getSuspendedAt();
+        this.suspendedReason = user.getSuspendedReason();
+        this.deletedAt = user.getDeletedAt();
+    }
+
+    public User toDomain() {
+        return User.restore(id, email, passwordHash, nickname, profileImageKey, role, status, suspendedAt, suspendedReason, deletedAt);
+    }
+}

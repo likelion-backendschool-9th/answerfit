@@ -17,7 +17,7 @@ Java 21과 프론트 Node.js 실행 환경이 필요하다. `frontend/`에서 `n
 | 실제 실행하는 부분 | 테스트에서 제공하는 부분 |
 | --- | --- |
 | 프론트 카카오 시작·callback 처리, 쿠키 토큰 저장, 세션 조회, 질문 조회 adapter·서버 액션, 실제 fetch | Next 요청의 쿠키 저장소, connection·redirect·notFound·cache 함수의 테스트 환경 |
-| 소셜 가입/기존 계정 조회, JWT 발급·서명 검증, DB 회원 권한 확인, Security 필터, Controller·Service·Repository·H2 | 외부 카카오 호출인 KakaoClient의 합성 계정 응답 |
+| 소셜 가입/기존 계정 조회, JWT 발급·서명 검증, DB 회원 권한 확인, Security 필터, Controller·Service·Repository·H2 | 외부 카카오 호출인 KakaoLoginClient의 합성 계정 응답 |
 | 조회/변경 API의 응답·업무 오류와 변경 후 재조회 | 승인·반려·숨김·삭제·답안 생성 상태를 기존 엔티티 메서드로 준비한 fixture |
 
 HTTP 응답이나 내부 프론트 모듈을 고정값으로 대체하지 않는다. 반면 실제 카카오 동의 화면, Next의 브라우저 렌더링·캐시 갱신, 관리자 API 실행이나 AI 작업 실행을 이 자동 테스트가 입증하는 것은 아니다. 현재 H2 결과를 운영 DB의 잠금·유일 제약 검증으로 확대 해석하지 않는다.

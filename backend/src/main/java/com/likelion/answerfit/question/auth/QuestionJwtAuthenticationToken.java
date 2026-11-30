@@ -7,8 +7,8 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
-import com.likelion.answerfit.user.entity.Role;
-import com.likelion.answerfit.user.entity.UserStatus;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.UserStatus;
 
 /** Jwt principal은 유지하고, 검증 시점의 회원 상태만 불변 값으로 전달한다. */
 public final class QuestionJwtAuthenticationToken extends JwtAuthenticationToken implements QuestionPrincipal {
