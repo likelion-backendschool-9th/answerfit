@@ -35,8 +35,8 @@ public class ExperienceDetailJpaEntity {
 
     // 운영 DB는 TEXT[]다. H2는 text[] 문법을 받지 않으므로 열 정의는 Hibernate가 DB에 맞게 고르게 둔다
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(name = "tag", nullable = false)
-    private List<String> tags = new ArrayList<>();
+    @Column(name = "keyword", nullable = false)
+    private List<String> keywords = new ArrayList<>();
 
     @Column(name = "content", columnDefinition = "text")
     private String content;
@@ -60,13 +60,13 @@ public class ExperienceDetailJpaEntity {
     }
 
     void apply(ExperienceDetail detail) {
-        this.tags = new ArrayList<>(detail.getTags());
+        this.keywords = new ArrayList<>(detail.getKeywords());
         this.content = detail.getContent();
         this.performance = detail.getPerformance();
     }
 
     ExperienceDetail toDomain() {
-        return ExperienceDetail.restore(id, tags, content, performance);
+        return ExperienceDetail.restore(id, keywords, content, performance);
     }
 
     Long getId() {

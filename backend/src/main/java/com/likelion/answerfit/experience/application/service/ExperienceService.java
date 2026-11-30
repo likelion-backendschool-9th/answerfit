@@ -54,7 +54,7 @@ public class ExperienceService implements ExperienceUseCase {
 
     private static List<ExperienceDetail> detailsOf(ExperienceCommand command) {
         return command.details() == null ? List.of() : command.details().stream()
-                .map(detail -> ExperienceDetail.of(detail.id(), detail.tags(), detail.content(), detail.performance()))
+                .map(detail -> ExperienceDetail.of(detail.id(), detail.keywords(), detail.content(), detail.performance()))
                 .toList();
     }
 }

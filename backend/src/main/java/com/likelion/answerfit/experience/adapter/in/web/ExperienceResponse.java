@@ -18,7 +18,7 @@ public record ExperienceResponse(
         List<StoryResponse> stories
 ) {
 
-    public record StoryResponse(Long id, List<String> tags, String content, String result) {
+    public record StoryResponse(Long id, List<String> keywords, String content, String result) {
     }
 
     static ExperienceResponse from(Experience experience) {
@@ -26,7 +26,7 @@ public record ExperienceResponse(
         return new ExperienceResponse(experience.getId(), profile.title(), profile.type(), profile.startedOn(), profile.endedOn(),
                 profile.organization(), profile.role(),
                 experience.getDetails().stream()
-                        .map(detail -> new StoryResponse(detail.getId(), detail.getTags(), detail.getContent(), detail.getPerformance()))
+                        .map(detail -> new StoryResponse(detail.getId(), detail.getKeywords(), detail.getContent(), detail.getPerformance()))
                         .toList());
     }
 }

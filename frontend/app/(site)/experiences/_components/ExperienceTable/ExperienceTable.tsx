@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Button } from "@/components/ui/Button/Button";
 import { Chip } from "@/components/ui/Chip/Chip";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { ACTIVITY_LABEL, formatPeriod, isCustomTag, LONG_MAX, periodError, SHORT_MAX, TITLE_MAX } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, formatPeriod, isCustomKeyword, LONG_MAX, periodError, SHORT_MAX, TITLE_MAX } from "@/features/experience/rules";
 import { ACTIVITY_TYPES, type Column, type Experience, type Patch, type Story } from "@/features/experience/types";
 import { cn } from "@/lib/cn";
 import { resizeByKey, startResize } from "../../_lib/drag";
 import { PeriodPicker } from "../PeriodPicker/PeriodPicker";
 import { Popover, type CloseReason } from "../Popover/Popover";
-import { TagPicker } from "../TagPicker/TagPicker";
+import { KeywordPicker } from "../KeywordPicker/KeywordPicker";
 import styles from "./ExperienceTable.module.css";
 
 /** error는 저장 실패(빨간 테두리·다시 시도), notice는 잠깐 보여 주는 안내(테두리 없음)다 */
@@ -22,7 +22,7 @@ export const cellKey = (expId: string, column: Column, storyId?: string) => (sto
 export type FocusRequest = { key: string; expId: string; storyId?: string; column: Column; edit: boolean };
 
 /**
- * story가 true인 열(태그·활동 내용·성과)은 역량마다 줄을 나누고, 나머지는 경험 하나에 한 칸으로 병합한다.
+ * story가 true인 열(키워드·활동 내용·성과)은 역량마다 줄을 나누고, 나머지는 경험 하나에 한 칸으로 병합한다.
  * width는 처음 폭(px)이고 머리글 오른쪽 끝을 끌어 바꾼다. 활동 내용은 폭을 정하지 않아 남는 폭을 모두 쓴다.
  */
 const COLUMNS: { key: Column; label: string; story: boolean; width: number | null }[] = [
@@ -31,7 +31,7 @@ const COLUMNS: { key: Column; label: string; story: boolean; width: number | nul
   { key: "period", label: "기간", story: false, width: 184 },
   { key: "organization", label: "소속", story: false, width: 128 },
   { key: "role", label: "역할", story: false, width: 120 },
-  { key: "tags", label: "태그", story: true, width: 176 },
+  { key: "keywords", label: "키워드", story: true, width: 176 },
   { key: "content", label: "활동 내용", story: true, width: null },
   { key: "result", label: "성과", story: true, width: 240 },
 ];
@@ -48,8 +48,8 @@ type LongColumn = "content" | "result";
 const isLong = (column: Column): column is LongColumn => column === "content" || column === "result";
 const LAST = COLUMNS.length - 1;
 const SKELETON_ROWS = 6;
-/** 행 높이 "한 줄"에서 보이는 태그 칩 수. 나머지는 +n으로 줄인다 */
-const TAGS_SHOWN = 3;
+/** 행 높이 "한 줄"에서 보이는 키워드 칩 수. 나머지는 +n으로 줄인다 */
+const KEYWORDS_SHOWN = 3;
 /** 엑셀처럼 열에 붙이는 글자. 수식 입력줄의 셀 주소(B3)에 쓴다 */
 const LETTERS = "ABCDEFGH";
 const BLANK_LABEL = "활동 내용을 아직 안 적었어요";
@@ -65,8 +65,8 @@ function cellText({ exp, story }: Line, column: Column) {
       return exp.type ? ACTIVITY_LABEL[exp.type] : "";
     case "period":
       return formatPeriod(exp) ?? "";
-    case "tags":
-      return story.tags.join(", ");
+    case "keywords":
+      return story.keywords.join(", ");
     case "content":
     case "result":
       return story[column];
@@ -499,17 +499,17 @@ function Value({ line: { exp, story }, column, rowHeight }: { line: Line; column
       return exp.type && <Chip size="sm">{ACTIVITY_LABEL[exp.type]}</Chip>;
     case "period":
       return <span className={cn(styles.text, !exp.startedOn && styles.muted)}>{formatPeriod(exp) ?? "기간 선택"}</span>;
-    case "tags": {
-      if (story.tags.length === 0) return <span className={styles.muted}>+ 태그 선택</span>;
-      const shown = rowHeight === "one" ? story.tags.slice(0, TAGS_SHOWN) : story.tags;
+    case "keywords": {
+      if (story.keywords.length === 0) return <span className={styles.muted}>+ 키워드 선택</span>;
+      const shown = rowHeight === "one" ? story.keywords.slice(0, KEYWORDS_SHOWN) : story.keywords;
       return (
-        <span className={styles.tagList}>
-          {shown.map((tag) => (
-            <Chip key={tag} size="sm" dashed={isCustomTag(tag)}>
-              {tag}
+        <span className={styles.keywordList}>
+          {shown.map((keyword) => (
+            <Chip key={keyword} size="sm" dashed={isCustomKeyword(keyword)}>
+              {keyword}
             </Chip>
           ))}
-          {story.tags.length > shown.length && <span className={styles.more}>+{story.tags.length - shown.length}</span>}
+          {story.keywords.length > shown.length && <span className={styles.more}>+{story.keywords.length - shown.length}</span>}
         </span>
       );
     }
@@ -540,7 +540,7 @@ function Status({ value }: { value: CellStatus | undefined }) {
 type FormulaProps = { label: string; value: string; max?: number; multiline: boolean; onCommit: (value: string) => void; onDone: () => void };
 
 /**
- * 수식 입력줄. 셀보다 넓어서 긴 글을 고치기 편하다. max가 없는 칸(구분·기간·태그)은 보기만 하고 셀을 눌러 고른다.
+ * 수식 입력줄. 셀보다 넓어서 긴 글을 고치기 편하다. max가 없는 칸(구분·기간·키워드)은 보기만 하고 셀을 눌러 고른다.
  * Enter는 저장, Esc는 되돌린다. 여러 줄 칸은 Shift+Enter로 줄을 바꾼다.
  */
 function FormulaInput({ label, value, max, multiline, onCommit, onDone }: FormulaProps) {
@@ -622,7 +622,7 @@ type EditorProps = {
   column: Column;
   anchor: HTMLElement;
   custom: string[];
-  /** 팝오버를 닫지 않고 바로 저장한다(태그) */
+  /** 팝오버를 닫지 않고 바로 저장한다(키워드) */
   onChange: (value: Partial<Story>) => void;
   onCommit: (value: Partial<Story> | Patch) => void;
   onCancel: () => void;
@@ -678,11 +678,11 @@ function CellEditor({ line: { exp, story }, column, anchor, custom, onChange, on
     );
   }
 
-  if (column === "tags") {
+  if (column === "keywords") {
     return (
-      <Popover anchor={anchor} label="태그 고르기" onClose={onCancel}>
+      <Popover anchor={anchor} label="키워드 고르기" onClose={onCancel}>
         <div className={styles.editor}>
-          <TagPicker value={story.tags} custom={custom} onChange={(tags) => onChange({ tags })} />
+          <KeywordPicker value={story.keywords} custom={custom} onChange={(keywords) => onChange({ keywords })} />
         </div>
       </Popover>
     );

@@ -8,7 +8,7 @@ import { FilterChips } from "@/components/ui/FilterChips/FilterChips";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
-import { ACTIVITY_LABEL, customTags, emptyExperience, emptyStory, filterExperiences, newId, STORIES_MAX, TAG_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, customKeywords, emptyExperience, emptyStory, filterExperiences, newId, STORIES_MAX, KEYWORD_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
 import { saveExperience } from "@/features/experience/saver";
 import { ACTIVITY_TYPES, type Column, type Experience, type Patch } from "@/features/experience/types";
 import { cn } from "@/lib/cn";
@@ -20,7 +20,7 @@ import { PasteImport } from "../PasteImport/PasteImport";
 import { RemoveDialog } from "../RemoveDialog/RemoveDialog";
 import styles from "./ExperienceBoard.module.css";
 
-const NO_FILTER: ExperienceFilter = { type: null, tag: "", keyword: "" };
+const NO_FILTER: ExperienceFilter = { type: null, keyword: "", query: "" };
 const ROW_HEIGHTS: [RowHeight, string][] = [
   ["one", "한 줄"],
   ["two", "두 줄"],
@@ -56,8 +56,8 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
   const [pasting, setPasting] = useState(false);
   const loading = loaded === null;
   const shown = filterExperiences(items, filter);
-  const custom = customTags(items);
-  const filtered = filter.type !== null || filter.tag !== "" || filter.keyword.trim() !== "";
+  const custom = customKeywords(items);
+  const filtered = filter.type !== null || filter.keyword !== "" || filter.query.trim() !== "";
   // 건수와 상태 표시줄은 저장 전 임시 행을 세지 않는다
   const saved = items.filter((item) => !drafts.includes(item.id));
   const dropDraft = (expId: string) => setDrafts((current) => current.filter((id) => id !== expId));
@@ -141,7 +141,7 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
     setFocus({ key: row.id, expId: row.id, column: "title", edit: true });
   }
 
-  /** 같은 경험을 다른 역량으로 나눠 쓰도록 빈 역량 줄을 맨 아래에 더하고, 그 줄의 태그 칸을 고른다 */
+  /** 같은 경험을 다른 역량으로 나눠 쓰도록 빈 역량 줄을 맨 아래에 더하고, 그 줄의 키워드 칸을 고른다 */
   function addStory(expId: string) {
     const current = items.find((item) => item.id === expId);
     if (!current || current.stories.length >= STORIES_MAX) return;
@@ -149,9 +149,9 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
     const next = { ...current, stories: [...current.stories, story] };
     setItems((list) => list.map((item) => (item.id === expId ? next : item)));
     // 제목이 없는 임시 행이면 save가 저장하지 않고 화면에만 둔다
-    void save(next, cellKey(expId, "tags", story.id));
+    void save(next, cellKey(expId, "keywords", story.id));
     setView("table");
-    setFocus({ key: story.id, expId, storyId: story.id, column: "tags", edit: false });
+    setFocus({ key: story.id, expId, storyId: story.id, column: "keywords", edit: false });
   }
 
   function duplicate(expId: string) {
@@ -213,8 +213,8 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
             ]}
           />
           <div className={styles.tools}>
-            <SelectField label="태그" value={filter.tag} options={{ "": "모든 태그" }} groups={{ ...TAG_GROUPS, ...(custom.length > 0 && { "내 태그": custom }) }} onChange={(event) => setFilter({ ...filter, tag: event.target.value })} />
-            <SearchField label="제목·내용 검색" size="sm" className={styles.search} value={filter.keyword} onChange={(event) => setFilter({ ...filter, keyword: event.target.value })} />
+            <SelectField label="키워드" value={filter.keyword} options={{ "": "모든 키워드" }} groups={{ ...KEYWORD_GROUPS, ...(custom.length > 0 && { "내 키워드": custom }) }} onChange={(event) => setFilter({ ...filter, keyword: event.target.value })} />
+            <SearchField label="제목·내용 검색" size="sm" className={styles.search} value={filter.query} onChange={(event) => setFilter({ ...filter, query: event.target.value })} />
             {view === "table" && (
               <div className={styles.segments} role="radiogroup" aria-label="행 높이">
                 <span className={styles.segmentsLabel} aria-hidden="true">

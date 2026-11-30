@@ -58,7 +58,7 @@ a.card:hover {
   border-left: 2px solid var(--color-accent);
 }
 
-.tags {
+.keywords {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
