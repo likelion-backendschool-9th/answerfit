@@ -34,7 +34,7 @@ export type ArchiveQuestion = {
 };
 
 /** 면접에서 받아 좋아요한 질문 */
-export type LikedAnswer = { id: string; interviewId: string; text: string; date: string; typeLabel: string; score: number };
+export type LikedAnswer = { id: string; interviewId: string; text: string; date: string; typeLabel: string; score: number | null };
 
 export type QuestionCategoryOption = { id: string; name: string };
 export type QuestionInput = { categoryId: string; text: string };

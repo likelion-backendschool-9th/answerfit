@@ -21,19 +21,15 @@ const path = (id: string) => {
 
 const inMock = async () => (await getDataMode()) === "mock";
 
-/** 마이페이지와 후속 액션의 기존 전체 배열 계약. 공개 목록의 페이지 응답으로 대체하지 않는다. */
-async function getLegacyQuestions(): Promise<ArchiveQuestion[]> {
+/** 마이페이지는 공개 아카이브의 첫 페이지가 아닌 회원 전용 전체 목록을 받는다. */
+async function getMemberQuestions(liked: boolean): Promise<ArchiveQuestion[]> {
   await requireMember();
-  return (await inMock()) ? listDemoQuestions() : call("/api/v1/questions");
+  if (await inMock()) return (await listDemoQuestions()).filter((question) => liked ? question.liked : question.mine);
+  return callBackend(`/api/v1/members/me/questions?liked=${liked}`, { token: await getAccessToken() });
 }
 
-export async function getMyQuestions() {
-  return (await getLegacyQuestions()).filter((question) => question.mine);
-}
-
-export async function getMyLikedQuestions() {
-  return (await getLegacyQuestions()).filter((question) => question.liked);
-}
+export const getMyQuestions = () => getMemberQuestions(false);
+export const getMyLikedQuestions = () => getMemberQuestions(true);
 
 export async function getQuestionCategories(): Promise<QuestionCategoryOption[]> {
   await requireMember();
@@ -196,11 +192,11 @@ export async function reportQuestion({ questionId, reason, detail }: ReportInput
 /** 면접 결과에서 좋아요한 질문 */
 export async function getLikedAnswers(): Promise<LikedAnswer[]> {
   await requireMember();
-  return (await inMock()) ? listDemoLikedAnswers() : call("/api/v1/questions/liked-answers");
+  return (await inMock()) ? listDemoLikedAnswers() : callBackend("/api/v1/members/me/liked-answers", { token: await getAccessToken() });
 }
 
 export async function likeAnswer(id: string, liked: boolean) {
   await requireMember();
   if (await inMock()) await likeDemoAnswer(id, liked);
-  else await call(`/api/v1/questions/liked-answers/${encodeURIComponent(id)}`, liked ? "PUT" : "DELETE");
+  else await callBackend(`/api/v1/members/me/liked-answers/${encodeURIComponent(id)}`, { method: liked ? "PUT" : "DELETE", token: await getAccessToken() });
 }

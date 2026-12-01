@@ -5,6 +5,7 @@ export type InterviewRecord = {
   id: string;
   title: string;
   type: RecordType;
+  sections?: { type: RecordType; count: number; score: number | null }[];
   mode: InterviewMode;
   count: number;
   score: number;
@@ -13,7 +14,7 @@ export type InterviewRecord = {
   /** 시작한 시각(ISO) */
   startedAt: string;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD) */
-  deleteAfter: string;
+  deleteAfter: string | null;
 };
 
 export const RECORD_TYPES: RecordType[] = ["experience", "cs", "personality", "pt"];
@@ -60,7 +61,7 @@ const ORDER: Record<RecordSort, (a: InterviewRecord, b: InterviewRecord) => numb
 
 export function searchRecords(records: InterviewRecord[], query: RecordQuery) {
   const keyword = query.keyword.toLowerCase();
-  const found = records.filter(({ type, title }) => (!query.type || type === query.type) && title.toLowerCase().includes(keyword)).sort(ORDER[query.sort]);
+  const found = records.filter((record) => (!query.type || hasRecordType(record, query.type)) && record.title.toLowerCase().includes(keyword)).sort(ORDER[query.sort]);
   const pages = Math.max(1, Math.ceil(found.length / RECORD_PAGE_SIZE));
   const page = Math.min(query.page, pages);
   return { items: found.slice((page - 1) * RECORD_PAGE_SIZE, page * RECORD_PAGE_SIZE), page, pages };
@@ -95,7 +96,11 @@ export const averageScore = (records: InterviewRecord[]) => (records.length === 
 /** 유형 하나의 평균과 앞 기간과의 차이. 견줄 기록이 없으면 차이는 null */
 export function typeStats(records: InterviewRecord[], type: RecordType, period: Period, now: Date) {
   const { current, previous } = splitByPeriod(
-    records.filter((record) => record.type === type),
+    records.flatMap((record) => {
+      if (!record.sections) return record.type === type ? [record] : [];
+      return record.sections.filter((section) => section.type === type && section.score !== null)
+        .map((section) => ({ ...record, score: section.score! }));
+    }),
     period,
     now,
   );
@@ -103,3 +108,6 @@ export function typeStats(records: InterviewRecord[], type: RecordType, period: 
   const before = averageScore(previous);
   return { score, count: current.length, change: score !== null && before !== null ? score - before : null };
 }
+
+export const hasRecordType = (record: InterviewRecord, type: RecordType) => record.sections ? record.sections.some((section) => section.type === type) : record.type === type;
+export const recordTypeLabel = (record: Pick<InterviewRecord, "type" | "sections">) => (record.sections?.map(({ type }) => RECORD_LABEL[type]) ?? [RECORD_LABEL[record.type]]).join(" · ");
