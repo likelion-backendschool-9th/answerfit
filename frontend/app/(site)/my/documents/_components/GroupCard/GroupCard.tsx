@@ -25,8 +25,24 @@ type Props = { group: DocumentGroup; records: InterviewRecord[]; open: boolean; 
 export function GroupCard({ group, records, open, onToggle }: Props) {
   const bodyId = useId();
   const [modal, setModal] = useState<"rename" | "remove" | null>(null);
-  const [notice, setNotice] = useState("");
   const close = () => setModal(null);
+  const [notice, setNotice] = useState("");
+  const [downloading, setDownloading] = useState<string>();
+  async function download(id: string, name: string, kind: DocumentFile["kind"]) {
+    setDownloading(id); setNotice("");
+    try {
+      const response = await fetch(`/api/documents/${encodeURIComponent(id)}/download`);
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error?.detail ?? "원본을 내려받지 못했어요. 실제 API 모드와 연결 상태를 확인해 주세요.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url; link.download = `${name}.${kind === "pdf" ? "pdf" : kind === "link" ? "url.txt" : "txt"}`;
+      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "원본을 내려받지 못했어요."); }
+    finally { setDownloading(undefined); }
+  }
 
   return (
     <article className={styles.card}>
@@ -66,15 +82,13 @@ export function GroupCard({ group, records, open, onToggle }: Props) {
                     <span className={cn(styles.kind, kind === "pdf" && styles.pdf)}>{KIND_LABEL[kind]}</span> {uploaded(uploadedAt)} 업로드
                   </p>
                 </div>
-                <button type="button" className={styles.download} aria-label={`${name} 내려받기`} onClick={() => setNotice("서류 내려받기는 파일 저장을 연동한 뒤에 쓸 수 있어요.")}>
+                <button type="button" className={styles.download} aria-label={`${name} 내려받기`} disabled={downloading !== undefined} onClick={() => void download(id, name, kind)}>
                   <Icon name="download" size={20} />
                 </button>
               </li>
             ))}
           </ul>
-          <p className={styles.notice} role="status">
-            {notice}
-          </p>
+          <p className={styles.notice} role="status">{notice}</p>
           <h3 className={styles.label}>이 서류로 본 면접</h3>
           {records.length === 0 ? (
             <p className={styles.none}>아직 이 서류로 본 면접이 없어요.</p>

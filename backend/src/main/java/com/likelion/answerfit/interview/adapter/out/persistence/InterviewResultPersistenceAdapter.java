@@ -66,7 +66,8 @@ public class InterviewResultPersistenceAdapter implements InterviewResultPort {
                 q.getGazeScore() == null ? null : q.getGazeScore().intValue(), text(e.getNonverbalComment()),
                 q.getAnswerSeconds() == null ? null : q.getAnswerSeconds().intValue(), text(e.getOverallComment()),
                 checks.entrySet().stream().map(k -> new KeywordCheck(k.getKey(), k.getValue())).toList(), e.getStudyKeywords(),
-                text(e.getInterviewerTip()), text(q.getAnswerText()));
+                text(e.getInterviewerTip()), text(q.getAnswerText()), q.getVideoKey() != null && session.getVideosDeletedAt() == null
+                    && (session.getVideoExpiresAt() == null || session.getVideoExpiresAt().isAfter(java.time.Instant.now())));
         }).toList();
         return Optional.of(new InterviewResultView("done", new Result(session.getId().toString(), session.getTitle(), lower(session.getCompanyType()),
             lower(session.getRunMode()), lower(first.getInterviewType()), group == null ? null : group.getId().toString(),

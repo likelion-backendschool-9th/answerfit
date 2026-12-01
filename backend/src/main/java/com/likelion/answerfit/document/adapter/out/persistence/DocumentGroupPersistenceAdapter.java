@@ -29,10 +29,10 @@ public class DocumentGroupPersistenceAdapter implements DocumentGroupPort {
         return groups.stream().map(g -> {
             var docs = documents.getOrDefault(g.getId(), List.of());
             String error = docs.stream().anyMatch(d -> d.getExtractStatus() == ExtractStatus.FAILED) ? "서류 처리에 실패했어요."
-                : docs.stream().anyMatch(d -> d.getExtractStatus() == ExtractStatus.PENDING) ? "서류를 처리하고 있어요." : null;
+                : docs.stream().anyMatch(d -> d.getExtractStatus() == ExtractStatus.PENDING) ? "원본은 저장됐어요. 문서 분석 연동이 필요해요." : null;
             var files = docs.stream().map(d -> new DocumentGroupView.File(d.getId().toString(), d.getTitle(),
                 switch (d.getSourceType()) { case FILE -> "pdf"; case URL -> "link"; case TEXT -> "text"; }, d.getCreatedAt())).toList();
-            return new DocumentGroupView(g.getId().toString(), g.getName(), g.getName(), "서류 " + docs.size() + "개", null,
+            return new DocumentGroupView(g.getId().toString(), g.getName(), g.getName(), "서류 " + docs.size() + "개", g.getInterviewDate() == null ? null : g.getInterviewDate().toString(),
                 error, g.getCreatedAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString(), files);
         }).toList();
     }

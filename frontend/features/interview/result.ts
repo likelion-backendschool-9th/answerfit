@@ -26,6 +26,7 @@ export type ResultItem = {
   keywords: string[];
   tip: string;
   transcript: string;
+  videoAvailable?: boolean;
 };
 
 export type InterviewResult = {

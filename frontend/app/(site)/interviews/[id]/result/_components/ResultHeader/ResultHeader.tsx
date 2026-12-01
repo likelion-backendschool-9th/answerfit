@@ -29,11 +29,11 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
   const total = items.reduce((sum, { seconds }) => sum + (seconds ?? 0), 0);
 
   function downloadAll() {
-    const found = items.flatMap(({ id, label }) => {
-      const url = recordingUrl(result.id, id);
+    const found = items.flatMap(({ id, label, videoAvailable }) => {
+      const url = videoAvailable === false ? null : recordingUrl(result.id, id, videoAvailable);
       return url ? [{ url, label }] : [];
     });
-    setNotice(found.length === 0 ? "이 탭에서 녹화한 영상이 없어요. 영상 저장은 아직 준비 중이에요." : `영상 ${found.length}개를 내려받아요.`);
+    setNotice(found.length === 0 ? "내려받을 영상이 없거나 보관 기간이 지났어요." : `영상 ${found.length}개를 내려받아요.`);
     for (const { url, label } of found) {
       const link = document.createElement("a");
       link.href = url;
