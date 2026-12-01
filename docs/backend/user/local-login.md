@@ -17,4 +17,4 @@
 ## 참고
 
 - 회원이 없을 때도 BCrypt 비교를 한 번 한다. 응답 시간 차이로 가입된 이메일을 알아내지 못하게 하기 위해서다.
-- Spring Security의 `BCryptPasswordEncoder.matches`는 72바이트를 넘는 비밀번호에 예외 없이 `false`를 돌려준다(2026-12-01 확인). 그래서 긴 비밀번호도 `LOGIN_FAILED`다.
+- BCrypt는 비밀번호의 앞 72바이트만 쓴다. Spring Security의 `BCryptPasswordEncoder.matches`는 그 뒤를 잘라 비교해서, 72바이트 비밀번호 뒤에 아무 글자나 붙인 73바이트 입력도 맞다고 답한다(2026-12-01 테스트로 확인). 그래서 `BcryptPasswordHashAdapter`가 UTF-8 72바이트를 넘는 입력은 비교하지 않고 틀린 것으로 본다. 로그인에서는 `LOGIN_FAILED`다. (고침 #63: 리뷰의 경계 테스트에서 발견)
