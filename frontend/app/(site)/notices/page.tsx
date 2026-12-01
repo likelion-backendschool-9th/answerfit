@@ -24,7 +24,7 @@ export default async function Notices({ searchParams }: Props) {
         </div>
         {session.role === "admin" && (
           <ButtonLink href="/notices/new" className={styles.write}>
-            <span className={styles.adminTag}><Icon name="lock" size={14} /> 관리자 전용</span>
+            <span className={styles.adminTag} aria-hidden="true"><Icon name="lock" size={14} /> 관리자 전용</span>
             <span className={styles.writeText}><Icon name="pencil" size={18} /> 글쓰기</span>
           </ButtonLink>
         )}
