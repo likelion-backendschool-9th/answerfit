@@ -15,15 +15,18 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.resource.OAuth2ResourceServerConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
 import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
+import com.likelion.answerfit.auth.adapter.in.security.SuspendedMemberFilter;
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.ErrorResponse;
 import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
+import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,6 +42,7 @@ public class SecurityConfig {
     private final JsonMapper jsonMapper;
     private final QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
     private final ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
+    private final MemberUseCase memberUseCase;
 
     @Bean
     @Order(1)
@@ -52,6 +56,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // 탈퇴했거나 없는 회원의 토큰은 서명이 맞아도 막는다
         configure(http, jwt -> jwt.jwtAuthenticationConverter(activeMemberJwtAuthenticationConverter));
+        // 이용 정지 회원은 로그인·가입을 뺀 모든 API에서 막는다. 문제은행·관리자 체인은 자체 규칙으로 403을 준다
+        http.addFilterAfter(new SuspendedMemberFilter(memberUseCase, jsonMapper), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 
