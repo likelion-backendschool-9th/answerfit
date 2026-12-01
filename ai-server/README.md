@@ -16,8 +16,10 @@ cp .env.example .env   # 값을 채운다
 ## 실행
 
 ```bash
-uv run uvicorn --factory app.main:create_app
+uv run uvicorn --factory app.main:create_app --http h11
 ```
+
+Spring의 Java HTTP 클라이언트가 보내는 HTTP/2 업그레이드 요청을 `h11`로 확인했으므로 `--http h11`을 유지한다.
 
 `GET /internal/v1/health`를 뺀 모든 요청에 `X-Internal-Token` 헤더가 필요하다.
 
