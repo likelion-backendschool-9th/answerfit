@@ -7,7 +7,8 @@ import { Modal } from "@/components/ui/Modal/Modal";
 import { withdrawAction } from "@/features/member/actions";
 import styles from "./Withdraw.module.css";
 
-const WARNING = "탈퇴하면 면접 기록, 녹화 영상, 서류 그룹이 모두 삭제되고 되돌릴 수 없어요.";
+// 백엔드가 실제로 지우는 것만 지운다고 안내한다 (docs/backend/user/withdrawal.md)
+const WARNING = "탈퇴하면 이메일, 닉네임, 프로필 사진이 바로 지워지고 되돌릴 수 없어요. 면접 기록, 녹화 영상, 서류는 더 이상 볼 수 없지만 바로 지워지지는 않아요.";
 
 export function Withdraw() {
   const [open, setOpen] = useState(false);
