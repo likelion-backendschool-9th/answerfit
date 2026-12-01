@@ -24,6 +24,7 @@ import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
 import com.likelion.answerfit.global.config.SecurityConfig;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.adapter.in.web.MemberController;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
@@ -54,6 +55,11 @@ class AuthApiTest {
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
+
+
+    @MockitoBean
+
+    private ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
 
     @Test
     void 카카오_로그인은_토큰_없이_부를_수_있다() throws Exception {
