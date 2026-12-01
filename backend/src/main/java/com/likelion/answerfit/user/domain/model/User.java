@@ -46,6 +46,13 @@ public class User {
         return create(email, null, nickname);
     }
 
+    /** 비밀번호 없는 관리자. 운영 배포 전 삭제: 임시 관리자 로그인(#69)만 쓴다 */
+    public static User createAdmin(String email, String nickname) {
+        requireText(email, "이메일은 필수입니다.");
+        requireText(nickname, "닉네임은 필수입니다.");
+        return new User(null, email, null, nickname, null, Role.ADMIN, UserStatus.ACTIVE, null, null, null);
+    }
+
     /** 저장소에서 읽은 회원 */
     public static User restore(Long id, String email, String passwordHash, String nickname, String profileImageKey,
             Role role, UserStatus status, Instant suspendedAt, String suspendedReason, Instant deletedAt) {
