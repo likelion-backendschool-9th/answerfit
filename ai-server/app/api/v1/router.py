@@ -2,6 +2,9 @@
 
 from fastapi import APIRouter, Depends
 
+from app.api.v1 import embeddings, speech
 from app.core.security import require_internal_token
 
 router = APIRouter(prefix="/internal/v1", dependencies=[Depends(require_internal_token)])
+router.include_router(speech.router)
+router.include_router(embeddings.router)
