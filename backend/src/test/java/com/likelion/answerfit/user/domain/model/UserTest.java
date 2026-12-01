@@ -44,12 +44,23 @@ class UserTest {
     }
 
     @Test
-    void 탈퇴는_한_번만_한다() {
-        User user = User.createSocial("jiwoo@kakao.com", "지우");
+    void 탈퇴하면_개인정보를_가리고_한_번만_한다() {
+        User user = User.restore(7L, "jiwoo@example.com", "hash", "지우", "photo-key", Role.USER, UserStatus.SUSPENDED,
+                null, "반복 등록", null);
 
-        user.delete();
+        user.withdraw();
+        assertThat(user.isWithdrawn()).isTrue();
         assertThat(user.getDeletedAt()).isNotNull();
-        assertThatThrownBy(user::delete).isInstanceOf(IllegalStateException.class);
+        assertThat(user.getEmail()).isEqualTo("withdrawn-7@deleted.invalid");
+        assertThat(user.getNickname()).isEqualTo(User.WITHDRAWN_NICKNAME);
+        assertThat(user.getPasswordHash()).isNull();
+        assertThat(user.getProfileImageKey()).isNull();
+        assertThatThrownBy(user::withdraw).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 저장되지_않은_회원은_탈퇴할_수_없다() {
+        assertThatThrownBy(User.createSocial("jiwoo@kakao.com", "지우")::withdraw).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

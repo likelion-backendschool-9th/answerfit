@@ -17,7 +17,7 @@ import com.likelion.answerfit.user.domain.model.UserStatus;
 import jakarta.persistence.EntityManager;
 
 @DataJpaTest
-@Import({UserPersistenceAdapter.class, SocialAccountPersistenceAdapter.class})
+@Import({UserPersistenceAdapter.class, SocialAccountPersistenceAdapter.class, ProfileImagePersistenceAdapter.class})
 class UserPersistenceAdapterTest {
 
     @Autowired
@@ -25,6 +25,9 @@ class UserPersistenceAdapterTest {
 
     @Autowired
     private SocialAccountPersistenceAdapter socialAccounts;
+
+    @Autowired
+    private ProfileImagePersistenceAdapter profileImages;
 
     @Autowired
     private EntityManager entityManager;
@@ -65,7 +68,7 @@ class UserPersistenceAdapterTest {
         assertThat(users.findActiveById(user.getId()).orElseThrow().getSuspendedReason()).isEqualTo("반복 등록");
 
         User found = users.findActiveById(user.getId()).orElseThrow();
-        found.delete();
+        found.withdraw();
         users.save(found);
         entityManager.clear();
         assertThat(users.findActiveById(user.getId())).isEmpty();
@@ -93,5 +96,43 @@ class UserPersistenceAdapterTest {
         // 동시 가입 재시도가 Spring 예외를 몰라도 되게 user의 예외로 바꾼다
         assertThatThrownBy(() -> socialAccounts.save(SocialAccount.link(second.getId(), SocialProvider.KAKAO, "777", null)))
                 .isInstanceOf(DuplicateUserException.class);
+    }
+
+    @Test
+    void 탈퇴하면_이메일을_가려_저장하고_소셜_연결을_지워_같은_계정으로_다시_가입할_수_있다() {
+        User user = saveNew("jiwoo@kakao.com", "지우");
+        socialAccounts.save(SocialAccount.link(user.getId(), SocialProvider.KAKAO, "777", "jiwoo@kakao.com"));
+        entityManager.clear();
+
+        user.withdraw();
+        socialAccounts.deleteAllByUserId(user.getId());
+        users.save(user);
+        entityManager.clear();
+
+        Object[] row = (Object[]) entityManager
+                .createNativeQuery("select email, nickname, deleted_at from users where id = :id")
+                .setParameter("id", user.getId()).getSingleResult();
+        assertThat(row[0]).isEqualTo("withdrawn-" + user.getId() + "@deleted.invalid");
+        assertThat(row[1]).isEqualTo(User.WITHDRAWN_NICKNAME);
+        assertThat(row[2]).isNotNull();
+        assertThat(socialAccounts.findByProviderAndProviderUserId(SocialProvider.KAKAO, "777")).isEmpty();
+        assertThat(users.existsByEmail("jiwoo@kakao.com")).isFalse();
+
+        User again = saveNew("jiwoo@kakao.com", "지우");
+        socialAccounts.save(SocialAccount.link(again.getId(), SocialProvider.KAKAO, "777", "jiwoo@kakao.com"));
+        assertThat(again.getId()).isNotEqualTo(user.getId());
+    }
+
+    @Test
+    void 프로필_사진을_지운다() {
+        profileImages.save("photo-key", "image/png", new byte[] {1, 2});
+        entityManager.flush();
+
+        profileImages.delete("photo-key");
+        profileImages.delete("없는-키");
+        entityManager.flush();
+
+        Number count = (Number) entityManager.createNativeQuery("select count(*) from user_profile_images").getSingleResult();
+        assertThat(count.intValue()).isZero();
     }
 }

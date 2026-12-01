@@ -1,7 +1,10 @@
 package com.likelion.answerfit.auth.adapter.in.web;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,10 +24,12 @@ import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
 import com.likelion.answerfit.global.config.SecurityConfig;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.adapter.in.web.MemberController;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 import com.likelion.answerfit.user.application.port.in.MemberView;
+import com.likelion.answerfit.user.application.port.in.WithdrawUseCase;
 import com.likelion.answerfit.user.domain.model.Role;
 import com.likelion.answerfit.user.domain.model.SocialProvider;
 import com.likelion.answerfit.user.domain.model.UserStatus;
@@ -46,7 +51,15 @@ class AuthApiTest {
     private MemberUseCase memberUseCase;
 
     @MockitoBean
+    private WithdrawUseCase withdrawUseCase;
+
+    @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
+
+
+    @MockitoBean
+
+    private ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
 
     @Test
     void 카카오_로그인은_토큰_없이_부를_수_있다() throws Exception {
@@ -147,5 +160,20 @@ class AuthApiTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.UNAUTHORIZED.getCode()));
+    }
+
+    @Test
+    void 로그인한_회원은_탈퇴할_수_있다() throws Exception {
+        mvc.perform(delete("/api/v1/members/me").with(jwt().jwt(token -> token.subject("7"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        verify(withdrawUseCase).withdraw(7L);
+    }
+
+    @Test
+    void 토큰이_없으면_탈퇴할_수_없다() throws Exception {
+        mvc.perform(delete("/api/v1/members/me"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(withdrawUseCase);
     }
 }

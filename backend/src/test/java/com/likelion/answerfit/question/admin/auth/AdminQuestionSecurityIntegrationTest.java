@@ -131,7 +131,7 @@ class AdminQuestionSecurityIntegrationTest {
     void 발급_후_탈퇴한_관리자는_모든_진입점에서_401이다(Endpoint endpoint) throws Exception {
         User admin = user("withdrawn", Role.ADMIN);
         String token = tokenService.issue(admin.getId(), admin.getRole());
-        admin.delete();
+        admin.withdraw();
         userRepository.save(admin);
         flushAndClear();
 
