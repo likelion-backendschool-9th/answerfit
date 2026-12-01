@@ -4,10 +4,13 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx2
 from fastapi import FastAPI
 
 from app.api import health
 from app.api.v1 import router as v1
+from app.clients.audio_fetcher import AudioFetcher
+from app.clients.azure_speech import AzureSpeechClient
 from app.clients.embedding_client import EmbeddingClient
 from app.clients.llm.factory import build_clients
 from app.core.errors import register_error_handlers
@@ -31,6 +34,8 @@ from app.services.personality.thread_evaluator import PersonalityThreadEvaluator
 from app.services.personality.turn_checker import PersonalityTurnChecker
 from app.services.questions.answer_generator import QuestionAnswerGenerator
 from app.services.scoring_service import ScoringService
+from app.services.speech.stt_service import SttService
+from app.services.speech.tts_service import TtsService
 
 
 def create_app(
@@ -45,13 +50,17 @@ def create_app(
     rubrics = RubricRegistry(load_bundles(rubric_dir))
     clients = build_clients(settings, task_models)
     llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
+    # 시간 제한은 호출마다 asyncio.timeout으로 건다.
+    http_client = httpx2.AsyncClient(timeout=None)
+    azure = AzureSpeechClient(http_client, settings.azure_speech_key.get_secret_value(), settings.azure_speech_region)
+    fetcher = AudioFetcher(http_client, settings.audio_max_bytes, settings.audio_fetch_timeout_s)
     embedding_key = api_key(settings, embedding.provider).get_secret_value()
     embedding_client = EmbeddingClient(embedding_key, embedding.model, settings.embedding_timeout_s)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
-        for client in (*clients.values(), embedding_client):
+        for client in (*clients.values(), embedding_client, http_client):
             await client.aclose()
 
     # 외부에 열지 않는 서버라 OpenAPI 문서 경로도 닫는다.
@@ -90,6 +99,8 @@ def create_app(
     )
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     app.state.scoring_service = ScoringService(rubrics)
+    app.state.stt_service = SttService(fetcher, azure, settings.stt_content_type_names, settings.stt_timeout_s)
+    app.state.tts_service = TtsService(azure, settings.tts_voice_names, settings.tts_timeout_s)
     app.state.embedding_service = EmbeddingService(embedding_client)
     register_error_handlers(app)
     app.include_router(health.router)
