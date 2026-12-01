@@ -2,3 +2,6 @@
 .idea/
 *.iml
 .vscode/
+
+ai-server/docs/plan/TASKS.md
+ai-server/.claude/commands/next.md
