@@ -20,7 +20,7 @@ SCHEMA: StrictSchema = {
         "properties": {"evidence": {"type": "string"}},
     },
 }
-TASK_MODELS = {task: ModelSpec(LLMProvider.OPENAI, "fake-model", 0, 800, 8) for task in LLMTask}
+TASK_MODELS = {task: ModelSpec(LLMProvider.OPENAI, "fake-model", "low", 800, 8) for task in LLMTask}
 EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "fake-embedding")
 
 

@@ -43,9 +43,9 @@ def body(provider: LLMProvider, text: str = ANSWER, stop: str | None = None) -> 
     }
 
 
-async def call(provider: LLMProvider, handler: Handler, temperature: float | None = None, timeout_s: float = 5):
+async def call(provider: LLMProvider, handler: Handler, timeout_s: float = 5):
     client = CLIENTS[provider]("key", httpx2.AsyncClient(transport=httpx2.MockTransport(handler)))
-    spec = ModelSpec(provider, "requested-model", temperature, 800, timeout_s)
+    spec = ModelSpec(provider, "requested-model", "low", 800, timeout_s)
     try:
         return await client.generate_json(spec=spec, system="시스템", user="사용자", schema=SCHEMA)
     finally:
@@ -66,7 +66,7 @@ async def test_parses_structured_output(provider: LLMProvider) -> None:
 
 
 @both_providers
-async def test_sends_schema_and_omits_none_temperature(provider: LLMProvider) -> None:
+async def test_sends_schema_and_effort(provider: LLMProvider) -> None:
     sent: list[dict[str, Any]] = []
 
     def handler(request: httpx2.Request) -> httpx2.Response:
@@ -76,13 +76,15 @@ async def test_sends_schema_and_omits_none_temperature(provider: LLMProvider) ->
     await call(provider, handler)
     assert "temperature" not in sent[0]
     if provider is LLMProvider.ANTHROPIC:
-        assert sent[0]["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA["schema"]}}
+        assert sent[0]["output_config"] == {
+            "effort": "low",
+            "format": {"type": "json_schema", "schema": SCHEMA["schema"]},
+        }
         assert sent[0]["system"] == "시스템"
         return
     assert sent[0]["response_format"] == {"type": "json_schema", "json_schema": SCHEMA}
     assert sent[0]["messages"][0] == {"role": "system", "content": "시스템"}
-    await call(provider, handler, temperature=0)
-    assert sent[1]["temperature"] == 0
+    assert sent[0]["reasoning_effort"] == "low"
 
 
 @pytest.mark.parametrize(

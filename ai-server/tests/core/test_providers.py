@@ -9,11 +9,12 @@ from app.core.settings import load_settings
 from app.main import create_app
 from tests.fakes import EMBEDDING, TASK_MODELS, make_settings
 
-ANTHROPIC = ModelSpec(LLMProvider.ANTHROPIC, "fake-model", None, 800, 8)
+ANTHROPIC = ModelSpec(LLMProvider.ANTHROPIC, "fake-model", "low", 800, 8)
 
 
-def test_every_task_has_a_model_spec() -> None:
+def test_real_models_pass_validation() -> None:
     assert set(REAL_TASK_MODELS) == set(LLMTask)
+    create_app(make_settings())
 
 
 @pytest.mark.parametrize(
@@ -38,9 +39,9 @@ def test_every_task_has_a_model_spec() -> None:
         ),
         (
             make_settings(),
-            {**TASK_MODELS, LLMTask.THREAD_EVALUATION: replace(ANTHROPIC, temperature=0)},
+            {**TASK_MODELS, LLMTask.THREAD_EVALUATION: replace(ANTHROPIC, effort="none")},
             EMBEDDING,
-            "temperature",
+            "effort",
         ),
     ],
 )

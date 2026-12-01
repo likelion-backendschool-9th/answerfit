@@ -1,6 +1,7 @@
 import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.api.v1 import router as v1
 from app.core.errors import AppError, ErrorCode
@@ -76,3 +77,31 @@ def test_malformed_body_is_400(client: TestClient) -> None:
     headers = {**HEADERS, "Content-Type": "application/json"}
     response = client.post("/internal/v1/probes", content="{", headers=headers)
     assert (response.status_code, response.json()["requestId"]) == (400, None)
+
+
+def test_unexpected_error_has_the_same_body_shape() -> None:
+    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise RuntimeError("지원자 답변")
+
+    response = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert response.status_code == 500
+    assert response.json()["code"] == "INTERNAL_ERROR"
+    assert "지원자 답변" not in response.text
+
+
+def test_schema_error_hides_input() -> None:
+    with pytest.raises(ValidationError) as caught:
+        ProbeRequest.model_validate({"requestId": "req-1", "questionCount": "지원자 답변"})
+    assert "지원자 답변" not in str(caught.value)
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity"])
+def test_non_finite_numbers_are_rejected(value: str) -> None:
+    class Vector(CamelModel):
+        values: list[float]
+
+    with pytest.raises(ValidationError):
+        Vector.model_validate_json(f'{{"values": [{value}]}}')

@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from app.domain.schema_builder import StrictSchema, assert_strict
+from app.domain.schema_builder import StrictSchema, assert_strict, conforms
 from tests.fakes import SCHEMA
 
 
@@ -56,3 +56,37 @@ def test_object_depth_boundary() -> None:
     assert_strict({"name": "sample", "strict": True, "schema": nested(5)})
     with pytest.raises(ValueError, match="깊이"):
         assert_strict({"name": "sample", "strict": True, "schema": nested(6)})
+
+
+NODE = obj(
+    {
+        "flag": {"type": "boolean"},
+        "level": {"type": "string", "enum": ["full", "none"]},
+        "items": {"type": "array", "items": obj({"text": {"type": "string"}})},
+    }
+)
+GOOD = {"flag": True, "level": "full", "items": [{"text": "a"}]}
+
+
+def test_conforms() -> None:
+    assert conforms(GOOD, NODE)
+    assert conforms({**GOOD, "items": []}, NODE)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        [],
+        {},
+        {"flag": True, "level": "full"},
+        {**GOOD, "extra": 1},
+        {**GOOD, "flag": 1},
+        {**GOOD, "flag": "true"},
+        {**GOOD, "level": "high"},
+        {**GOOD, "items": {}},
+        {**GOOD, "items": [{"text": None}]},
+        {**GOOD, "items": [{}]},
+    ],
+)
+def test_does_not_conform(value: Any) -> None:
+    assert not conforms(value, NODE)
