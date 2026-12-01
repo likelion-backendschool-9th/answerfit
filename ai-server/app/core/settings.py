@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
+    embedding_timeout_s: float = Field(gt=0)
+
     # 경험 질문 생성과 검증 (10_experience 3장)
     exp_document_max_chars: int = Field(default=15000, gt=0)
     exp_question_max_chars: int = Field(default=150, gt=0)
@@ -34,6 +36,10 @@ class Settings(BaseSettings):
     # 메인 질문 하나에 낼 꼬리질문과 STT 재요청 수 (10_experience 4-3)
     max_probes_per_main: int = Field(default=2, ge=0)
     max_stt_retries: int = Field(default=1, ge=0)
+    # CS 꼬리질문 초안 길이 (20_cs 3-4)
+    cs_draft_max_chars: int = Field(default=100, gt=0)
+    # 임베딩이 늦어도 턴 응답을 붙잡지 않게 하는 시간
+    cs_similarity_timeout_s: float = Field(default=8, gt=0)
 
 
 def load_settings() -> Settings:

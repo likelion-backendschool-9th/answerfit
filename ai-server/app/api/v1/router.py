@@ -2,11 +2,13 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api.v1 import documents, experience, questions, scoring
+from app.api.v1 import cs, documents, embeddings, experience, questions, scoring
 from app.core.security import require_internal_token
 
 router = APIRouter(prefix="/internal/v1", dependencies=[Depends(require_internal_token)])
 router.include_router(documents.router)
 router.include_router(experience.router)
+router.include_router(cs.router)
 router.include_router(questions.router)
 router.include_router(scoring.router)
+router.include_router(embeddings.router)

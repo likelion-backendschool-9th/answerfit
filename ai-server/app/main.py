@@ -8,14 +8,19 @@ from fastapi import FastAPI
 
 from app.api import health
 from app.api.v1 import router as v1
+from app.clients.embedding_client import EmbeddingClient
 from app.clients.llm.factory import build_clients
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
-from app.core.providers import EMBEDDING, TASK_MODELS, EmbeddingSpec, LLMTask, ModelSpec, validate_providers
+from app.core.providers import EMBEDDING, TASK_MODELS, EmbeddingSpec, LLMTask, ModelSpec, api_key, validate_providers
 from app.core.settings import Settings, load_settings
 from app.rubrics.loader import DATA_DIR, load_bundles
 from app.rubrics.registry import RubricRegistry
+from app.services.cs.similarity import SimilarityService
+from app.services.cs.thread_feedback import CsThreadFeedback
+from app.services.cs.turn_evaluator import CsTurnEvaluator
 from app.services.documents.competency_extractor import CompetencyExtractor
+from app.services.embedding_service import EmbeddingService
 from app.services.experience.question_generator import QuestionGenerator
 from app.services.experience.question_validator import QuestionLimits
 from app.services.experience.thread_evaluator import ExperienceThreadEvaluator
@@ -37,11 +42,13 @@ def create_app(
     rubrics = RubricRegistry(load_bundles(rubric_dir))
     clients = build_clients(settings, task_models)
     llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
+    embedding_key = api_key(settings, embedding.provider).get_secret_value()
+    embedding_client = EmbeddingClient(embedding_key, embedding.model, settings.embedding_timeout_s)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
-        for client in clients.values():
+        for client in (*clients.values(), embedding_client):
             await client.aclose()
 
     # 외부에 열지 않는 서버라 OpenAPI 문서 경로도 닫는다.
@@ -63,8 +70,17 @@ def create_app(
     )
     app.state.turn_checker = TurnChecker(llm_runner, rubrics, settings.max_probes_per_main, settings.max_stt_retries)
     app.state.thread_evaluator = ExperienceThreadEvaluator(llm_runner, rubrics, settings.thread_evaluation_timeout_s)
+    app.state.cs_turn_evaluator = CsTurnEvaluator(
+        llm_runner,
+        rubrics,
+        SimilarityService(embedding_client, embedding.model, settings.cs_similarity_timeout_s),
+        settings.max_stt_retries,
+        settings.cs_draft_max_chars,
+    )
+    app.state.cs_thread_feedback = CsThreadFeedback(llm_runner, rubrics, settings.thread_evaluation_timeout_s)
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     app.state.scoring_service = ScoringService(rubrics)
+    app.state.embedding_service = EmbeddingService(embedding_client)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(v1.router)
