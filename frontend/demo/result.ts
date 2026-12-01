@@ -21,6 +21,16 @@ const TRAFFIC = {
   tip: "\"평균 응답 시간이 1.2초에서 0.3초로 줄었다\"처럼 전후 수치를 한 문장으로 붙이면, 같은 경험도 훨씬 구체적으로 들려요.",
 };
 
+/** CS 문항의 핵심 키워드. 놓친 키워드는 질문 아카이브의 질문과 이어진다 */
+const CS_CHECKS: Record<string, ResultItem["keywordChecks"]> = {
+  "cs-1": [{ keyword: "Dirty Read", said: true }, { keyword: "Phantom Read", said: false }, { keyword: "격리 수준", said: false }],
+  "cs-2": [{ keyword: "SYN", said: true }, { keyword: "ACK", said: true }, { keyword: "handshake", said: false }, { keyword: "TCP", said: false }],
+  "cs-3": [{ keyword: "메모리 공유", said: true }, { keyword: "멀티스레드", said: false }, { keyword: "가상 메모리", said: false }],
+  "cs-4": [{ keyword: "B+Tree", said: true }, { keyword: "인덱스", said: false }, { keyword: "정규화", said: false }],
+  "cs-5": [{ keyword: "인증서", said: true }, { keyword: "TLS", said: false }],
+  "cs-6": [{ keyword: "상호 배제", said: true }, { keyword: "데드락", said: false }],
+};
+
 type Scores = { score: number; accuracy: number; gaze: number };
 const SCORES: Scores[] = [
   { score: 84, accuracy: 90, gaze: 60 },
@@ -58,7 +68,7 @@ export function buildItem({ question, label, parentId, seconds }: Row): ResultIt
     gazeNote: gazeNote(scores.gaze),
     seconds,
     comment: detail?.comment ?? `${topic}에 대해 핵심을 짚어 답했어요. 다만 판단한 근거와 결과를 구체적인 예로 들지 않아 설득력이 조금 약했어요.`,
-    keywordChecks: detail?.keywordChecks ?? [
+    keywordChecks: detail?.keywordChecks ?? CS_CHECKS[question.id] ?? [
       { keyword: topic, said: true },
       { keyword: "상황 설명", said: true },
       { keyword: "판단 근거", said: scores.accuracy >= 80 },
@@ -100,6 +110,7 @@ export function sampleResult(groupName: string | null): InterviewResult {
   return {
     id: SAMPLE_ID,
     title: defaultTitle(startedAt),
+    company: "private",
     mode: "practice",
     type: "experience",
     groupId: groupName ? "webtoon" : null,
@@ -125,5 +136,5 @@ export function recordResult(record: InterviewRecord, questions: Question[]): In
     const own = score + spread(list.length, index);
     return { ...item, score: own, accuracy: Math.min(100, own + 4), accuracyNote: accuracyNote(Math.min(100, own + 4)) };
   });
-  return { id, title, mode, type, groupId, groupName, startedAt, deleteAfter, items };
+  return { id, title, company: null, mode, type, groupId, groupName, startedAt, deleteAfter, items };
 }

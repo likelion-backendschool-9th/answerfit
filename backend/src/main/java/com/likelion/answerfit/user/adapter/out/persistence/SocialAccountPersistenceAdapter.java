@@ -53,4 +53,9 @@ public class SocialAccountPersistenceAdapter implements SocialAccountPort {
                 && violation.getConstraintName() != null
                 && violation.getConstraintName().toLowerCase(Locale.ROOT).contains(PROVIDER_USER_CONSTRAINT);
     }
+
+    @Override
+    public void deleteAllByUserId(Long userId) {
+        repository.deleteAllByUserId(userId);
+    }
 }

@@ -6,15 +6,16 @@ import { PATHS } from "@/app/_lib/paths";
 import { ButtonLink } from "@/components/ui/Button/Button";
 import { mainItems, type InterviewResult } from "@/features/interview/result";
 import { needsDocuments } from "@/features/interview/setup";
+import type { RelatedQuestions } from "@/features/question/types";
 import { GlanceCards } from "../GlanceCards/GlanceCards";
 import { QuestionDetail } from "../QuestionDetail/QuestionDetail";
 import { QuestionPager } from "../QuestionPager/QuestionPager";
 import { ResultHeader } from "../ResultHeader/ResultHeader";
 import styles from "./ResultView.module.css";
 
-type Props = { result: InterviewResult; today: string; likedIds: string[] };
+type Props = { result: InterviewResult; today: string; likedIds: string[]; related: RelatedQuestions };
 
-export function ResultView({ result, today, likedIds }: Props) {
+export function ResultView({ result, today, likedIds, related }: Props) {
   const { items } = result;
   const [selectedId, setSelectedId] = useState(items[0].id);
   const detail = useRef<HTMLDivElement>(null);
@@ -37,6 +38,7 @@ export function ResultView({ result, today, likedIds }: Props) {
   }
 
   const again = new URLSearchParams({ mode: result.mode, type: result.type, count: String(mainItems(items).length) });
+  if (result.company) again.set("company", result.company);
   if (result.groupId) again.set("group", result.groupId);
 
   return (
@@ -51,7 +53,7 @@ export function ResultView({ result, today, likedIds }: Props) {
         </section>
         <div className={styles.detail} ref={detail}>
           <QuestionPager items={items} currentId={selected.id} onSelect={select} />
-          <QuestionDetail key={selected.id} interviewId={result.id} items={items} item={selected} liked={likedIds.includes(`${result.id}/${selected.id}`)} onSelect={showDetail} />
+          <QuestionDetail key={selected.id} interviewId={result.id} items={items} item={selected} liked={likedIds.includes(`${result.id}/${selected.id}`)} related={related} onSelect={showDetail} />
         </div>
         <div className={styles.buttons}>
           <ButtonLink href={PATHS.my} variant="outline" className={styles.my}>

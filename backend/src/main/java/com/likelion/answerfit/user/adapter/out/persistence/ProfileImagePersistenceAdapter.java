@@ -18,4 +18,9 @@ public class ProfileImagePersistenceAdapter implements ProfileImagePort {
     public void save(String imageKey, String mediaType, byte[] contents) {
         repository.save(new UserProfileImageJpaEntity(imageKey, mediaType, contents));
     }
+
+    @Override
+    public void delete(String imageKey) {
+        repository.deleteById(imageKey);
+    }
 }

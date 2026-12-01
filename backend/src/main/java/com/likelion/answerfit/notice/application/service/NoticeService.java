@@ -5,6 +5,7 @@ import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.notice.application.port.in.NoticeUseCase;
 import com.likelion.answerfit.notice.application.port.out.NoticeMemberPort;
 import com.likelion.answerfit.notice.application.port.out.NoticePort;
+import com.likelion.answerfit.notice.application.port.out.NoticePublished;
 import com.likelion.answerfit.notice.domain.model.NoticeData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NoticeService implements NoticeUseCase {
     private final NoticePort notices;
     private final NoticeMemberPort members;
+    private final NoticePublished noticePublished;
 
     public NoticeData.Page list(long memberId, int page) {
         member(memberId);
@@ -39,7 +41,9 @@ public class NoticeService implements NoticeUseCase {
     @Transactional
     public NoticeData create(long memberId, String title, String content) {
         admin(memberId);
-        return notices.create(title.strip(), content);
+        NoticeData created = notices.create(title.strip(), content);
+        noticePublished.publish(created.id(), created.createdAt());
+        return created;
     }
 
     @Transactional

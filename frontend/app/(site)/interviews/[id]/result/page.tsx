@@ -5,7 +5,7 @@ import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
 import { getResult } from "@/features/interview/api";
 import { todayInSeoul } from "@/features/interview/setup";
-import { getLikedAnswers } from "@/features/question/api";
+import { getLikedAnswers, getRelatedQuestions } from "@/features/question/api";
 import { requireMember } from "@/features/session/guard";
 import { ApiNotConnectedError } from "@/lib/backend-http";
 import { PrintReport } from "./_components/PrintReport/PrintReport";
@@ -47,11 +47,12 @@ async function Result({ params }: Props) {
   if (found.state === "inProgress") redirect(PATHS.interview(id));
   if (found.state === "analyzing") redirect(PATHS.interviewAnalyzing(id));
   if (found.result.items.length === 0) notFound();
-  const likedIds = await likedAnswerIds();
+  const missed = found.result.items.flatMap(({ keywordChecks }) => keywordChecks.filter(({ said }) => !said).map(({ keyword }) => keyword));
+  const [likedIds, related] = await Promise.all([likedAnswerIds(), getRelatedQuestions(missed)]);
   return (
     <>
       <div className={styles.screen}>
-        <ResultView key={id} result={found.result} today={todayInSeoul(new Date())} likedIds={likedIds} />
+        <ResultView key={id} result={found.result} today={todayInSeoul(new Date())} likedIds={likedIds} related={related} />
       </div>
       <PrintReport result={found.result} />
     </>

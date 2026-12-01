@@ -25,6 +25,7 @@ import com.likelion.answerfit.experience.domain.model.Experience;
 import com.likelion.answerfit.experience.domain.model.Experience.Profile;
 import com.likelion.answerfit.experience.domain.model.ExperienceDetail;
 import com.likelion.answerfit.global.config.SecurityConfig;
+import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import java.time.LocalDate;
 import java.util.List;
@@ -56,6 +57,11 @@ class ExperienceControllerTest {
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
+
+
+    @MockitoBean
+
+    private ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
 
     private static Experience saved() {
         return Experience.restore(1L, 7L, new Profile("공모전", ActivityType.CONTEST, LocalDate.of(2025, 3, 4), null, "학교", "팀장"),

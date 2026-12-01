@@ -4,10 +4,10 @@ import { listDemoLikedAnswers } from "@/demo/liked";
 import { addDemoQuestion, likeDemoAnswer, likeDemoQuestion, listDemoQuestions, removeDemoQuestion, reportDemoQuestion, updateDemoQuestion } from "@/demo/question";
 import { requireMember } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
-import { ApiError, callBackend } from "@/lib/backend-http";
+import { ApiError, ApiNotConnectedError, callBackend } from "@/lib/backend-http";
 import { toArchiveQuestion, toQuestionCategories, toQuestionDetail, type CategoryResponse, type QuestionCategoryGroup, type QuestionDetailResponse, type QuestionDetailView, type QuestionListResponse } from "./read-model";
-import { CS_CATEGORIES, KIND_LABEL, neighbors, PAGE_SIZE, reportReasonType, searchQuestions, similarityKeyword, SIMILAR_CANDIDATE_LIMIT, type ArchiveQuery } from "./rules";
-import type { ArchiveQuestion, LikedAnswer, QuestionCategoryOption, QuestionInput, QuestionKind, QuestionLikeResult, ReportInput } from "./types";
+import { CS_CATEGORIES, KEYWORD_MAX, KIND_LABEL, neighbors, PAGE_SIZE, RELATED_LIMIT, reportReasonType, searchQuestions, similarityKeyword, SIMILAR_CANDIDATE_LIMIT, type ArchiveQuery } from "./rules";
+import type { ArchiveQuestion, LikedAnswer, QuestionCategoryOption, QuestionInput, QuestionKind, QuestionLikeResult, RelatedQuestions, ReportInput } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(path, { method, body, token: await getAccessToken(), responseFormat: "plain" });
 const QUESTION_PATH = "/api/v1/learning/questions";
@@ -41,13 +41,39 @@ export async function getQuestionCategories(): Promise<QuestionCategoryOption[]>
 export async function getSimilarityCandidates(text: string): Promise<ArchiveQuestion[]> {
   await requireMember();
   const keyword = similarityKeyword(text);
-  if (!keyword) return [];
+  return keyword ? searchCs(keyword, SIMILAR_CANDIDATE_LIMIT) : [];
+}
+
+/** 놓친 키워드마다 질문 글에 그 키워드가 들어 있는 CS 질문. 질문이 없는 키워드는 담지 않는다 */
+export async function getRelatedQuestions(keywords: string[]): Promise<RelatedQuestions> {
+  await requireMember();
+  const found = await Promise.all(
+    [...new Set(keywords)].map(async (keyword): Promise<[string, ArchiveQuestion[]]> => {
+      const trimmed = keyword.trim();
+      // 빈 검색어는 모든 질문을 돌려준다
+      if (!trimmed || [...trimmed].length > KEYWORD_MAX) return [keyword, []];
+      try {
+        return [keyword, await searchCs(trimmed, RELATED_LIMIT)];
+      } catch (error) {
+        // 덧붙이는 정보라 찾지 못해도 결과 화면은 보여 준다
+        if (error instanceof ApiError || error instanceof ApiNotConnectedError) return [keyword, []];
+        throw error;
+      }
+    }),
+  );
+  return Object.fromEntries(
+    found.filter(([, questions]) => questions.length > 0).map(([keyword, questions]) => [keyword, questions.map(({ id, category, text }) => ({ id, category, text }))]),
+  );
+}
+
+/** 승인된 CS 질문을 질문 글로 찾는다 */
+async function searchCs(keyword: string, limit: number): Promise<ArchiveQuestion[]> {
   if (await inMock()) {
     const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
     return (await listDemoQuestions()).filter((question) => question.kind === "cs" && question.status === "approved"
-      && normalize(question.text).includes(normalize(keyword))).slice(0, SIMILAR_CANDIDATE_LIMIT);
+      && normalize(question.text).includes(normalize(keyword))).slice(0, limit);
   }
-  const params = new URLSearchParams({ major: "CS", keyword, sort: "LATEST", page: "1", pageSize: String(SIMILAR_CANDIDATE_LIMIT) });
+  const params = new URLSearchParams({ major: "CS", keyword, sort: "LATEST", page: "1", pageSize: String(limit) });
   return (await call<QuestionListResponse>(`${QUESTION_PATH}?${params}`)).items.map(toArchiveQuestion);
 }
 

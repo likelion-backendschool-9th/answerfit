@@ -4,4 +4,7 @@ package com.likelion.answerfit.user.application.port.out;
 public interface ProfileImagePort {
 
     void save(String imageKey, String mediaType, byte[] contents);
+
+    /** 없는 사진이면 아무것도 하지 않는다 */
+    void delete(String imageKey);
 }

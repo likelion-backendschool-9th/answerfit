@@ -2,7 +2,7 @@
 
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import type { IconName } from "@/components/ui/Icon/Icon";
-import { COUNTS, needsDocuments, TYPE_LABEL } from "@/features/interview/setup";
+import { COMPANY_LABEL, COUNTS, KEEP_MAX_DAYS, needsDocuments, TYPE_LABEL } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup, InterviewType } from "@/features/interview/types";
 import { DocumentSection } from "../DocumentSection/DocumentSection";
 import { KeepDateField } from "../KeepDateField/KeepDateField";
@@ -22,6 +22,19 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
   const set = (change: Partial<InterviewSetup>) => onChange({ ...setup, ...change });
   return (
     <>
+      <Section title="기업 구분" description="어떤 기업의 면접을 준비하는지 골라 주세요.">
+        <div className={styles.modes} role="radiogroup" aria-label="기업 구분">
+          <ChoiceCard compact name="company" icon="landmark" title={COMPANY_LABEL.public} description="공공기관 · 공사 · 공단" checked={setup.company === "public"} onSelect={() => set({ company: "public" })} />
+          <ChoiceCard compact name="company" icon="building" title={COMPANY_LABEL.private} description="대기업 · 중견기업 · 스타트업" checked={setup.company === "private"} onSelect={() => set({ company: "private" })} />
+        </div>
+      </Section>
+      <Section title="면접 유형" description="어떤 면접을 연습할지 골라 주세요.">
+        <div className={styles.types} role="radiogroup" aria-label="면접 유형">
+          {TYPES.map(({ type, icon, description }) => (
+            <ChoiceCard compact key={type} name="type" icon={icon} title={TYPE_LABEL[type]} description={description} checked={setup.type === type} onSelect={() => set({ type })} />
+          ))}
+        </div>
+      </Section>
       <Section title="진행 방식">
         <div className={styles.modes} role="radiogroup" aria-label="진행 방식">
           <ChoiceCard compact name="mode" icon="bulb" title="연습 모드" description="시간 제한 없음 · 힌트 보기 · 꼬리 질문 직접 선택" checked={setup.mode === "practice"} onSelect={() => set({ mode: "practice" })} />
@@ -38,17 +51,10 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
           ))}
         </div>
       </Section>
-      <Section title="면접 유형" description="어떤 면접을 연습할지 골라 주세요.">
-        <div className={styles.types} role="radiogroup" aria-label="면접 유형">
-          {TYPES.map(({ type, icon, description }) => (
-            <ChoiceCard compact key={type} name="type" icon={icon} title={TYPE_LABEL[type]} description={description} checked={setup.type === type} onSelect={() => set({ type })} />
-          ))}
-        </div>
-      </Section>
-      <Section title="영상 보관 기간" description="이날이 지나면 녹화 영상이 삭제돼요. 실제 면접 기간으로 선택하세요.">
+      <Section title="영상 보관 기간" description={`이날이 지나면 녹화 영상이 삭제돼요. 실제 면접 기간으로 선택하세요. 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`}>
         <KeepDateField value={setup.deleteAfter} today={today} onChange={(deleteAfter) => set({ deleteAfter })} />
       </Section>
-      {needsDocuments(setup.type) && <DocumentSection setup={setup} groups={groups} onChange={set} />}
+      {needsDocuments(setup.type) && <DocumentSection setup={setup} groups={groups} today={today} onChange={set} />}
     </>
   );
 }

@@ -1,5 +1,7 @@
 /** 백엔드 형식은 모두 미확정 */
 export type InterviewMode = "practice" | "real";
+/** public은 공기업, private는 사기업 */
+export type CompanyType = "public" | "private";
 export type InterviewType = "experience" | "cs" | "personality" | "pt";
 /** 기록에 남는 유형 */
 export type RecordType = InterviewType;
@@ -22,6 +24,8 @@ export type DocumentGroup = {
 export type DocumentFile = { id: string; name: string; kind: "pdf" | "link" | "text"; uploadedAt: string };
 
 export type InterviewSetup = {
+  /** 고르기 전에는 null */
+  company: CompanyType | null;
   mode: InterviewMode;
   type: InterviewType;
   count: number;

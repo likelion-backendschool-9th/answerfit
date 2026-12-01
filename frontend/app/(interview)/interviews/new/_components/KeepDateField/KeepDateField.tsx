@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Calendar } from "@/components/ui/Calendar/Calendar";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { daysUntil } from "@/features/interview/result";
-import { KEEP_DAYS, longDateLabel } from "@/features/interview/setup";
+import { KEEP_DAYS, lastKeepDate, longDateLabel } from "@/features/interview/setup";
 import { cn } from "@/lib/cn";
 import styles from "./KeepDateField.module.css";
 
 type Props = { value: string | null; today: string; onChange: (value: string | null) => void };
 
-/** 날짜는 "2026년 12월 10일 (목) D-15"로 보이고, 누르면 아래에 달력이 열린다. 오늘 전 날짜는 고를 수 없다 */
+/** 날짜는 "2026년 12월 10일 (목) D-15"로 보이고, 누르면 아래에 달력이 열린다. 오늘 전 날짜와 최대 보관일 뒤는 고를 수 없다 */
 export function KeepDateField({ value, today, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -50,7 +50,7 @@ export function KeepDateField({ value, today, onChange }: Props) {
       {open && (
         // 열 때마다 새로 그려 고른 날(없으면 오늘)의 달에서 시작한다
         <div className={styles.popover} role="dialog" aria-modal="false" aria-label="영상 보관 기간 달력">
-          <Calendar label="영상 보관 기간" start={value ?? today} min={today} selected={[value]} onPick={pick} onEscape={close} autoFocus />
+          <Calendar label="영상 보관 기간" start={value ?? today} min={today} max={lastKeepDate(today)} selected={[value]} onPick={pick} onEscape={close} autoFocus />
         </div>
       )}
     </div>

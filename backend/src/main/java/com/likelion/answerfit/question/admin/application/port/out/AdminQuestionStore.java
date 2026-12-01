@@ -33,6 +33,6 @@ public interface AdminQuestionStore {
     record Category(long id, String name, Major major) {}
     record Fields(String content, String modelAnswer, String hint, List<String> keywords) {}
     record Snapshot(long id, Major major, Long categoryId, Fields fields, Source source, Status status,
-                    AnswerStatus answerStatus, long revision, long inputRevision, Instant deletedAt) {}
-    record Report(long id, long questionId, boolean pending) {}
+                    AnswerStatus answerStatus, long revision, long inputRevision, Instant deletedAt, Long authorId) {}
+    record Report(long id, long questionId, boolean pending, long reporterId) {}
 }

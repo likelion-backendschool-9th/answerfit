@@ -18,6 +18,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
+import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.global.exception.ErrorResponse;
@@ -37,6 +38,7 @@ public class SecurityConfig {
 
     private final JsonMapper jsonMapper;
     private final QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
+    private final ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
 
     @Bean
     @Order(1)
@@ -48,7 +50,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        configure(http, Customizer.withDefaults());
+        // 탈퇴했거나 없는 회원의 토큰은 서명이 맞아도 막는다
+        configure(http, jwt -> jwt.jwtAuthenticationConverter(activeMemberJwtAuthenticationConverter));
         return http.build();
     }
 

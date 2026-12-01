@@ -85,6 +85,10 @@ li + li .row {
   font-weight: 500;
 }
 
+.unit {
+  font-family: var(--font-sans);
+}
+
 .good {
   color: var(--color-success);
 }

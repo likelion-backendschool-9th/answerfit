@@ -27,9 +27,20 @@
   cursor: pointer;
 }
 
-.input:checked {
+.input:is(:checked, :indeterminate) {
   border-color: var(--color-primary);
   background: var(--color-primary);
+}
+
+.box:has(.input:indeterminate)::after {
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  height: 2px;
+  margin: auto;
+  background: var(--color-text-inverse);
+  content: "";
+  pointer-events: none;
 }
 
 .mark {
