@@ -14,6 +14,8 @@ import com.likelion.answerfit.notification.application.port.in.RecordNotificatio
 import com.likelion.answerfit.notification.application.port.in.WatchNotificationInbox;
 import com.likelion.answerfit.notification.application.port.out.NotificationInboxStore;
 import com.likelion.answerfit.notification.application.port.out.NotificationMemberPort;
+import com.likelion.answerfit.notification.application.port.out.VideoReminderGuard;
+import com.likelion.answerfit.notification.domain.Notification.Kind;
 
 public final class NotificationService implements NotificationInboxUseCase, RecordNotification, WatchNotificationInbox {
     public static final Duration RETENTION = Duration.ofDays(90);
@@ -22,11 +24,14 @@ public final class NotificationService implements NotificationInboxUseCase, Reco
 
     private final NotificationInboxStore store;
     private final NotificationMemberPort members;
+    private final VideoReminderGuard videoReminders;
     private final Clock clock;
 
-    public NotificationService(NotificationInboxStore store, NotificationMemberPort members, Clock clock) {
+    public NotificationService(NotificationInboxStore store, NotificationMemberPort members,
+            VideoReminderGuard videoReminders, Clock clock) {
         this.store = store;
         this.members = members;
+        this.videoReminders = videoReminders;
         this.clock = clock;
     }
 
@@ -59,6 +64,13 @@ public final class NotificationService implements NotificationInboxUseCase, Reco
             case VIDEO_DELETED -> "면접 영상이 삭제됐어요.";
             case ANALYSIS_COMPLETED -> "면접 영상의 AI 분석이 완료됐어요.";
         };
+        if (event.kind() == Kind.VIDEO_EXPIRING) {
+            videoReminders.whenCurrent(event.targetId(), event.recipientId(), event.videoExpiresAt(), () -> {
+                // A worker can reach the deadline while waiting for a concurrent session update.
+                if (event.videoExpiresAt().isAfter(clock.instant())) store.save(event, content, expiresAt);
+            });
+            return;
+        }
         store.save(event, content, expiresAt);
     }
 

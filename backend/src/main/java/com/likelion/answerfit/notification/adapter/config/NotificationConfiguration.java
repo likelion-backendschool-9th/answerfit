@@ -14,6 +14,7 @@ import com.likelion.answerfit.notification.adapter.in.web.NotificationStreams;
 import com.likelion.answerfit.notification.adapter.out.persistence.PostgresNotificationInbox;
 import com.likelion.answerfit.notification.adapter.out.persistence.PostgresNotificationOutbox;
 import com.likelion.answerfit.notification.application.port.in.PublishNotificationEvent;
+import com.likelion.answerfit.notification.application.port.out.VideoReminderGuard;
 import com.likelion.answerfit.notification.application.service.NotificationService;
 
 @Configuration(proxyBeanMethods = false)
@@ -43,8 +44,9 @@ class NotificationConfiguration {
         }
 
         @Bean
-        NotificationService notificationService(PostgresNotificationInbox inbox, @Qualifier("notificationClock") Clock clock) {
-            return new NotificationService(inbox, inbox, clock);
+        NotificationService notificationService(PostgresNotificationInbox inbox, VideoReminderGuard videoReminders,
+                @Qualifier("notificationClock") Clock clock) {
+            return new NotificationService(inbox, inbox, videoReminders, clock);
         }
 
         @Bean
