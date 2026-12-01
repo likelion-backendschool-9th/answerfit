@@ -6,8 +6,11 @@ import java.util.Objects;
 /** 회원. 이메일 가입 회원은 비밀번호 해시가 있고, 소셜 전용 회원은 비밀번호 해시가 null이다 */
 public class User {
 
+    /** 탈퇴한 회원의 닉네임. 탈퇴 회원은 닉네임 유일 조건에서 빠지므로 겹쳐도 된다 */
+    public static final String WITHDRAWN_NICKNAME = "탈퇴회원";
+
     private final Long id;
-    private final String email;
+    private String email;
     private String passwordHash;
     private String nickname;
     private String profileImageKey;
@@ -82,9 +85,27 @@ public class User {
         this.suspendedReason = null;
     }
 
-    public void delete() {
+    /**
+     * 탈퇴한다. 행은 남기고(soft delete) 누구인지 알 수 없게 이메일·닉네임을 바꾸고 비밀번호와 프로필 사진을 지운다.
+     * 저장된 회원만 탈퇴할 수 있다
+     */
+    public void withdraw() {
+        requireState(id != null, "저장되지 않은 회원은 탈퇴할 수 없습니다.");
         requireState(deletedAt == null, "이미 탈퇴한 회원입니다.");
         this.deletedAt = Instant.now();
+        this.email = withdrawnEmail(id);
+        this.nickname = WITHDRAWN_NICKNAME;
+        this.passwordHash = null;
+        this.profileImageKey = null;
+    }
+
+    /** 실제로 메일을 받을 수 없는 주소(.invalid 최상위 도메인) */
+    static String withdrawnEmail(Long id) {
+        return "withdrawn-" + id + "@deleted.invalid";
+    }
+
+    public boolean isWithdrawn() {
+        return deletedAt != null;
     }
 
     public boolean isSuspended() {

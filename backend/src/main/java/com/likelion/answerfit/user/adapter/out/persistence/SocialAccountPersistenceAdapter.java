@@ -59,4 +59,9 @@ public class SocialAccountPersistenceAdapter implements SocialAccountPort {
     public List<SocialAccount> findAllByUserId(Long userId) {
         return repository.findAllByUserIdOrderById(userId).stream().map(UserSocialAccountJpaEntity::toDomain).toList();
     }
+
+    @Override
+    public void deleteAllByUserId(Long userId) {
+        repository.deleteAllByUserId(userId);
+    }
 }
