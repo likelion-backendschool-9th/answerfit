@@ -40,10 +40,12 @@ class FakeLLMClient:
         self._outcomes = iter(outcomes)
         self.calls = 0
         self.prompts: list[tuple[str, str]] = []
+        self.schemas: list[StrictSchema] = []
 
     async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult:
         self.calls += 1
         self.prompts.append((system, user))
+        self.schemas.append(schema)
         outcome = next(self._outcomes)
         if isinstance(outcome, Exception):
             raise outcome
