@@ -30,6 +30,7 @@ import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.adapter.in.web.MemberController;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 import com.likelion.answerfit.user.application.port.in.MemberView;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 import com.likelion.answerfit.user.application.port.in.WithdrawUseCase;
 import com.likelion.answerfit.user.domain.model.Role;
 import com.likelion.answerfit.user.domain.model.SocialProvider;
@@ -56,6 +57,9 @@ class AuthApiTest {
 
     @MockitoBean
     private WithdrawUseCase withdrawUseCase;
+
+    @MockitoBean
+    private UsageUseCase usageUseCase;
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;

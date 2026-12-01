@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, pickReport, readBankQuery, readMemberQuery, readTab, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { bankHref, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, pickReport, readBankQuery, readDailyLimit, readMemberQuery, readTab, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, kind: "cs", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", keywords: [], ...change });
-const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, ...change });
+const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, dailyLimit: 3, customDailyLimit: false, ...change });
 
 describe("문제 은행", () => {
   const list = [q("0412"), q("0388", { kind: "personality", category: "협업", text: "의견이 갈렸을 때" }), q("0391", { category: "운영체제" })];
@@ -129,3 +129,14 @@ it("탭 주소를 다시 읽으면 같다", () => {
 });
 
 it("짧은 시각은 서울 기준이다", () => expect(shortTime("2026-11-24T14:52:00Z")).toBe("11.24 23:52"));
+
+describe("하루 면접 한도", () => {
+  it("비우면 기본값, 0~20회만 받는다", () => {
+    expect(readDailyLimit(" ")).toEqual({ value: null });
+    expect(readDailyLimit("0")).toEqual({ value: 0 });
+    expect(readDailyLimit("20")).toEqual({ value: 20 });
+    expect(readDailyLimit("21")).toHaveProperty("error");
+    expect(readDailyLimit("-1")).toHaveProperty("error");
+    expect(readDailyLimit("2.5")).toHaveProperty("error");
+  });
+});
