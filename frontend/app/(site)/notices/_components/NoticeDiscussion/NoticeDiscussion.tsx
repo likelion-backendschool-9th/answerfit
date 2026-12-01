@@ -97,14 +97,14 @@ export function NoticeDiscussion({ id, createdAt, content, views, comments, canM
       </div>
       {viewError && <p role="status">조회수를 갱신하지 못했어요.</p>}
       <article className={styles.body}>{content}</article>
-      <ButtonLink href="/notices" variant="outline" className={styles.listButton}>목록으로</ButtonLink>
+      <ButtonLink href="/notices" variant="outline" className={styles.compactButton}>목록으로</ButtonLink>
       <section className={styles.comments} aria-labelledby="notice-comments">
         <h2 id="notice-comments" className={styles.commentTitle}>댓글 {entries.length}</h2>
         <form onSubmit={submit} className={formStyle.field}>
           <label htmlFor="notice-comment" className={formStyle.label}>댓글 작성</label>
           <div className={formStyle.box}><textarea id="notice-comment" className={formStyle.textarea} name="content" rows={3} maxLength={1000} required disabled={pending} /></div>
           {error && <p className={styles.error} role="alert">{error}</p>}
-          <div className={styles.submit}><Button type="submit" className={styles.listButton} disabled={pending}>댓글 등록</Button></div>
+          <div className={styles.submit}><Button type="submit" className={styles.compactButton} disabled={pending}>댓글 등록</Button></div>
         </form>
         <ul>
           {entries.map((entry) => (
