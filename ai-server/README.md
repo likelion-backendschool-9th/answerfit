@@ -28,3 +28,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ```
 
 테스트는 네트워크를 쓰지 않는다.
+
+## 서류 분석 (#87)
+
+`POST /internal/v1/document-analysis`는 Spring이 소유권을 확인한 원문을 받아 PDF/링크 본문과 JD 역량을 반환한다. 계약·제한·DB 상태는 [서류 분석](../docs/backend/document/analysis.md)에 있다. pypdf 7.2를 추가했고 `uv sync --locked`로 설치한다. 운영은 Linux 및 컨테이너 메모리 제한을 사용한다. macOS 개발 환경에서는 프로세스 메모리 rlimit를 적용하지 못한다.
