@@ -168,6 +168,7 @@
 /* 모바일은 표 대신 카드 목록. 상태 표시줄은 목록 위로 올린다 */
 .desktop,
 .segments,
+.tools .bulkDelete,
 .hint {
   display: none;
 }
@@ -182,6 +183,7 @@
   }
 
   .segments,
+  .tools .bulkDelete,
   .hint {
     display: flex;
   }
