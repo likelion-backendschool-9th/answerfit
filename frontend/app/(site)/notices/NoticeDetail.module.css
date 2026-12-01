@@ -21,6 +21,7 @@
   line-height: var(--leading-2xl);
   letter-spacing: -0.02em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .actions {
@@ -34,10 +35,11 @@
 
 @media (max-width: 40rem) {
   .title {
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
+    font-size: var(--text-xl);
+    line-height: var(--leading-xl);
+  }
 }
-}
+
 .info {
   display: flex;
   flex-wrap: wrap;
@@ -113,7 +115,4 @@
   color: var(--color-danger);
   font-size: var(--text-sm);
   margin-top: var(--space-4);
-}
-.title {
-  overflow-wrap: anywhere;
 }
