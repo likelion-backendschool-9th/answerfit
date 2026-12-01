@@ -31,6 +31,11 @@ public class UserPersistenceAdapter implements UserPort {
     }
 
     @Override
+    public Optional<User> findActiveByEmail(String email) {
+        return repository.findFirstByEmailIgnoreCaseOrderByIdAsc(email).map(UserJpaEntity::toDomain);
+    }
+
+    @Override
     public boolean existsByEmail(String email) {
         return repository.existsByEmailIgnoreCase(email);
     }

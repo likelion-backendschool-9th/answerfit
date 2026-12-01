@@ -36,9 +36,7 @@ public class SocialLoginService implements SocialLoginUseCase {
         SocialSignupCommand signup = new SocialSignupCommand(command.provider(), userInfo.providerUserId(),
                 userInfo.email(), userInfo.emailVerified(), userInfo.nickname());
         MemberView member = socialMemberUseCase.findOrSignUp(signup);
-        if (member.isSuspended()) {
-            throw new CustomException(ErrorCode.SUSPENDED, suspendedMessage(member));
-        }
+        SuspendedMembers.reject(member);
         return accessTokenPort.issue(member.id(), member.role());
     }
 
@@ -49,11 +47,5 @@ public class SocialLoginService implements SocialLoginUseCase {
                 .findFirst()
                 .orElseThrow(() -> new CustomException(ErrorCode.SOCIAL_NOT_CONFIGURED,
                         provider.getDisplayName() + " 로그인이 아직 설정되지 않았어요."));
-    }
-
-    private static String suspendedMessage(MemberView member) {
-        String reason = member.suspendedReason();
-        String base = ErrorCode.SUSPENDED.getMessage();
-        return reason == null || reason.isBlank() ? base : base + " 사유: " + reason;
     }
 }
