@@ -1,9 +1,10 @@
 /*
  * 해·달 두 칸의 알약 모양 버튼 하나. 선택 표시(.thumb)가 지금 모드 칸 아래로 미끄러진다.
- * 위치와 아이콘 색은 <html data-theme>으로 정해서, 화면을 처음 그릴 때부터 맞다
+ * 위치와 아이콘 색은 <html data-theme>으로 정해서, 화면을 처음 그릴 때부터 맞다.
+ * 한 칸의 크기는 부르는 쪽이 --theme-option-size로 바꿀 수 있다
  */
 .toggle {
-  --option-size: 2rem;
+  --option-size: var(--theme-option-size, 2rem);
   position: relative;
   display: inline-flex;
   gap: var(--space-px-2);

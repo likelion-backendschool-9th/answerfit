@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
@@ -97,6 +98,12 @@ public class Question {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "revision", nullable = false)
+    private long revision;
+
+    @Column(name = "input_revision", nullable = false)
+    private long inputRevision;
+
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<QuestionKeyword> keywords = new ArrayList<>();
@@ -140,6 +147,8 @@ public class Question {
                 "승인된 질문은 수정할 수 없습니다.");
         validateCategory(major, category);
         Assert.hasText(content, "질문 내용은 필수입니다.");
+        boolean inputChanged = !Objects.equals(this.content, content) || !sameCategory(this.category, category);
+        boolean resubmitted = status == QuestionStatus.REJECTED;
         this.category = category;
         this.content = content;
         if (status == QuestionStatus.REJECTED) {
@@ -147,6 +156,8 @@ public class Question {
             this.reviewedBy = null;
             this.reviewedAt = null;
         }
+        if (inputChanged || resubmitted) revision++;
+        if (inputChanged) inputRevision++;
     }
 
     public void delete() {
@@ -159,10 +170,58 @@ public class Question {
     public void updateByAdmin(Category category, String content, String modelAnswer, String hint) {
         validateCategory(major, category);
         Assert.hasText(content, "질문 내용은 필수입니다.");
+        boolean changed = !sameCategory(this.category, category) || !Objects.equals(this.content, content)
+                || !Objects.equals(this.modelAnswer, modelAnswer) || !Objects.equals(this.hint, hint);
         this.category = category;
         this.content = content;
         this.modelAnswer = modelAnswer;
         this.hint = hint;
+        if (changed) {
+            revision++;
+            inputRevision++;
+        }
+    }
+
+    /** 관리자가 실제로 변경한 답안과 키워드는 진행 중인 생성 결과보다 우선한다. */
+    public void editByAdmin(Category category, String content, String modelAnswer, String hint,
+            List<String> selectedKeywords) {
+        boolean answerChanged = !Objects.equals(this.modelAnswer, modelAnswer);
+        boolean keywordsChanged = !keywords.stream().map(QuestionKeyword::getKeyword).toList().equals(selectedKeywords);
+        if (!answerChanged && !keywordsChanged && sameCategory(this.category, category)
+                && Objects.equals(this.content, content) && Objects.equals(this.hint, hint)) {
+            return;
+        }
+
+        validateCategory(major, category);
+        Assert.hasText(content, "질문 내용은 필수입니다.");
+        this.category = category;
+        this.content = content;
+        this.modelAnswer = modelAnswer;
+        this.hint = hint;
+        if (keywordsChanged) {
+            replaceKeywords(selectedKeywords);
+        }
+        if (answerChanged) {
+            modelAnswerStatus = source == QuestionSource.ADMIN ? null : ModelAnswerStatus.DONE;
+        } else if (modelAnswerStatus == ModelAnswerStatus.PENDING) {
+            modelAnswerStatus = ModelAnswerStatus.FAILED;
+        }
+        revision++;
+        inputRevision++;
+    }
+
+    public void restoreByAdmin() {
+        Assert.state(status == QuestionStatus.HIDDEN, "숨긴 질문만 재공개할 수 있습니다.");
+        status = QuestionStatus.APPROVED;
+        revision++;
+    }
+
+    public void startRegeneration() {
+        Assert.state(status == QuestionStatus.APPROVED || status == QuestionStatus.HIDDEN, "문제은행의 질문만 재생성할 수 있습니다.");
+        Assert.state(modelAnswerStatus != ModelAnswerStatus.PENDING, "이미 생성 중입니다.");
+        modelAnswerStatus = ModelAnswerStatus.PENDING;
+        revision++;
+        inputRevision++;
     }
 
     // 관리자 문제 은행 CRUD·신고 처리: 상태와 무관하게 삭제
@@ -178,6 +237,8 @@ public class Question {
         this.reviewedBy = adminId;
         this.reviewedAt = Instant.now();
         this.modelAnswerStatus = ModelAnswerStatus.PENDING;
+        revision++;
+        inputRevision++;
     }
 
     // 반려 사유는 QuestionModeration(REJECT)에 기록한다.
@@ -187,12 +248,14 @@ public class Question {
         this.status = QuestionStatus.REJECTED;
         this.reviewedBy = adminId;
         this.reviewedAt = Instant.now();
+        revision++;
     }
 
     // 신고 조치 사유는 QuestionModeration(REPORT)에 기록한다.
     public void hide() {
         Assert.state(status == QuestionStatus.APPROVED, "승인된 질문만 숨길 수 있습니다.");
         this.status = QuestionStatus.HIDDEN;
+        revision++;
     }
 
     public void completeModelAnswer(String modelAnswer) {
@@ -201,35 +264,71 @@ public class Question {
         Assert.hasText(modelAnswer, "모범답안은 필수입니다.");
         this.modelAnswer = modelAnswer;
         this.modelAnswerStatus = ModelAnswerStatus.DONE;
+        revision++;
+    }
+
+    public void completeGeneratedAnswer(String modelAnswer, List<String> generatedKeywords) {
+        Assert.state(modelAnswerStatus == ModelAnswerStatus.PENDING, "모범답안 생성 중인 질문이 아닙니다.");
+        completeModelAnswer(modelAnswer);
+        replaceKeywords(generatedKeywords);
     }
 
     public void failModelAnswer() {
         Assert.state(modelAnswerStatus == ModelAnswerStatus.PENDING, "모범답안 생성 중인 질문이 아닙니다.");
         this.modelAnswerStatus = ModelAnswerStatus.FAILED;
+        revision++;
     }
 
     // FAILED 후 재생성 요청
     public void retryModelAnswer() {
         Assert.state(modelAnswerStatus == ModelAnswerStatus.FAILED, "모범답안 생성에 실패한 질문만 재시도할 수 있습니다.");
         this.modelAnswerStatus = ModelAnswerStatus.PENDING;
+        revision++;
+        inputRevision++;
     }
 
     public void addKeyword(String keyword) {
         Assert.isTrue(keywords.stream().noneMatch(k -> k.getKeyword().equals(keyword)), "이미 등록된 키워드입니다.");
         keywords.add(new QuestionKeyword(this, keyword, keywords.size()));
+        if (id != null) {
+            revision++;
+            inputRevision++;
+        }
     }
 
     public void removeKeyword(String keyword) {
-        keywords.removeIf(k -> k.getKeyword().equals(keyword));
+        if (keywords.removeIf(k -> k.getKeyword().equals(keyword)) && id != null) {
+            revision++;
+            inputRevision++;
+        }
     }
 
     public List<QuestionKeyword> getKeywords() {
         return Collections.unmodifiableList(keywords);
     }
 
+    private void replaceKeywords(List<String> values) {
+        keywords.removeIf(keyword -> !values.contains(keyword.getKeyword()));
+        for (int index = 0; index < values.size(); index++) {
+            String value = values.get(index);
+            QuestionKeyword existing = keywords.stream().filter(keyword -> keyword.getKeyword().equals(value))
+                    .findFirst().orElse(null);
+            if (existing == null) keywords.add(new QuestionKeyword(this, value, index));
+            else existing.moveTo(index);
+        }
+        keywords.sort(java.util.Comparator.comparingInt(QuestionKeyword::getSortOrder));
+    }
+
     private void markDeleted() {
         Assert.state(deletedAt == null, "이미 삭제된 질문입니다.");
         this.deletedAt = Instant.now();
+        revision++;
+        inputRevision++;
+    }
+
+    private static boolean sameCategory(Category left, Category right) {
+        if (left == right) return true;
+        return left != null && right != null && left.getId() != null && left.getId().equals(right.getId());
     }
 
     private static void validateCategory(QuestionMajor major, Category category) {

@@ -40,7 +40,7 @@ public class QuestionModeration {
     @Column(name = "moderation_type", nullable = false, length = 20)
     private ModerationType moderationType;
 
-    @Column(name = "reason", nullable = false, length = 500)
+    @Column(name = "reason", nullable = false, length = 600)
     private String reason;
 
     @Column(name = "moderator_id", nullable = false)

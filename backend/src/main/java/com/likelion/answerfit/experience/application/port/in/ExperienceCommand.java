@@ -16,6 +16,6 @@ public record ExperienceCommand(
 ) {
 
     /** 역량 행. id가 null이면 새 행이다 */
-    public record Detail(Long id, List<String> tags, String content, String performance) {
+    public record Detail(Long id, List<String> keywords, String content, String performance) {
     }
 }

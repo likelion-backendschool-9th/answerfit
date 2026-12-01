@@ -206,6 +206,36 @@ class AdminQuestionSecurityIntegrationTest {
                 .andExpect(jsonPath("$.success").doesNotExist());
     }
 
+    @Test
+    void 실제_관리자_경로는_일반_회원에게_데이터를_노출하지_않고_미설정_AI는_503이다() throws Exception {
+        User member = user("actual-user", Role.USER);
+        User admin = user("actual-admin", Role.ADMIN);
+        String memberToken = tokenService.issue(member.getId(), member.getRole());
+        String adminToken = tokenService.issue(admin.getId(), admin.getRole());
+        String authorization = "Bearer " + adminToken;
+
+        mockMvc.perform(get("/api/v1/admin/questions").header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.data").isEmpty());
+        var response = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/admin/questions")
+                        .header(HttpHeaders.AUTHORIZATION, authorization).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"major":"PERSONALITY","content":"AI 미설정 상태를 검증하는 관리자 질문입니다.",
+                                "modelAnswer":"수동 답안을 유지합니다.","keywords":[]}
+                                """))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String detailPath = java.net.URI.create(java.util.Objects.requireNonNull(response.getHeader("Location")))
+                .getRawQuery();
+        String id = detailPath.substring("questionId=".length());
+        mockMvc.perform(MockMvcRequestBuilders.patch("/api/v1/admin/questions/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, authorization).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"REGENERATE_ANSWER\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.QUESTION_AI_NOT_CONFIGURED.getCode()));
+        mockMvc.perform(get("/api/v1/admin/questions").param("questionId", id).header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].revision").value("0"))
+                .andExpect(jsonPath("$.data.items[0].modelAnswerStatus").isEmpty());
+    }
+
     private void assertDenied(Endpoint endpoint, String token, ErrorCode errorCode) throws Exception {
         MockHttpServletRequestBuilder request = endpoint.request();
         if (token != null) request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
@@ -281,7 +311,7 @@ class AdminQuestionSecurityIntegrationTest {
         }
 
         MockHttpServletRequestBuilder request() {
-            return MockMvcRequestBuilders.request(method, path);
+            return MockMvcRequestBuilders.request(method, path).header("X-Admin-Test-Probe", "true");
         }
     }
 
@@ -290,37 +320,37 @@ class AdminQuestionSecurityIntegrationTest {
     @RestController
     static class ProbeController {
 
-        @GetMapping("/api/v1/admin/questions")
+        @GetMapping(path = "/api/v1/admin/questions", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> list(Principal principal) {
             return probe(principal);
         }
 
-        @PostMapping("/api/v1/admin/questions")
+        @PostMapping(path = "/api/v1/admin/questions", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> create(Principal principal) {
             return probe(principal);
         }
 
-        @PatchMapping("/api/v1/admin/questions/{questionId}")
+        @PatchMapping(path = "/api/v1/admin/questions/{questionId}", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> update(Principal principal) {
             return probe(principal);
         }
 
-        @DeleteMapping("/api/v1/admin/questions/{questionId}")
+        @DeleteMapping(path = "/api/v1/admin/questions/{questionId}", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> delete(Principal principal) {
             return probe(principal);
         }
 
-        @PatchMapping("/api/v1/admin/questions/{questionId}/review")
+        @PatchMapping(path = "/api/v1/admin/questions/{questionId}/review", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> review(Principal principal) {
             return probe(principal);
         }
 
-        @GetMapping("/api/v1/admin/question-reports")
+        @GetMapping(path = "/api/v1/admin/question-reports", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> reports(Principal principal) {
             return probe(principal);
         }
 
-        @PatchMapping("/api/v1/admin/question-reports/{reportId}")
+        @PatchMapping(path = "/api/v1/admin/question-reports/{reportId}", headers = "X-Admin-Test-Probe=true")
         ApiResponse<Map<String, String>> handleReport(Principal principal) {
             return probe(principal);
         }

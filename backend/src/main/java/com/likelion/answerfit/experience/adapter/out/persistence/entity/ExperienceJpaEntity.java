@@ -16,6 +16,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -30,7 +31,10 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
-@Table(name = "experiences", indexes = @Index(name = "idx_experiences_users_id", columnList = "users_id"))
+@Table(
+        name = "experiences",
+        indexes = @Index(name = "idx_experiences_users_id", columnList = "users_id"),
+        uniqueConstraints = @UniqueConstraint(name = "uk_experiences_users_id_idempotency_key", columnNames = {"users_id", "idempotency_key"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ExperienceJpaEntity {
 
@@ -61,6 +65,10 @@ public class ExperienceJpaEntity {
     @Column(name = "my_position", length = 100)
     private String myPosition;
 
+    /** 만들기 요청의 Idempotency-Key. 응답을 잃고 다시 보낸 요청이 경험을 또 만들지 않게 한다 */
+    @Column(name = "idempotency_key", length = 64, updatable = false)
+    private String idempotencyKey;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -73,9 +81,10 @@ public class ExperienceJpaEntity {
     @OrderBy("id")
     private List<ExperienceDetailJpaEntity> details = new ArrayList<>();
 
-    public static ExperienceJpaEntity from(Experience experience) {
+    public static ExperienceJpaEntity from(Experience experience, String idempotencyKey) {
         ExperienceJpaEntity entity = new ExperienceJpaEntity();
         entity.userId = experience.getUserId();
+        entity.idempotencyKey = idempotencyKey;
         entity.apply(experience);
         return entity;
     }

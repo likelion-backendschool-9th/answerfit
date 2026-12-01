@@ -6,12 +6,12 @@ import { Chip } from "@/components/ui/Chip/Chip";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
 import { TextField } from "@/components/ui/TextField/TextField";
-import { ACTIVITY_LABEL, emptyExperience, emptyStory, experienceError, isCustomTag, LONG_MAX, newId, SHORT_MAX, STORIES_MAX, TITLE_MAX, titleError, toExperience } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, emptyExperience, emptyStory, experienceError, isCustomKeyword, LONG_MAX, newId, SHORT_MAX, STORIES_MAX, TITLE_MAX, titleError, toExperience } from "@/features/experience/rules";
 import { saveExperience } from "@/features/experience/saver";
 import type { ActivityType, Experience, Story } from "@/features/experience/types";
 import { PeriodPicker } from "../PeriodPicker/PeriodPicker";
 import { RemoveDialog } from "../RemoveDialog/RemoveDialog";
-import { TagPicker } from "../TagPicker/TagPicker";
+import { KeywordPicker } from "../KeywordPicker/KeywordPicker";
 import styles from "./ExperienceForm.module.css";
 
 /** 입력이 멈추고 이만큼 지나면 저장한다. 글자마다 저장 요청을 보내지 않기 위해서다 */
@@ -217,22 +217,22 @@ function SaveIcon({ state, onRetry }: { state: SaveState; onRetry: () => void })
 
 type StoryProps = { story: Story; index: number; custom: string[]; removable: boolean; onChange: (patch: Partial<Story>) => void; onRemove: () => void };
 
-/** 역량 행 하나. 태그 선택기는 길어서 접어 둔다 */
+/** 역량 행 하나. 키워드 선택기는 길어서 접어 둔다 */
 function StoryFields({ story, index, custom, removable, onChange, onRemove }: StoryProps) {
   const id = useId();
   return (
     <li className={styles.story}>
       <div className={styles.storyHead}>
         <span className={styles.storyNumber}>역량 {index + 1}</span>
-        <span className={styles.storyTags}>
-          {story.tags.length > 0 ? (
-            story.tags.map((tag) => (
-              <Chip key={tag} size="sm" dashed={isCustomTag(tag)}>
-                {tag}
+        <span className={styles.storyKeywords}>
+          {story.keywords.length > 0 ? (
+            story.keywords.map((keyword) => (
+              <Chip key={keyword} size="sm" dashed={isCustomKeyword(keyword)}>
+                {keyword}
               </Chip>
             ))
           ) : (
-            <span className={styles.hint}>아직 역량 태그가 없어요</span>
+            <span className={styles.hint}>아직 역량 키워드가 없어요</span>
           )}
         </span>
         {removable && (
@@ -242,8 +242,8 @@ function StoryFields({ story, index, custom, removable, onChange, onRemove }: St
         )}
       </div>
       <details className={styles.picker}>
-        <summary>역량 태그 고르기</summary>
-        <TagPicker value={story.tags} custom={custom} onChange={(tags) => onChange({ tags })} />
+        <summary>역량 키워드 고르기</summary>
+        <KeywordPicker value={story.keywords} custom={custom} onChange={(keywords) => onChange({ keywords })} />
       </details>
       <div className={styles.field}>
         <label htmlFor={`${id}-content`} className={styles.label}>

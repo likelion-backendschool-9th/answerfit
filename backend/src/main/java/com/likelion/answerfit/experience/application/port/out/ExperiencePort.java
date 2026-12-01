@@ -11,8 +11,13 @@ public interface ExperiencePort {
 
     Optional<Experience> findByIdAndUserId(Long experienceId, Long userId);
 
-    /** 저장하고 서버가 만든 ID가 붙은 경험을 돌려준다 */
-    Experience save(Experience experience);
+    Optional<Experience> findByIdempotencyKey(Long userId, String idempotencyKey);
+
+    /** 새 경험을 만들고 서버가 만든 ID가 붙은 경험을 돌려준다. idempotencyKey는 없으면 null이다 */
+    Experience create(Experience experience, String idempotencyKey);
+
+    /** 있는 경험을 고치고 새 역량 행에 ID가 붙은 경험을 돌려준다 */
+    Experience update(Experience experience);
 
     void delete(Experience experience);
 }

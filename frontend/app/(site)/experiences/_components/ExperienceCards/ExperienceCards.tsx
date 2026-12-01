@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Chip } from "@/components/ui/Chip/Chip";
-import { ACTIVITY_LABEL, formatPeriod, isCustomTag } from "@/features/experience/rules";
+import { ACTIVITY_LABEL, formatPeriod, isCustomKeyword } from "@/features/experience/rules";
 import { addressId } from "@/features/experience/saver";
 import type { Experience } from "@/features/experience/types";
 import styles from "./ExperienceCards.module.css";
 
-/** 모바일에서 표 대신 보인다. 역량 행마다 태그와 성과를 한 줄씩 보여 준다. items가 null이면 불러오는 중이다 */
+/** 모바일에서 표 대신 보인다. 역량 행마다 키워드와 성과를 한 줄씩 보여 준다. items가 null이면 불러오는 중이다 */
 export function ExperienceCards({ items }: { items: Experience[] | null }) {
   if (items === null) {
     return (
@@ -34,11 +34,11 @@ export function ExperienceCards({ items }: { items: Experience[] | null }) {
             <span className={styles.stories}>
               {item.stories.map((story) => (
                 <span key={story.id} className={styles.story}>
-                  <span className={styles.tags}>
-                    {story.tags.length > 0 ? (
-                      story.tags.map((tag) => (
-                        <Chip key={tag} size="sm" dashed={isCustomTag(tag)}>
-                          {tag}
+                  <span className={styles.keywords}>
+                    {story.keywords.length > 0 ? (
+                      story.keywords.map((keyword) => (
+                        <Chip key={keyword} size="sm" dashed={isCustomKeyword(keyword)}>
+                          {keyword}
                         </Chip>
                       ))
                     ) : (

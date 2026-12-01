@@ -18,8 +18,8 @@ class ExperienceTest {
         return new Profile(title, ActivityType.CONTEST, startedOn, endedOn, " 학교 ", null);
     }
 
-    private static ExperienceDetail newDetail(String... tags) {
-        return ExperienceDetail.of(null, List.of(tags), "내용", "성과");
+    private static ExperienceDetail newDetail(String... keywords) {
+        return ExperienceDetail.of(null, List.of(keywords), "내용", "성과");
     }
 
     private static Experience saved() {
@@ -35,7 +35,7 @@ class ExperienceTest {
         assertThat(experience.getProfile().title()).isEqualTo("공모전");
         assertThat(experience.getProfile().organization()).isEqualTo("학교");
         assertThat(experience.getProfile().role()).isEmpty();
-        assertThat(experience.getDetails().get(0).getTags()).containsExactly("협업", "분석력");
+        assertThat(experience.getDetails().get(0).getKeywords()).containsExactly("협업", "분석력");
         assertThat(experience.isOwnedBy(7L)).isTrue();
         assertThat(experience.isOwnedBy(8L)).isFalse();
     }
@@ -68,8 +68,8 @@ class ExperienceTest {
     }
 
     @Test
-    void 태그는_20개_태그마다_20자까지_글은_5000자까지다() {
-        List<String> many = java.util.stream.IntStream.range(0, 21).mapToObj(i -> "태그" + i).toList();
+    void 키워드는_20개_키워드마다_20자까지_글은_5000자까지다() {
+        List<String> many = java.util.stream.IntStream.range(0, 21).mapToObj(i -> "키워드" + i).toList();
         assertThatThrownBy(() -> newDetail(many.toArray(String[]::new))).isInstanceOf(InvalidExperienceException.class);
         assertThatThrownBy(() -> newDetail("가".repeat(21))).isInstanceOf(InvalidExperienceException.class);
         assertThatThrownBy(() -> ExperienceDetail.of(null, List.of(), "가".repeat(5001), "")).isInstanceOf(InvalidExperienceException.class);
@@ -86,7 +86,7 @@ class ExperienceTest {
 
         assertThat(experience.getProfile().title()).isEqualTo("공모전 본선");
         assertThat(experience.getDetails()).extracting(ExperienceDetail::getId).containsExactly(11L, null);
-        assertThat(experience.getDetails().get(0).getTags()).containsExactly("분석력", "협업");
+        assertThat(experience.getDetails().get(0).getKeywords()).containsExactly("분석력", "협업");
         assertThat(experience.getDetails().get(0).getPerformance()).isEqualTo("최우수상");
     }
 

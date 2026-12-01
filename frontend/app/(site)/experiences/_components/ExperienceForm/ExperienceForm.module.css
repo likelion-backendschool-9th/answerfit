@@ -124,7 +124,7 @@
   font-weight: 700;
 }
 
-.storyTags {
+.storyKeywords {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -174,7 +174,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  /* 선택 상자는 글자만큼, 태그·글상자는 너비를 채운다 */
+  /* 선택 상자는 글자만큼, 키워드·글상자는 너비를 채운다 */
   align-items: flex-start;
 }
 

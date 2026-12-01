@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PATHS } from "@/app/_lib/paths";
-import { addressId } from "@/features/experience/saver";
+import { addressId, unconfirmed } from "@/features/experience/saver";
 import type { Experience } from "@/features/experience/types";
 import { ExperienceForm } from "../ExperienceForm/ExperienceForm";
 
@@ -17,6 +17,7 @@ export function ExperienceDetail({ id, experience, custom }: Props) {
   useEffect(() => {
     if (moved) router.replace(PATHS.experience(moved));
   }, [moved, router]);
+  const [initial] = useState(() => experience ?? unconfirmed(id));
   if (moved) return null;
-  return <ExperienceForm draftId={id} experience={experience} custom={custom} heading="h1" onRemoved={() => router.replace(PATHS.experiences)} />;
+  return <ExperienceForm draftId={id} experience={initial} custom={custom} heading="h1" onRemoved={() => router.replace(PATHS.experiences)} />;
 }
