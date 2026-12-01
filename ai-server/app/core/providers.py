@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import SecretStr
 
@@ -31,13 +32,19 @@ class LLMTask(StrEnum):
     EXPERIENCE_FIT = "experience_fit"
 
 
+Effort = Literal["none", "low", "medium", "high"]
+
+
 @dataclass(frozen=True)
 class ModelSpec:
-    """temperature가 None이면 파라미터를 보내지 않는다."""
+    """effort는 생각의 깊이다. 생각도 max_output_tokens와 timeout_s를 함께 쓴다.
+
+    두 제공자의 지금 모델은 temperature를 받지 않아 두지 않는다. none은 OpenAI만 받는다.
+    """
 
     provider: LLMProvider
     model: str
-    temperature: float | None
+    effort: Effort
     max_output_tokens: int
     timeout_s: float
 
@@ -50,19 +57,22 @@ class EmbeddingSpec:
 
 MODEL_NOT_SET = "<SET_ME>"
 
-# TODO: 모델 미정(기획서 5장). 팀이 정한 모델 ID를 넣는다. 남아 있으면 서버가 뜨지 않는다.
-# TODO: TURN_CHECK·THREAD_EVALUATION 밖의 토큰·타임아웃은 계획서에 값이 없어 임시로 두었다. 실측 후 정한다.
-# Anthropic은 temperature를 받지 않으므로 None으로 둔다.
+_GPT = "gpt-6-sol"
+_SONNET = "claude-sonnet-5-5"
+_HAIKU = "claude-haiku-5-5"
+
+# 점수와 질문을 정하는 분석은 고가형(GPT-6 Sol, Sonnet), 추출·진행 점검·문장 쓰기는 저가형(Haiku)이 맡는다.
+# TODO: 토큰·타임아웃은 실측 전 값이다. 특히 CS 턴 판정이 8초 안에 끝나는지 먼저 잰다.
 TASK_MODELS: Mapping[LLMTask, ModelSpec] = {
-    LLMTask.COMPETENCY_EXTRACTION: ModelSpec(LLMProvider.OPENAI, MODEL_NOT_SET, 0, 3000, 60),
-    LLMTask.EXP_QUESTION_GENERATION: ModelSpec(LLMProvider.OPENAI, MODEL_NOT_SET, 0.3, 3000, 60),
-    LLMTask.TURN_CHECK: ModelSpec(LLMProvider.OPENAI, MODEL_NOT_SET, 0, 800, 8),
-    LLMTask.CS_TURN_EVALUATION: ModelSpec(LLMProvider.OPENAI, MODEL_NOT_SET, 0, 800, 8),
-    LLMTask.THREAD_EVALUATION: ModelSpec(LLMProvider.ANTHROPIC, MODEL_NOT_SET, None, 3000, 60),
-    LLMTask.CS_FEEDBACK: ModelSpec(LLMProvider.OPENAI, MODEL_NOT_SET, 0, 3000, 60),
-    LLMTask.EXPERIENCE_FIT: ModelSpec(LLMProvider.OPENAI, MODEL_NOT_SET, 0, 3000, 60),
+    LLMTask.COMPETENCY_EXTRACTION: ModelSpec(LLMProvider.ANTHROPIC, _HAIKU, "low", 5000, 60),
+    LLMTask.EXP_QUESTION_GENERATION: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "low", 10000, 45),
+    LLMTask.TURN_CHECK: ModelSpec(LLMProvider.ANTHROPIC, _HAIKU, "low", 3000, 8),
+    LLMTask.CS_TURN_EVALUATION: ModelSpec(LLMProvider.OPENAI, _GPT, "none", 2500, 8),
+    LLMTask.THREAD_EVALUATION: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "medium", 12000, 80),
+    LLMTask.CS_FEEDBACK: ModelSpec(LLMProvider.ANTHROPIC, _HAIKU, "medium", 5000, 45),
+    LLMTask.EXPERIENCE_FIT: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "medium", 6000, 60),
 }
-EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, MODEL_NOT_SET)
+EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "text-embedding-3-small")
 
 
 def api_key(settings: Settings, provider: LLMProvider | EmbeddingProvider) -> SecretStr:
@@ -76,9 +86,9 @@ def validate_providers(settings: Settings, task_models: Mapping[LLMTask, ModelSp
     models = {**{task.value: spec.model for task, spec in task_models.items()}, "embedding": embedding.model}
     problems += [f"{name}: 모델 ID 미설정" for name, model in models.items() if not model or model == MODEL_NOT_SET]
     problems += [
-        f"{task}: Anthropic은 temperature를 받지 않는다(None으로 둔다)"
+        f"{task}: Anthropic은 effort none을 받지 않는다"
         for task, spec in task_models.items()
-        if spec.provider is LLMProvider.ANTHROPIC and spec.temperature is not None
+        if spec.provider is LLMProvider.ANTHROPIC and spec.effort == "none"
     ]
     providers: dict[str, LLMProvider | EmbeddingProvider] = {s.provider.value: s.provider for s in task_models.values()}
     providers[embedding.provider.value] = embedding.provider

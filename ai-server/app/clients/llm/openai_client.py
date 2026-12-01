@@ -5,7 +5,7 @@ import time
 
 import httpx2
 import openai
-from openai import AsyncOpenAI, omit
+from openai import AsyncOpenAI
 
 from app.clients.llm.base import (
     LLMResult,
@@ -42,7 +42,7 @@ class OpenAIClient:
                         },
                     },
                     max_completion_tokens=spec.max_output_tokens,
-                    temperature=omit if spec.temperature is None else spec.temperature,
+                    reasoning_effort=spec.effort,
                 )
         except (TimeoutError, openai.APITimeoutError) as exc:
             raise timeout_error() from exc

@@ -26,7 +26,8 @@ class AnthropicClient:
         self._client = AsyncAnthropic(api_key=api_key, max_retries=0, http_client=http_client)
 
     async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult:
-        """temperature는 API가 받지 않아 보내지 않는다. 시작 시 validate_providers가 None인지 확인한다."""
+        # 시작 시 validate_providers가 막는다.
+        assert spec.effort != "none"
         started = time.monotonic()
         try:
             # SDK timeout은 구간별 제한이라 전체 시간은 asyncio.timeout으로 막는다.
@@ -36,7 +37,10 @@ class AnthropicClient:
                     max_tokens=spec.max_output_tokens,
                     system=system,
                     messages=[{"role": "user", "content": user}],
-                    output_config={"format": {"type": "json_schema", "schema": schema["schema"]}},
+                    output_config={
+                        "effort": spec.effort,
+                        "format": {"type": "json_schema", "schema": schema["schema"]},
+                    },
                 )
         except (TimeoutError, anthropic.APITimeoutError) as exc:
             raise timeout_error() from exc

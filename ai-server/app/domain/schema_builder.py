@@ -1,12 +1,73 @@
-"""두 LLM 제공자가 함께 지원하는 JSON Schema 부분집합의 검사."""
+"""두 LLM 제공자가 함께 지원하는 JSON Schema 부분집합의 생성과 검사."""
 
+from collections.abc import Iterable, Mapping
 from typing import Any, TypedDict
+
+from app.enums import AnswerBasis
 
 
 class StrictSchema(TypedDict):
     name: str
     strict: bool
     schema: dict[str, Any]
+
+
+STR: dict[str, Any] = {"type": "string"}
+BOOL: dict[str, Any] = {"type": "boolean"}
+STR_ARRAY: dict[str, Any] = {"type": "array", "items": STR}
+
+
+def enum(values: Iterable[str]) -> dict[str, Any]:
+    return {"type": "string", "enum": [str(value) for value in values]}
+
+
+def strict_object(properties: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(properties),
+        "properties": dict(properties),
+    }
+
+
+def strict_schema(name: str, properties: Mapping[str, Any]) -> StrictSchema:
+    return {"name": name, "strict": True, "schema": strict_object(properties)}
+
+
+def criteria_object(ids: Iterable[str], levels: Iterable[str], *, with_basis: bool = False) -> dict[str, Any]:
+    """준거 ID를 속성 이름으로 고정해 누락과 지어낸 ID를 스키마에서 막는다. 근거를 먼저 쓰게 한다."""
+    basis = {"basis": enum(AnswerBasis)} if with_basis else {}
+    item = strict_object({"evidence": STR, "reasoning": STR, **basis, "observed": enum(levels)})
+    return strict_object({criterion_id: item for criterion_id in ids})
+
+
+def named_levels_object(names: Iterable[str], levels: Iterable[str]) -> dict[str, Any]:
+    """하위능력 이름을 속성 이름으로 고정한다."""
+    item = strict_object({"evidence": STR, "reasoning": STR, "level": enum(levels)})
+    return strict_object({name: item for name in names})
+
+
+def object_to_items(obj: Mapping[str, Mapping[str, Any]], key: str = "id") -> list[dict[str, Any]]:
+    """{ID: {...}}를 [{"id": ID, ...}]로 바꾼다."""
+    return [{key: name, **value} for name, value in obj.items()]
+
+
+def conforms(value: Any, node: Mapping[str, Any]) -> bool:
+    """LLM 출력이 스키마와 맞는지 본다. assert_strict를 통과한 스키마만 다룬다."""
+    match node["type"]:
+        case "object":
+            properties = node["properties"]
+            return (
+                isinstance(value, dict)
+                and set(value) == set(properties)
+                and all(conforms(value[name], child) for name, child in properties.items())
+            )
+        case "array":
+            return isinstance(value, list) and all(conforms(item, node["items"]) for item in value)
+        case "boolean":
+            return isinstance(value, bool)
+        case _:
+            return isinstance(value, str) and ("enum" not in node or value in node["enum"])
 
 
 _ALLOWED_TYPES = {"object", "array", "string", "boolean"}

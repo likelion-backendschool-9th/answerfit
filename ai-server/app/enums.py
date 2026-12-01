@@ -15,6 +15,19 @@ class CompanyType(StrEnum):
     PUBLIC = "PUBLIC"
 
 
+class DocType(StrEnum):
+    COVER_LETTER = "COVER_LETTER"
+    PORTFOLIO = "PORTFOLIO"
+    JOB_DESCRIPTION = "JOB_DESCRIPTION"
+
+
+class ClaimType(StrEnum):
+    """경험 질문의 근거가 된 서류 문장의 성격."""
+
+    TECHNICAL = "TECHNICAL"
+    COLLABORATION = "COLLABORATION"
+
+
 class QuestionKind(StrEnum):
     MAIN = "MAIN"
     FOLLOW_UP = "FOLLOW_UP"
@@ -41,6 +54,14 @@ class FollowUpType(StrEnum):
     SITUATIONAL = "SITUATIONAL"
     DEEPEN = "DEEPEN"
     SUPPLEMENT = "SUPPLEMENT"
+
+
+class AnswerBranch(StrEnum):
+    """CS 답변의 정답 정도. 꼬리질문을 고르는 데 쓴다."""
+
+    CORRECT = "CORRECT"
+    PARTIAL = "PARTIAL"
+    WRONG = "WRONG"
 
 
 class ObservedLevel(StrEnum):

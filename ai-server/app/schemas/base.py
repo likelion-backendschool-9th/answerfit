@@ -1,11 +1,22 @@
-"""요청·응답 모델의 공통 베이스. 외부 JSON은 camelCase, 속성은 snake_case로 둔다."""
+"""요청·응답 모델의 공통 베이스와 함께 쓰는 모델. 외부 JSON은 camelCase, 속성은 snake_case로 둔다."""
+
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 
 class CamelModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    # 검증 오류 메시지로 답변 원문이 로그에 남지 않게 입력값을 숨긴다.
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, hide_input_in_errors=True, allow_inf_nan=False
+    )
+
+
+class RequestIdModel(CamelModel):
+    """Spring이 만든 requestId를 응답에 그대로 돌려준다."""
+
+    request_id: UUID
 
 
 class LlmMeta(CamelModel):

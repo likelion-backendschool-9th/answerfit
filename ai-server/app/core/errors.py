@@ -31,6 +31,7 @@ class ErrorCode(StrEnum):
     STT_FAILED = ("STT_FAILED", 502)
     TTS_FAILED = ("TTS_FAILED", 502)
     EMBEDDING_FAILED = ("EMBEDDING_FAILED", 502)
+    INTERNAL_ERROR = ("INTERNAL_ERROR", 500)
     # 시작 시에만 나므로 HTTP 응답으로 나가지 않는다.
     CONFIG_INVALID = ("CONFIG_INVALID", 500)
 
@@ -72,6 +73,13 @@ async def _handle_validation_error(request: Request, exc: Exception) -> JSONResp
     return await _error_response(request, ErrorCode.INVALID_INPUT, "; ".join(details))
 
 
+async def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    """예상하지 못한 오류도 같은 형식으로 알린다. 이 시점에는 본문을 다시 읽을 수 없어 requestId가 없다."""
+    body = ErrorResponse(code=ErrorCode.INTERNAL_ERROR, message="처리하지 못한 오류가 났다", request_id=None)
+    return JSONResponse(body.model_dump(by_alias=True), status_code=ErrorCode.INTERNAL_ERROR.http_status)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(Exception, _handle_unexpected_error)
