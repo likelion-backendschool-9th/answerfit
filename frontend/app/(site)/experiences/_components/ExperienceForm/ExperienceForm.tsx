@@ -180,7 +180,7 @@ export function ExperienceForm({ experience, draftId, custom, onSave = saveExper
       </div>
       {onRemoved && (
         <RemoveDialog
-          id={removing ? draft.id : null}
+          ids={removing ? [draft.id] : []}
           onClose={() => setRemoving(false)}
           onRemoved={() => {
             removed.current = true;

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button/Button";
+import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Chip } from "@/components/ui/Chip/Chip";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { ACTIVITY_LABEL, formatPeriod, isCustomKeyword, LONG_MAX, periodError, SHORT_MAX, TITLE_MAX } from "@/features/experience/rules";
@@ -39,7 +40,7 @@ const DEFAULT_WIDTHS = Object.fromEntries(COLUMNS.flatMap(({ key, width }) => (w
 const COLUMN_MIN = 64;
 const COLUMN_MAX = 720;
 /** 행 번호 열과 행 버튼 열의 폭. 활동 내용 열은 CONTENT_MIN보다 좁아지지 않는다 */
-const NUMBER_WIDTH = 48;
+const NUMBER_WIDTH = 72;
 const ACTIONS_WIDTH = 72;
 const CONTENT_MIN = 320;
 /** 표 안에서 바로 적는 칸과 그 글자 수. 나머지 칸은 누르면 팝오버가 열린다 */
@@ -94,6 +95,12 @@ type Props = {
   /** storyId는 역량 열을 고쳤을 때만 있다(셀 상태를 역량마다 띄운다) */
   onChange: (expId: string, column: Column, patch: Patch, storyId?: string) => void;
   onRetry: (key: string) => void;
+  selection: {
+    selectableIds: ReadonlySet<string>;
+    selectedIds: ReadonlySet<string>;
+    onSelect: (id: string, checked: boolean) => void;
+    onSelectAll: (checked: boolean) => void;
+  };
   onOpen: (expId: string) => void;
   /** 경험 아래에 빈 역량 줄을 더한다 */
   onAddStory: (expId: string) => void;
@@ -103,7 +110,7 @@ type Props = {
 };
 
 /** 엑셀처럼 셀을 골라 고치는 표. 경험 하나가 번호 하나이고, 역량을 나눠 쓰면 역량 열만 줄이 나뉜다 */
-export function ExperienceTable({ items, rowHeight, status, custom, focus, empty, saveState, onChange, onRetry, onOpen, onAddStory, onDuplicate, onRemove, onAdd }: Props) {
+export function ExperienceTable({ items, rowHeight, status, custom, focus, empty, saveState, selection, onChange, onRetry, onOpen, onAddStory, onDuplicate, onRemove, onAdd }: Props) {
   const table = useRef<HTMLTableElement>(null);
   const [active, setActive] = useState<{ expId: string; storyId: string; col: number } | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -112,6 +119,9 @@ export function ExperienceTable({ items, rowHeight, status, custom, focus, empty
   const [seenFocus, setSeenFocus] = useState<string | null>(null);
   const [widths, setWidths] = useState(DEFAULT_WIDTHS);
   const rows = items ?? [];
+  const { selectableIds, selectedIds, onSelect, onSelectAll } = selection;
+  const allSelected = selectableIds.size > 0 && selectedIds.size === selectableIds.size;
+  const partlySelected = selectedIds.size > 0 && !allSelected;
   const lines: Line[] = rows.flatMap((exp, expIndex) => exp.stories.map((story, storyIndex) => ({ exp, story, storyIndex, first: storyIndex === 0, expIndex })));
   const tableWidth = NUMBER_WIDTH + ACTIONS_WIDTH + CONTENT_MIN + Object.values(widths).reduce((sum, width) => sum + width, 0);
   const resize = (column: Column) => (width: number) => setWidths((current) => ({ ...current, [column]: width }));
@@ -270,7 +280,11 @@ export function ExperienceTable({ items, rowHeight, status, custom, focus, empty
           <thead>
             <tr>
               <th scope="col" className={styles.number}>
-                <span className={styles.hidden}>번호</span>
+                <Checkbox aria-label="표시된 경험 모두 선택" checked={allSelected} disabled={selectableIds.size === 0}
+                  ref={(input) => { if (input) input.indeterminate = partlySelected; }}
+                  onChange={(event) => onSelectAll(event.target.checked)}>
+                  {null}
+                </Checkbox>
               </th>
               {COLUMNS.map(({ key, label }, col) => (
                 <th key={key} scope="col" className={cn(key === "title" && styles.sticky, active?.col === col && activeColumn && styles.current)}>
@@ -336,12 +350,17 @@ export function ExperienceTable({ items, rowHeight, status, custom, focus, empty
                           </span>
                         </span>
                       )}
-                      {expIndex + 1}
+                      {selectableIds.has(exp.id) ? (
+                        <Checkbox aria-label={`${name} ${expIndex + 1}행 선택`} checked={selectedIds.has(exp.id)}
+                          onChange={(event) => onSelect(exp.id, event.target.checked)}>
+                          {expIndex + 1}
+                        </Checkbox>
+                      ) : expIndex + 1}
                     </td>
                   )}
                   {COLUMNS.map(({ key, label, story: perStory }, col) => {
                     if (!exists(index, col)) return null;
-                    const isActive = active ? index === activeLine && active.col === col : index === 0 && col === 0;
+                    const isActive = active && activeLine >= 0 ? index === activeLine && active.col === col : index === 0 && col === 0;
                     const isEditing = editing?.expId === exp.id && editing.column === key && (!perStory || editing.storyId === story.id);
                     const stateKey = cellKey(exp.id, key, perStory ? story.id : undefined);
                     const state = status[stateKey];
