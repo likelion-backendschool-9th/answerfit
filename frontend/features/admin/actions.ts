@@ -3,8 +3,8 @@
 import { refresh } from "next/cache";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { approve, generateAnswer, reject, release, removeBank, saveBank, settleReport, suspend } from "./api";
-import { cleanDraft, draftErrors, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
+import { approve, changeDailyLimit, generateAnswer, reject, release, removeBank, saveBank, settleReport, suspend } from "./api";
+import { cleanDraft, draftErrors, readDailyLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
 import type { ActionResult, QuestionDraft, ReportStatus } from "./types";
 
 function messageOf(error: unknown) {
@@ -68,4 +68,11 @@ export async function suspendAction(id: string, period: string, rawReason: strin
 
 export async function releaseAction(id: string): Promise<ActionResult> {
   return attempt(() => release(id), "정지된 회원이 아니에요.");
+}
+
+/** raw가 비어 있으면 기본값으로 돌린다 */
+export async function changeDailyLimitAction(id: string, raw: string): Promise<ActionResult> {
+  const read = readDailyLimit(raw);
+  if ("error" in read) return { error: read.error };
+  return attempt(() => changeDailyLimit(id, read.value), "회원을 찾지 못했어요.");
 }
