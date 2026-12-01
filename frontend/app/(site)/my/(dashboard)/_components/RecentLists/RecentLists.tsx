@@ -22,7 +22,7 @@ export function RecentLists({ records, liked }: { records: InterviewRecord[]; li
                     {RECORD_LABEL[type]} · {MODE_SHORT[mode]} · {count}문항
                   </span>
                 </span>
-                <span className={cn(styles.score, score >= 80 && styles.good)}>{score}</span>
+                <span className={cn(styles.score, score >= 80 && styles.good)}>{score}점</span>
                 <Icon name="chevron" size={16} />
               </Link>
             </li>
