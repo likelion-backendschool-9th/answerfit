@@ -1,0 +1,55 @@
+"""LLM 클라이언트 계약과 두 제공자가 함께 쓰는 오류 변환."""
+
+import json
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from app.core.errors import AppError, ErrorCode
+from app.core.providers import ModelSpec
+from app.domain.schema_builder import StrictSchema
+
+
+@dataclass(frozen=True)
+class LLMResult:
+    data: dict[str, Any]
+    model: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+
+
+class LLMClient(Protocol):
+    async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult: ...
+
+    async def aclose(self) -> None: ...
+
+
+def timeout_error() -> AppError:
+    return AppError(ErrorCode.LLM_TIMEOUT, "LLM 응답 시간이 초과되었다")
+
+
+def connection_error() -> AppError:
+    return AppError(ErrorCode.LLM_UPSTREAM_ERROR, "LLM 제공자에 연결하지 못했다", retryable=True)
+
+
+def status_error(status: int) -> AppError:
+    retryable = status == 429 or status >= 500
+    return AppError(ErrorCode.LLM_UPSTREAM_ERROR, f"LLM 제공자 오류(HTTP {status})", retryable=retryable)
+
+
+def invalid_response_error() -> AppError:
+    return AppError(ErrorCode.LLM_UPSTREAM_ERROR, "LLM 제공자의 응답을 읽지 못했다")
+
+
+def schema_violation(reason: str) -> AppError:
+    return AppError(ErrorCode.LLM_SCHEMA_VIOLATION, reason, retryable=True)
+
+
+def parse_json_object(text: str | None) -> dict[str, Any]:
+    try:
+        data = json.loads(text or "")
+    except ValueError as exc:
+        raise schema_violation("LLM 출력이 JSON이 아니다") from exc
+    if not isinstance(data, dict):
+        raise schema_violation("LLM 출력이 JSON 객체가 아니다")
+    return data
