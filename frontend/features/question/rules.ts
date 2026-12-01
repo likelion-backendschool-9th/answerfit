@@ -99,6 +99,10 @@ const SIMILAR_AT = 0.35;
 const ENOUGH_PIECES = 4;
 
 export const SIMILAR_CANDIDATE_LIMIT = 20;
+/** 키워드 하나에 보여 줄 관련 질문 수 */
+export const RELATED_LIMIT = 3;
+/** 검색어의 최대 글자 수 */
+export const KEYWORD_MAX = 100;
 
 /** 기존 부분 검색으로 후보를 좁힌 뒤 전체 질문의 유사도를 비교한다. */
 export function similarityKeyword(text: string): string | null {

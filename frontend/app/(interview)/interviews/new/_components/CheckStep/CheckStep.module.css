@@ -45,7 +45,7 @@
   color: var(--color-dark-success);
 }
 
-/* 카메라를 쓸 수 없으면 사람 모양 대신 검은 화면에 안내를 띄운다 */
+/* 카메라 화면이 없으면 검은 화면에 안내를 띄운다 */
 .noCamera {
   display: flex;
   flex-direction: column;
