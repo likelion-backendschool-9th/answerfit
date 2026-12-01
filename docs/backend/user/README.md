@@ -14,6 +14,7 @@
 | [#51](https://github.com/likelion-backendschool-9th/answerfit/issues/51) | user·auth를 헥사고날 구조로 옮기기 | 이 문서의 [구조](#구조) |
 | [#61](https://github.com/likelion-backendschool-9th/answerfit/issues/61) | 프로필·비밀번호 변경 | [profile.md](profile.md) |
 | [#63](https://github.com/likelion-backendschool-9th/answerfit/issues/63) | 이메일 로그인 | [local-login.md](local-login.md) |
+| [#69](https://github.com/likelion-backendschool-9th/answerfit/issues/69) | 임시 관리자 로그인 (운영 배포 전 삭제) | [dev-admin-login.md](dev-admin-login.md) |
 
 ## 정한 것
 
@@ -82,4 +83,5 @@ auth/
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
 - [ ] 탈퇴한 회원이 같은 소셜 계정으로 다시 가입할 때. `(provider, provider_user_id)` 유일 조건이 탈퇴 회원의 기록에도 걸린다. 지금은 "탈퇴한 계정"으로 안내하고 막는다.
 - [ ] 계정 설정의 소셜 계정 연결·해제
+- [ ] **운영 배포 전 임시 관리자 로그인(#69) 삭제.** 누구나 관리자가 된다. 첫 관리자를 정하는 운영 방식(예: DB에서 직접 지정)도 그때 정한다
 - [ ] application 계층이 `global`의 `CustomException`·`ErrorCode`(HTTP 상태 포함)에 의존한다. `global`을 정리할 때 도메인 예외와 HTTP 변환을 나눌지 같이 본다. (#51 리뷰)
