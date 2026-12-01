@@ -1,0 +1,171 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/experience/thread-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "hasJobDescription": true,
+    "thread": {
+      "mainQuestionId": 101,
+      "intent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U2"
+        ],
+        "targetCriteriaIds": [
+          "U2-C1",
+          "U2-C2",
+          "U2-C3",
+          "U2-C4"
+        ]
+      },
+      "turns": [
+        {
+          "questionId": 101,
+          "kind": "MAIN",
+          "text": "주문 조회가 느려진 원인을 어떻게 찾으셨나요?",
+          "answerText": "p95가 3초까지 늘어서 슬로우 쿼리 로그를 확인했습니다. N+1이 원인이어서 fetch join으로 바꿨고 0.4초로 줄었습니다.",
+          "precheck": "VALID",
+          "probeId": null
+        },
+        {
+          "questionId": 104,
+          "kind": "FOLLOW_UP",
+          "text": "같은 문제가 다시 생기지 않도록 한 일이 있었나요?",
+          "answerText": "쿼리 수를 검증하는 테스트를 추가했습니다.",
+          "precheck": "VALID",
+          "probeId": "U2-C4"
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "mainQuestionId": 101,
+    "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+    "status": "DONE",
+    "criteria": [
+      {
+        "criterionId": "U2-C1",
+        "unitId": "U2",
+        "observed": "full",
+        "originalObserved": "full",
+        "basis": "ACTUAL",
+        "evidence": "p95가 3초까지 늘어서",
+        "evidenceFlag": null,
+        "reasoning": "답변에 드러남"
+      },
+      {
+        "criterionId": "U2-C2",
+        "unitId": "U2",
+        "observed": "mostly",
+        "originalObserved": "full",
+        "basis": "ACTUAL",
+        "evidence": "로그를 모두 분석했습니다",
+        "evidenceFlag": "not_in_source",
+        "reasoning": "답변에 드러남"
+      },
+      {
+        "criterionId": "U2-C3",
+        "unitId": "U2",
+        "observed": "mostly",
+        "originalObserved": "mostly",
+        "basis": "ACTUAL",
+        "evidence": "0.4초로 줄었습니다",
+        "evidenceFlag": null,
+        "reasoning": "답변에 드러남"
+      },
+      {
+        "criterionId": "U2-C4",
+        "unitId": "U2",
+        "observed": "mostly",
+        "originalObserved": "mostly",
+        "basis": "ACTUAL",
+        "evidence": "쿼리 수를 검증하는 테스트를 추가했습니다",
+        "evidenceFlag": null,
+        "reasoning": "답변에 드러남"
+      },
+      {
+        "criterionId": "U2-C5",
+        "unitId": "U2",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "답변에 드러남"
+      }
+    ],
+    "delivery": [
+      {
+        "name": "두괄식 응답",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "name": "구조화",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "name": "용어 정확성",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      }
+    ],
+    "scores": {
+      "units": [
+        {
+          "unitId": "U2",
+          "ratio": 0.775,
+          "level": "우수",
+          "points": 92.5,
+          "measuredCriteria": 4,
+          "totalCriteria": 5
+        }
+      ],
+      "jobScore": 92.5,
+      "basicScore": 70.0,
+      "totalScore": 89.13,
+      "partial": false,
+      "zeroReason": null
+    },
+    "feedback": {
+      "summary": "원인을 지표와 로그로 확인한 과정이 드러났습니다.",
+      "strengths": [
+        "문제를 응답 시간으로 정의했습니다."
+      ],
+      "improvements": [
+        "원인을 좁힌 순서를 더 자세히 말해 보세요."
+      ],
+      "questionIntent": "원인을 검증하는 과정을 확인하는 질문입니다.",
+      "betterAnswerDirection": "현상, 가설, 검증, 효과 순서로 말해 보세요.",
+      "studyKeywords": [
+        "실행 계획"
+      ],
+      "notVerified": [
+        "사전 대비는 이번 대화에서 확인하지 못했습니다."
+      ]
+    },
+    "blindViolations": [],
+    "warnings": [],
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "exp_thread_evaluation",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}
