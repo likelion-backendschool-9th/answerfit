@@ -13,6 +13,7 @@ from app.core.logging import configure_logging
 from app.core.providers import EMBEDDING, TASK_MODELS, EmbeddingSpec, LLMTask, ModelSpec, validate_providers
 from app.core.settings import Settings, load_settings
 from app.services.llm_runner import LLMRunner
+from app.services.questions.answer_generator import QuestionAnswerGenerator
 
 
 def create_app(
@@ -34,7 +35,8 @@ def create_app(
     # 외부에 열지 않는 서버라 OpenAPI 문서 경로도 닫는다.
     app = FastAPI(title="AnswerFit AI Server", lifespan=lifespan, openapi_url=None)
     app.state.settings = settings
-    app.state.llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
+    llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
+    app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(v1.router)

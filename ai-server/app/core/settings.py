@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
+    # Spring이 30초에 끊으므로 그 전에 끝낸다.
+    question_answer_timeout_s: float = Field(default=28, gt=0)
+
 
 def load_settings() -> Settings:
     try:
