@@ -6,7 +6,7 @@ import { requireMember } from "@/features/session/guard";
 import { endSession, getAccessToken } from "@/features/session/session";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import type { Learning } from "./learning";
-import type { LinkedLogin, Profile } from "./types";
+import type { LinkedLogin, Profile, Usage } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object | FormData) => callBackend<T>(path, { method, body, token: await getAccessToken() });
 const inMock = async () => (await getDataMode()) === "mock";
@@ -16,6 +16,13 @@ export async function getProfile(): Promise<Profile> {
   const profile = (await inMock()) ? await demoProfile() : await call<Profile>("/api/v1/members/me/profile");
   if (!profile) redirect("/login");
   return profile;
+}
+
+/** 목업은 기본 한도(3회)에 오늘 본 면접이 없는 것으로 보인다 */
+export async function getUsage(): Promise<Usage> {
+  await requireMember();
+  if (await inMock()) return { dailyLimit: 3, usedToday: 0, remainingToday: 3 };
+  return call<Usage>("/api/v1/members/me/usage");
 }
 
 export async function getLearning(): Promise<Learning> {
