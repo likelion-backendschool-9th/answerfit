@@ -33,3 +33,7 @@
 - 소셜 계정 연결·해제(`PUT·DELETE /api/v1/members/me/links/{provider}`). 연결 목록은 보기만 한다.
 - 프로필 사진을 보여 주는 API. 아직 사진을 보여 주는 화면이 없다.
 - 소셜 전용 회원이 비밀번호를 새로 만드는 것.
+
+## 참고
+
+- BCrypt는 비밀번호의 앞 72바이트만 쓰고, Spring Security의 `BCryptPasswordEncoder.matches`는 그 뒤를 잘라 비교한다. 막지 않으면 현재 비밀번호 뒤에 아무 글자나 붙여도 맞다고 답한다(2026-12-01 테스트로 확인). 그래서 `BcryptPasswordHashAdapter`가 UTF-8 72바이트를 넘는 입력은 비교하지 않고 틀린 것으로 본다. 비밀번호 변경에서는 `PASSWORD_MISMATCH`다. (고침 #61: #63 리뷰의 경계 테스트에서 발견)

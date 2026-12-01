@@ -73,13 +73,13 @@ public class UserJpaEntity {
 
     public static UserJpaEntity from(User user) {
         UserJpaEntity entity = new UserJpaEntity();
-        entity.email = user.getEmail();
         entity.apply(user);
         return entity;
     }
 
-    /** 도메인 회원의 값으로 바꾼다. 이메일과 ID는 바꾸지 않는다 */
+    /** 도메인 회원의 값으로 바꾼다. ID는 바꾸지 않는다. 이메일은 탈퇴할 때만 바뀐다 */
     public void apply(User user) {
+        this.email = user.getEmail();
         this.passwordHash = user.getPasswordHash();
         this.nickname = user.getNickname();
         this.profileImageKey = user.getProfileImageKey();
