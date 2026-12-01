@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
@@ -19,6 +19,14 @@ export function NoticeDiscussion({ id, createdAt, content, views, comments, canM
   const [total, setTotal] = useState(views);
   const [viewError, setViewError] = useState(false);
   const [entries, setEntries] = useState(comments);
+  const [postedId, setPostedId] = useState<string>();
+  const postedComment = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (!postedId) return;
+    postedComment.current?.scrollIntoView({ block: "center" });
+    postedComment.current?.focus({ preventScroll: true });
+  }, [postedId]);
   const [open, setOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
   const [deleting, startDelete] = useTransition();
@@ -70,6 +78,7 @@ export function NoticeDiscussion({ id, createdAt, content, views, comments, canM
         if (!result.comment) return setError(result.error);
         const comment = result.comment;
         setEntries((current) => [...current, comment]);
+        setPostedId(comment.id);
         form.reset();
       } catch {
         setError("댓글을 저장하지 못했어요.");
@@ -108,7 +117,7 @@ export function NoticeDiscussion({ id, createdAt, content, views, comments, canM
         </form>
         <ul>
           {entries.map((entry) => (
-            <li key={entry.id} className={styles.comment}>
+            <li key={entry.id} ref={entry.id === postedId ? postedComment : undefined} tabIndex={-1} className={styles.comment}>
               <div className={styles.commentMeta}><strong>{entry.author}</strong><time dateTime={entry.createdAt}>{noticeDate(entry.createdAt)}</time></div>
               <p className={styles.commentBody}>{entry.content}</p>
             </li>
