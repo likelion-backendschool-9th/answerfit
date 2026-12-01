@@ -1,6 +1,8 @@
 package com.likelion.answerfit.mypage;
 
 import com.likelion.answerfit.mypage.adapter.out.persistence.MyPagePersistenceAdapter;
+import com.likelion.answerfit.document.adapter.out.persistence.DocumentGroupPersistenceAdapter;
+import com.likelion.answerfit.interview.adapter.out.persistence.InterviewResultPersistenceAdapter;
 import com.likelion.answerfit.interview.entity.*;
 import com.likelion.answerfit.question.entity.*;
 import com.likelion.answerfit.document.entity.DocumentGroup;
@@ -19,10 +21,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:mypage;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Sql("/sql/evaluation-h2.sql")
-@Import(MyPagePersistenceAdapter.class)
+@Import({MyPagePersistenceAdapter.class, DocumentGroupPersistenceAdapter.class, InterviewResultPersistenceAdapter.class})
 class MyPagePersistenceTest {
     @Autowired EntityManager em;
     @Autowired MyPagePersistenceAdapter data;
+    @Autowired DocumentGroupPersistenceAdapter groups;
+    @Autowired InterviewResultPersistenceAdapter results;
     private InterviewSession session(long owner, boolean complete) {
         var session = InterviewSession.builder().runMode(RunMode.REAL).companyType(CompanyType.PRIVATE).build();
         em.persist(session);
@@ -90,5 +94,56 @@ class MyPagePersistenceTest {
         session.delete(); em.flush(); em.clear();
         assertThat(data.answers(1)).isEmpty();
         assertThat(data.likeAnswer(1, question.getId(), true)).isFalse();
+    }
+
+    @Test
+    void 서류그룹의_수정삭제는_본인만_가능하고_면접기록은_남는다() {
+        var session = session(1, true);
+        var group = em.createQuery("select g from DocumentGroup g where g.userId = 1", DocumentGroup.class).getSingleResult();
+        var text = com.likelion.answerfit.document.entity.Document.createFromText(1L, group,
+            com.likelion.answerfit.document.entity.DocType.COVER_LETTER, "자기소개", "본문");
+        em.persist(text); em.flush();
+        assertThat(groups.list(1)).hasSize(1);
+        assertThat(groups.list(1).getFirst().files()).hasSize(1);
+        assertThat(groups.list(2)).isEmpty();
+        assertThat(groups.rename(2, group.getId(), "남의 이름")).isFalse();
+        assertThat(groups.delete(2, group.getId())).isFalse();
+        assertThat(groups.rename(1, group.getId(), "새 이름")).isTrue();
+        assertThat(groups.list(1).getFirst().name()).isEqualTo("새 이름");
+        assertThat(groups.delete(1, group.getId())).isTrue();
+        em.flush(); em.clear();
+        assertThat(groups.list(1)).isEmpty();
+        assertThat(data.records(1)).hasSize(1);
+        assertThat(em.find(com.likelion.answerfit.document.entity.Document.class, text.getId())).isNull();
+    }
+
+    @Test
+    void 결과는_저장된_평가와_꼬리질문을_반환하고_미측정은_null이다() {
+        var session = session(1, true);
+        var main = InterviewQuestion.createGenerated(session, InterviewType.CS, (short)1, "메인 질문", "의도", "힌트", null);
+        em.persist(main);
+        var follow = InterviewQuestion.createFollowUp(main, (short)2, "꼬리 질문", "의도", "힌트"); em.persist(follow);
+        main.recordAnswer("실제 답변", null, null, (short)90, null);
+        var first = new AnswerEvaluation(main); em.persist(first); first.start();
+        first.complete((short)90, (short)70, (short)80, "실제 피드백", List.of("학습키워드"), "실제 팁", "시선 미측정",
+            List.of("누락"), List.of("포함"), "test", "v1");
+        em.flush();
+        assertThat(results.get(1, session.getId()).orElseThrow().state()).isEqualTo("analyzing");
+        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isEqualTo(50);
+        var second = new AnswerEvaluation(follow); em.persist(second); second.start();
+        second.complete((short)70, (short)70, (short)70, "꼬리 피드백", List.of(), "팁", "미측정", List.of(), List.of(), "test", "v1");
+        em.flush(); em.clear();
+        assertThat(results.get(2, session.getId())).isEmpty();
+        var result = results.get(1, session.getId()).orElseThrow();
+        assertThat(result.state()).isEqualTo("done");
+        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isEqualTo(100);
+        assertThat(results.progress(2, session.getId())).isEmpty();
+        assertThat(result.result().items()).extracting(i -> i.label()).containsExactly("Q1", "Q1-1");
+        assertThat(result.result().items().getFirst().transcript()).isEqualTo("실제 답변");
+        assertThat(result.result().items().getFirst().gaze()).isNull();
+        assertThat(result.result().items().get(1).seconds()).isNull();
+        assertThat(results.rename(2, session.getId(), "남의 제목")).isFalse();
+        assertThat(results.rename(1, session.getId(), "새 제목")).isTrue();
+        assertThat(results.get(1, session.getId()).orElseThrow().result().title()).isEqualTo("새 제목");
     }
 }
