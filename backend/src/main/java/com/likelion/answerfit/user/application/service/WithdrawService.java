@@ -24,7 +24,7 @@ public class WithdrawService implements WithdrawUseCase {
 
     @Override
     public void withdraw(Long userId) {
-        User user = userPort.findActiveById(userId).orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+        User user = userPort.findActiveByIdForUpdate(userId).orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
         String profileImageKey = user.getProfileImageKey();
 
         user.withdraw();

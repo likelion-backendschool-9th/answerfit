@@ -61,6 +61,11 @@ public class SocialAccountPersistenceAdapter implements SocialAccountPort {
     }
 
     @Override
+    public void deleteByUserIdAndProvider(Long userId, SocialProvider provider) {
+        repository.deleteByUserIdAndProvider(userId, provider);
+    }
+
+    @Override
     public void deleteAllByUserId(Long userId) {
         repository.deleteAllByUserId(userId);
     }

@@ -1,13 +1,14 @@
 import "server-only";
+import { setDemoLink } from "@/demo/member";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { demoSuspensionMessage } from "@/demo/members";
 import { addDemoMember, demoSocialMember, findDemoMember, isDemoEmailTaken, isDemoNicknameTaken } from "@/demo/auth";
 import { getDataMode, isSwitchable } from "@/demo/mode";
 import { safeNextPath } from "@/lib/next-path";
-import { endSession, startSession } from "@/features/session/session";
+import { endSession, getAccessToken, getSession, startSession } from "@/features/session/session";
 import { ApiError, ApiNotConnectedError, callBackend } from "@/lib/backend-http";
-import { encodeNotice, encodeSocialLoginCookie, isSocialLoginError, noticeFor, readSocialCallback, SOCIAL_LOGIN_MESSAGES, SOCIAL_LOGIN_PROVIDERS, socialAuthorizeUrl, socialCallbackPath, socialErrorOf, socialLoginMessage, socialRedirectUri, type SocialLoginError } from "./social";
+import { decodeSocialLoginCookie, encodeNotice, encodeSocialLoginCookie, isSocialLoginError, noticeFor, readSocialCallback, SOCIAL_LOGIN_MESSAGES, SOCIAL_LOGIN_PROVIDERS, socialAuthorizeUrl, socialCallbackPath, socialErrorOf, socialLoginMessage, socialRedirectUri, type SocialLoginError } from "./social";
 import type { LoginInput, SignupInput, SocialProvider } from "./types";
 
 type TokenResponse = { accessToken: string };
@@ -61,11 +62,18 @@ function socialConfig(provider: SocialProvider) {
 }
 
 /** state를 쿠키에 남기고 동의 화면 주소를 만든다. 쿠키는 그 제공자의 콜백 주소에만 보낸다 */
-async function startSocialLogin(provider: SocialProvider, next: string) {
+async function startSocialLogin(provider: SocialProvider, next: string, linkEmail?: string) {
   const { clientId, redirectUri } = socialConfig(provider);
   const state = randomUUID();
-  (await cookies()).set(SOCIAL_COOKIE, encodeSocialLoginCookie({ state, next }), { ...cookieBase(), path: socialCallbackPath(provider), maxAge: 60 * 10 });
+  (await cookies()).set(SOCIAL_COOKIE, encodeSocialLoginCookie({ state, next, ...(linkEmail ? { linkEmail } : {}) }), { ...cookieBase(), path: socialCallbackPath(provider), maxAge: 60 * 10 });
   return socialAuthorizeUrl(provider, { clientId, redirectUri, state });
+}
+
+export async function startSocialLink(provider: SocialProvider) {
+  const session = await getSession();
+  if (!session) throw new ApiError(401, undefined, "로그인이 필요해요.");
+  if (await getDataMode() === "mock") return setDemoLink(provider, true);
+  return startSocialLogin(provider, "/my/settings", session.email);
 }
 
 export type SocialLoginResult = { ok: true; next: string } | { ok: false; error: SocialLoginError; next: string };
@@ -74,6 +82,7 @@ export type SocialLoginResult = { ok: true; next: string } | { ok: false; error:
 export async function finishSocialLogin(provider: SocialProvider, params: URLSearchParams): Promise<SocialLoginResult> {
   const jar = await cookies();
   const path = socialCallbackPath(provider);
+  const saved = decodeSocialLoginCookie(jar.get(SOCIAL_COOKIE)?.value);
   const callback = readSocialCallback(params, jar.get(SOCIAL_COOKIE)?.value);
   jar.delete({ name: SOCIAL_COOKIE, path });
   // 정지 사유처럼 백엔드가 쓴 문장이나 제공자 이름이 들어간 문장은 주소에 넣지 않고 짧은 쿠키로 넘긴다
@@ -84,6 +93,12 @@ export async function finishSocialLogin(provider: SocialProvider, params: URLSea
   if (!callback.ok) return fail(callback.error);
   try {
     const { redirectUri } = socialConfig(provider);
+    if (saved?.linkEmail) {
+      const session = await getSession();
+      if (!session || session.email !== saved.linkEmail) return fail("STATE_MISMATCH");
+      await callBackend(`/api/v1/members/me/links/${provider}`, { method: "PUT", token: await getAccessToken(), body: { code: callback.code, redirectUri } });
+      return { ok: true, next: "/my/settings" };
+    }
     const { accessToken } = await callBackend<TokenResponse>(`/api/v1/auth/social/${provider}`, { method: "POST", body: { code: callback.code, redirectUri } });
     await startSession({ accessToken }, false);
     return { ok: true, next: callback.next };

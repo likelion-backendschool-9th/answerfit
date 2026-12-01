@@ -1,8 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { requireMember } from "@/features/session/guard";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { isEmailTaken, isNicknameTaken, login, loginWithSocial, logout, signup } from "./api";
+import { isEmailTaken, isNicknameTaken, login, loginWithSocial, logout, signup, startSocialLink } from "./api";
 import { landing } from "./landing";
 import { SOCIAL_PROVIDERS, type AccountErrors, type LoginState, type SignupResult, type SocialProvider } from "./types";
 import { hasErrors, validateAccount, validateProfile } from "./validation";
@@ -106,4 +108,19 @@ export async function signupAction(form: FormData): Promise<SignupResult> {
 export async function logoutAction() {
   await logout();
   redirect("/");
+}
+
+
+export async function socialLinkAction(provider: SocialProvider): Promise<{ ok: boolean; message?: string }> {
+  if (!SOCIAL_PROVIDERS.includes(provider)) return { ok: false, message: "지원하지 않는 로그인 방식이에요." };
+  await requireMember("/my/settings");
+  let destination: string | void;
+  try {
+    destination = await startSocialLink(provider);
+  } catch (error) {
+    return { ok: false, message: messageOf(error) };
+  }
+  if (destination) redirect(destination);
+  refresh();
+  return { ok: true };
 }

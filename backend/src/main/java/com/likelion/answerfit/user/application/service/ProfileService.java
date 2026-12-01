@@ -56,7 +56,7 @@ public class ProfileService implements ProfileUseCase {
 
     @Override
     public void updateProfile(Long userId, UpdateProfileCommand command) {
-        User user = member(userId);
+        User user = lockedMember(userId);
         if (!command.nickname().equals(user.getNickname()) && userPort.existsByNickname(command.nickname())) {
             throw new CustomException(ErrorCode.DUPLICATE_NICKNAME);
         }
@@ -78,7 +78,7 @@ public class ProfileService implements ProfileUseCase {
 
     @Override
     public void changePassword(Long userId, String currentPassword, String newPassword) {
-        User user = member(userId);
+        User user = lockedMember(userId);
         if (user.getPasswordHash() == null) {
             throw new CustomException(ErrorCode.PASSWORD_NOT_SET);
         }
@@ -93,6 +93,10 @@ public class ProfileService implements ProfileUseCase {
         }
         user.changePassword(passwordHashPort.hash(newPassword));
         userPort.save(user);
+    }
+
+    private User lockedMember(Long userId) {
+        return userPort.findActiveByIdForUpdate(userId).orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
     }
 
     private User member(Long userId) {
