@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { isEmailTaken, isNicknameTaken, login, loginWithSocial, logout, signup } from "./api";
+import { isEmailTaken, isNicknameTaken, login, loginAsDevAdmin, loginWithSocial, logout, signup } from "./api";
 import { landing } from "./landing";
 import { SOCIAL_PROVIDERS, type AccountErrors, type LoginState, type SignupResult, type SocialProvider } from "./types";
 import { hasErrors, validateAccount, validateProfile } from "./validation";
@@ -32,6 +32,16 @@ export async function loginAction(_: LoginState, form: FormData): Promise<LoginS
     return fail(messageOf(error));
   }
   redirect(await landing(form.get("next")));
+}
+
+/** 운영 배포 전 삭제 (#69) */
+export async function devAdminLoginAction(_: LoginState): Promise<LoginState> {
+  try {
+    await loginAsDevAdmin();
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  redirect("/admin");
 }
 
 export async function socialLoginAction(_: LoginState, form: FormData): Promise<LoginState> {
