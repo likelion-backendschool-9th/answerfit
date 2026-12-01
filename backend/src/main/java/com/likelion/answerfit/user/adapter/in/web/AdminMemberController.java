@@ -57,6 +57,12 @@ public class AdminMemberController {
         return ApiResponse.ok();
     }
 
+    @PutMapping("/{memberId}/daily-limit")
+    public ApiResponse<Void> changeDailyLimit(@PathVariable String memberId, @RequestBody DailyLimitRequest request) {
+        adminMemberUseCase.changeDailyLimit(id(memberId), request.dailyLimit());
+        return ApiResponse.ok();
+    }
+
     private static Long id(String value) {
         if (value == null || !value.matches("[1-9][0-9]{0,18}")) {
             throw new CustomException(ErrorCode.USER_NOT_FOUND);
@@ -75,13 +81,18 @@ public class AdminMemberController {
         }
     }
 
+    /** dailyLimit이 null이면 기본값으로 돌아간다 */
+    public record DailyLimitRequest(Integer dailyLimit) {
+    }
+
     /** releaseOn이 null이면 영구 정지 */
     public record SuspensionRequest(String releaseOn, String reason) {
     }
 
     /** 프론트 AdminMember 형식. id는 문자열, provider는 local·kakao·google·github, 날짜는 YYYY-MM-DD */
     public record MemberResponse(String id, String nickname, String email, String provider, String joinedOn,
-            String lastSeenOn, long interviews, long questions, SuspensionResponse suspension) {
+            String lastSeenOn, long interviews, long questions, SuspensionResponse suspension, int dailyLimit,
+            boolean customDailyLimit) {
 
         static MemberResponse from(AdminMemberView view) {
             var suspension = view.suspension();
@@ -89,7 +100,8 @@ public class AdminMemberController {
                     view.loginProvider() == null ? "local" : view.loginProvider().name().toLowerCase(Locale.ROOT),
                     view.joinedOn().toString(), view.lastSeenOn().toString(), view.interviews(), view.questions(),
                     suspension == null ? null : new SuspensionResponse(
-                            suspension.releaseOn() == null ? null : suspension.releaseOn().toString(), suspension.reason()));
+                            suspension.releaseOn() == null ? null : suspension.releaseOn().toString(), suspension.reason()),
+                    view.dailyLimit(), view.customDailyLimit());
         }
     }
 

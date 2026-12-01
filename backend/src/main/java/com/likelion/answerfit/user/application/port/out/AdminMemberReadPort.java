@@ -19,8 +19,9 @@ public interface AdminMemberReadPort {
 
     long countReleasedSince(Instant from);
 
-    /** firstProvider는 가장 먼저 연결한 소셜 계정, 없으면 null */
+    /** firstProvider는 가장 먼저 연결한 소셜 계정, 없으면 null. dailyInterviewLimit은 따로 정하지 않았으면 null */
     record MemberRow(Long id, String nickname, String email, boolean hasPassword, SocialProvider firstProvider,
-            Instant createdAt, Instant lastLoginAt, UserStatus status, String suspendedReason, LocalDate suspendedUntil) {
+            Instant createdAt, Instant lastLoginAt, UserStatus status, String suspendedReason, LocalDate suspendedUntil,
+            Integer dailyInterviewLimit) {
     }
 }

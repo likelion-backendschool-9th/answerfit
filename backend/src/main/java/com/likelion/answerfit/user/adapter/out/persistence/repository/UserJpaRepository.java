@@ -24,4 +24,11 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
     @Modifying(flushAutomatically = true)
     @Query("update UserJpaEntity u set u.lastLoginAt = :at where u.id = :id")
     void updateLastLoginAt(Long id, Instant at);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update UserJpaEntity u set u.dailyInterviewLimit = :limit where u.id = :id")
+    void updateDailyInterviewLimit(Long id, Integer limit);
+
+    @Query("select u.dailyInterviewLimit from UserJpaEntity u where u.id = :id")
+    Optional<Integer> findDailyInterviewLimit(Long id);
 }

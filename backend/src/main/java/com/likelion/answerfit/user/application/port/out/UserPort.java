@@ -18,6 +18,12 @@ public interface UserPort {
 
     boolean existsByNickname(String nickname);
 
+    /** 회원별 하루 면접 한도. null이면 기본값을 쓴다 */
+    void changeDailyInterviewLimit(Long userId, Integer limit);
+
+    /** 따로 정한 하루 면접 한도. 정하지 않았으면 비어 있다 */
+    Optional<Integer> findDailyInterviewLimit(Long userId);
+
     /** 로그인에 성공한 시각을 남긴다. 관리자 회원 목록의 마지막 로그인에 쓴다 */
     void recordLogin(Long userId, Instant at);
 

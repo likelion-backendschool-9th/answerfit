@@ -44,4 +44,9 @@ public class MemberActivityAdapter implements MemberActivityPort {
     public long countInterviewsSince(Instant from) {
         return 0;
     }
+
+    @Override
+    public long countInterviewsSince(Long userId, Instant from) {
+        return 0;
+    }
 }
