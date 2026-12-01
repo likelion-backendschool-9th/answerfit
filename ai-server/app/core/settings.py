@@ -17,8 +17,23 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
+    # 경험 질문 생성과 검증 (10_experience 3장)
+    exp_document_max_chars: int = Field(default=15000, gt=0)
+    exp_question_max_chars: int = Field(default=150, gt=0)
+    exp_quote_min_chars: int = Field(default=10, gt=0)
+    exp_duplicate_jaccard: float = Field(default=0.6, gt=0, le=1)
+    exp_questions_per_experience: int = Field(default=2, gt=0)
+    exp_extra_candidates: int = Field(default=2, ge=0)
+    exp_max_regenerations: int = Field(default=2, ge=0)
+    # 재생성과 대기를 포함한 질문 생성 전체 시간
+    exp_question_set_timeout_s: float = Field(default=60, gt=0)
     # Spring이 30초에 끊으므로 그 전에 끝낸다.
     question_answer_timeout_s: float = Field(default=28, gt=0)
+    # 피드백 재생성과 대기를 포함한 스레드 최종 판정 전체 시간
+    thread_evaluation_timeout_s: float = Field(default=90, gt=0)
+    # 메인 질문 하나에 낼 꼬리질문과 STT 재요청 수 (10_experience 4-3)
+    max_probes_per_main: int = Field(default=2, ge=0)
+    max_stt_retries: int = Field(default=1, ge=0)
 
 
 def load_settings() -> Settings:

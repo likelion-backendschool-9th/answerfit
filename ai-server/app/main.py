@@ -16,6 +16,10 @@ from app.core.settings import Settings, load_settings
 from app.rubrics.loader import DATA_DIR, load_bundles
 from app.rubrics.registry import RubricRegistry
 from app.services.documents.competency_extractor import CompetencyExtractor
+from app.services.experience.question_generator import QuestionGenerator
+from app.services.experience.question_validator import QuestionLimits
+from app.services.experience.thread_evaluator import ExperienceThreadEvaluator
+from app.services.experience.turn_checker import TurnChecker
 from app.services.llm_runner import LLMRunner
 from app.services.questions.answer_generator import QuestionAnswerGenerator
 from app.services.scoring_service import ScoringService
@@ -45,6 +49,20 @@ def create_app(
     app.state.settings = settings
     app.state.rubrics = rubrics
     app.state.competency_extractor = CompetencyExtractor(llm_runner, rubrics)
+    question_limits = QuestionLimits(
+        document_max_chars=settings.exp_document_max_chars,
+        question_max_chars=settings.exp_question_max_chars,
+        quote_min_chars=settings.exp_quote_min_chars,
+        duplicate_jaccard=settings.exp_duplicate_jaccard,
+        questions_per_experience=settings.exp_questions_per_experience,
+        extra_candidates=settings.exp_extra_candidates,
+        max_regenerations=settings.exp_max_regenerations,
+    )
+    app.state.question_generator = QuestionGenerator(
+        llm_runner, rubrics, question_limits, settings.exp_question_set_timeout_s
+    )
+    app.state.turn_checker = TurnChecker(llm_runner, rubrics, settings.max_probes_per_main, settings.max_stt_retries)
+    app.state.thread_evaluator = ExperienceThreadEvaluator(llm_runner, rubrics, settings.thread_evaluation_timeout_s)
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     app.state.scoring_service = ScoringService(rubrics)
     register_error_handlers(app)
