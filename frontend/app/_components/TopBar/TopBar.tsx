@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
+import { logoutAction } from "@/features/auth/actions";
 import { getSession } from "@/features/session/session";
 import { BrandLogo } from "../BrandLogo/BrandLogo";
 import { LoginLink } from "../LoginLink/LoginLink";
@@ -17,7 +18,7 @@ const MENU = [
 ];
 
 /** 모든 화면의 머리글. 스크롤해도 위에 붙어 있다. 오른쪽은 로그인 여부에 따라 바뀐다 */
-export function TopBar({ current }: { current: string }) {
+export function TopBar({ current, showLogout = false }: { current: string; showLogout?: boolean }) {
   return (
     <header className={styles.bar}>
       <div className={styles.brand}>
@@ -35,7 +36,7 @@ export function TopBar({ current }: { current: string }) {
         <span className={styles.divider} aria-hidden="true" />
         {/* 세션을 읽는 동안에는 비워 둔다. 회원에게 로그인 버튼이 잠깐 보이지 않게 하기 위해서다 */}
         <Suspense>
-          <Account />
+          <Account showLogout={showLogout} />
         </Suspense>
       </div>
     </header>
@@ -43,7 +44,7 @@ export function TopBar({ current }: { current: string }) {
 }
 
 /** 비회원은 로그인·회원가입, 회원은 알림·내 정보 아이콘을 본다 */
-async function Account() {
+async function Account({ showLogout }: { showLogout: boolean }) {
   // 세션을 못 불러오면 비회원으로 보여 준다. 오류는 화면이 알린다
   const session = await getSession().catch(() => null);
   if (!session) {
@@ -62,6 +63,13 @@ async function Account() {
       <Link href={PATHS.my} className={`${styles.icon} ${styles.avatar}`} aria-label="내 정보">
         <Icon name="person" size={20} />
       </Link>
+      {showLogout && (
+        <form action={logoutAction}>
+          <button type="submit" className={`${styles.text} ${styles.logout}`}>
+            로그아웃
+          </button>
+        </form>
+      )}
     </>
   );
 }
