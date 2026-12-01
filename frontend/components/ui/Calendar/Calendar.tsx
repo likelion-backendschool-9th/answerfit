@@ -16,6 +16,8 @@ type Props = {
   start: string;
   /** 이보다 앞 날은 고를 수 없다 */
   min?: string;
+  /** 이보다 뒤 날은 고를 수 없다 */
+  max?: string;
   /** 고른 날. 두 개면 사이도 옅게 칠한다(기간) */
   selected: (string | null)[];
   onPick: (date: string) => void;
@@ -25,7 +27,7 @@ type Props = {
 };
 
 /** 한 달을 칸으로 보여 준다. 방향키로 칸을 옮기고 Enter로 고른다 */
-export function Calendar({ label, start, min, selected, onPick, onEscape, autoFocus = false }: Props) {
+export function Calendar({ label, start, min, max, selected, onPick, onEscape, autoFocus = false }: Props) {
   const [focused, setFocused] = useState(start);
   const [view, setView] = useState(start.slice(0, 7));
   const grid = useRef<HTMLDivElement>(null);
@@ -37,7 +39,7 @@ export function Calendar({ label, start, min, selected, onPick, onEscape, autoFo
   }, [focused, view]);
 
   const cells = monthDays(view);
-  const disabled = (key: string) => min !== undefined && key < min;
+  const disabled = (key: string) => (min !== undefined && key < min) || (max !== undefined && key > max);
   const [from, to] = selected;
   const between = (key: string) => Boolean(from && to && from < key && key < to);
   const tabbable = cells.includes(focused) ? focused : cells.find((key) => key && !disabled(key));
@@ -66,7 +68,7 @@ export function Calendar({ label, start, min, selected, onPick, onEscape, autoFo
         <p className={styles.title} aria-live="polite">
           {Number(view.slice(0, 4))}년 {Number(view.slice(5))}월
         </p>
-        <button type="button" className={styles.nav} aria-label="다음 달" onClick={() => setView(shiftMonth(view, 1))}>
+        <button type="button" className={styles.nav} aria-label="다음 달" disabled={max !== undefined && view >= max.slice(0, 7)} onClick={() => setView(shiftMonth(view, 1))}>
           <Icon name="arrow" size={18} />
         </button>
       </div>
