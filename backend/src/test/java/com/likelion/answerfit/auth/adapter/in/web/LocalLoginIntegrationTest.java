@@ -1,9 +1,12 @@
 package com.likelion.answerfit.auth.adapter.in.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,6 +81,26 @@ class LocalLoginIntegrationTest {
                 .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-110"))
                 .andExpect(jsonPath("$.error.detail").value("이용이 정지된 계정이에요. 사유: 반복 등록"));
         login("gone@example.com", "password1").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 비밀번호는_UTF_8_72바이트까지_인증하고_73바이트는_앞부분이_같아도_401이다() throws Exception {
+        // BCrypt는 72바이트까지만 쓴다. 뒤를 잘라 비교하는 구현이면 73바이트가 통과하고, 예외를 던지는 구현이면 500이 된다
+        String english = "a1" + "b".repeat(70);
+        String korean = "가".repeat(24);
+        assertThat(english.getBytes(StandardCharsets.UTF_8)).hasSize(72);
+        assertThat(korean.getBytes(StandardCharsets.UTF_8)).hasSize(72);
+        users.save(User.createLocal("english@example.com", passwords.hash(english), "영문"));
+        users.save(User.createLocal("korean@example.com", passwords.hash(korean), "한글"));
+
+        login("english@example.com", english).andExpect(status().isOk());
+        login("korean@example.com", korean).andExpect(status().isOk());
+        login("english@example.com", english + "c")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-101"));
+        login("korean@example.com", korean + "나")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-101"));
     }
 
     @Test
