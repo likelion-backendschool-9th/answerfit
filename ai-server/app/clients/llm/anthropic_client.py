@@ -1,0 +1,63 @@
+"""Anthropic Messages 어댑터."""
+
+import asyncio
+import time
+
+import anthropic
+import httpx2
+from anthropic import AsyncAnthropic
+
+from app.clients.llm.base import (
+    LLMResult,
+    connection_error,
+    invalid_response_error,
+    parse_json_object,
+    schema_violation,
+    status_error,
+    timeout_error,
+)
+from app.core.providers import ModelSpec
+from app.domain.schema_builder import StrictSchema
+
+
+class AnthropicClient:
+    def __init__(self, api_key: str, http_client: httpx2.AsyncClient | None = None) -> None:
+        # 재시도는 llm_runner가 맡으므로 SDK 재시도를 끈다.
+        self._client = AsyncAnthropic(api_key=api_key, max_retries=0, http_client=http_client)
+
+    async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult:
+        """temperature는 API가 받지 않아 보내지 않는다. 시작 시 validate_providers가 None인지 확인한다."""
+        started = time.monotonic()
+        try:
+            # SDK timeout은 구간별 제한이라 전체 시간은 asyncio.timeout으로 막는다.
+            async with asyncio.timeout(spec.timeout_s):
+                response = await self._client.messages.create(
+                    model=spec.model,
+                    max_tokens=spec.max_output_tokens,
+                    system=system,
+                    messages=[{"role": "user", "content": user}],
+                    output_config={"format": {"type": "json_schema", "schema": schema["schema"]}},
+                )
+        except (TimeoutError, anthropic.APITimeoutError) as exc:
+            raise timeout_error() from exc
+        except anthropic.APIConnectionError as exc:
+            raise connection_error() from exc
+        except anthropic.APIStatusError as exc:
+            raise status_error(exc.status_code) from exc
+        except anthropic.APIError as exc:
+            raise invalid_response_error() from exc
+
+        if response.stop_reason != "end_turn":
+            raise schema_violation(f"LLM 출력이 완성되지 않았다({response.stop_reason})")
+        # thinking 블록이 앞에 올 수 있어 첫 text 블록을 찾는다.
+        text = next((block.text for block in response.content if block.type == "text"), None)
+        return LLMResult(
+            data=parse_json_object(text),
+            model=response.model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    async def aclose(self) -> None:
+        await self._client.close()
