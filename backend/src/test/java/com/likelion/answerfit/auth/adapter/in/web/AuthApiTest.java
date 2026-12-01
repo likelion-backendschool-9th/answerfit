@@ -16,6 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.likelion.answerfit.auth.adapter.out.token.JwtConfig;
+import com.likelion.answerfit.auth.application.port.in.LocalLoginUseCase;
 import com.likelion.answerfit.auth.application.port.in.SocialLoginCommand;
 import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
 import com.likelion.answerfit.global.config.SecurityConfig;
@@ -41,6 +42,9 @@ class AuthApiTest {
 
     @MockitoBean
     private SocialLoginUseCase socialLoginUseCase;
+
+    @MockitoBean
+    private LocalLoginUseCase localLoginUseCase;
 
     @MockitoBean
     private MemberUseCase memberUseCase;
@@ -147,5 +151,21 @@ class AuthApiTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.UNAUTHORIZED.getCode()));
+    }
+
+    @Test
+    void 이메일_로그인은_토큰_없이_부를_수_있고_실패는_401_실패_형식이다() throws Exception {
+        when(localLoginUseCase.login("jiwoo@example.com", "password1")).thenReturn("token");
+        when(localLoginUseCase.login("jiwoo@example.com", "wrong1234")).thenThrow(new CustomException(ErrorCode.LOGIN_FAILED));
+
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"jiwoo@example.com\",\"password\":\"password1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").value("token"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"jiwoo@example.com\",\"password\":\"wrong1234\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.LOGIN_FAILED.getCode()));
     }
 }
