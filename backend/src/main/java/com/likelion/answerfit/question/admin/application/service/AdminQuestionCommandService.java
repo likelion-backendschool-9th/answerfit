@@ -10,6 +10,7 @@ import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionAc
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionCommands;
 import com.likelion.answerfit.question.admin.application.port.in.AdminReportAction;
 import com.likelion.answerfit.question.admin.application.port.out.AdminAnswerQueue;
+import com.likelion.answerfit.question.admin.application.port.out.AdminModerationNotifications;
 import com.likelion.answerfit.question.admin.application.port.out.AdminQuestionStore;
 import com.likelion.answerfit.question.admin.application.port.out.AdminQuestionStore.Fields;
 import com.likelion.answerfit.question.admin.application.port.out.AdminQuestionStore.Snapshot;
@@ -20,10 +21,12 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
 
     private final AdminQuestionStore store;
     private final AdminAnswerQueue generation;
+    private final AdminModerationNotifications notificationEvents;
 
-    public AdminQuestionCommandService(AdminQuestionStore store, AdminAnswerQueue generation) {
+    public AdminQuestionCommandService(AdminQuestionStore store, AdminAnswerQueue generation, AdminModerationNotifications notificationEvents) {
         this.store = store;
         this.generation = generation;
+        this.notificationEvents = notificationEvents;
     }
 
     @Override
@@ -85,6 +88,7 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
             requireReview(lock(id), expectedRevision);
             Snapshot saved = store.reject(id, actor.userId());
             long moderationId = store.recordModeration(id, true, normalized, actor.userId());
+            publishReview(saved);
             return new Rejected(id(id), id(saved.revision()), saved.status(), id(moderationId));
         });
     }
@@ -113,7 +117,13 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
         if (!generation.available()) throw new AdminQuestionFailure(AI_NOT_CONFIGURED);
         Snapshot saved = store.startGeneration(id, approvingAdminId);
         String generationId = generation.enqueue(saved);
+        if (approvingAdminId != null) publishReview(saved);
         return new GenerationStarted(id(id), id(saved.revision()), saved.status(), saved.answerStatus(), generationId);
+    }
+
+    private void publishReview(Snapshot question) {
+        if (question.authorId() == null) return;
+        notificationEvents.questionReviewed(question.id(), question.revision(), question.authorId(), question.status());
     }
 
     @Override
@@ -140,6 +150,9 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
             };
             long moderationId = store.recordModeration(questionId, false, normalized, actor.userId());
             store.finishReports(selected, moderationId, actor.userId(), action == AdminReportAction.DISMISS);
+            for (var report : reports) {
+                notificationEvents.reportHandled(report.id(), moderationId, report.reporterId(), action);
+            }
             return new Handled(id(questionId), action, id(moderationId), selected.stream().map(String::valueOf).toList(),
                     store.pendingReportCount(questionId), saved.status(), saved.deletedAt());
         });
