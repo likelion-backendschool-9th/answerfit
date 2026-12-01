@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { generateAnswerAction, removeBankAction, saveBankAction } from "@/features/admin/actions";
-import { ANSWER_MAX, categoriesOf, type DraftErrors } from "@/features/admin/rules";
-import type { BankQuestion, QuestionDraft } from "@/features/admin/types";
+import { generateAnswerAction, regenerateAction, removeBankAction, restoreAction, saveBankAction } from "@/features/admin/actions";
+import { ANSWER_MAX, HINT_MAX, type DraftErrors } from "@/features/admin/rules";
+import type { AdminCategories, BankQuestion, QuestionDraft } from "@/features/admin/types";
 import type { QuestionKind } from "@/features/question/types";
 import { ConfirmDialog } from "../../../_components/ConfirmDialog/ConfirmDialog";
 import { KeywordField } from "../KeywordField/KeywordField";
 import styles from "./QuestionDrawer.module.css";
 
 /** question이 없으면 등록이다 */
-type Props = { open: boolean; question: BankQuestion | null; onClose: () => void };
+type Props = { open: boolean; question: BankQuestion | null; categories: AdminCategories; onClose: () => void };
 
-export function QuestionDrawer({ open, question, onClose }: Props) {
+export function QuestionDrawer({ open, question, categories, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [removing, setRemoving] = useState(false);
 
@@ -36,12 +36,12 @@ export function QuestionDrawer({ open, question, onClose }: Props) {
           onClose();
         }}
       >
-        {open && <Form question={question} onClose={onClose} onRemove={() => setRemoving(true)} />}
+        {open && <Form question={question} categories={categories} onClose={onClose} onRemove={() => setRemoving(true)} />}
       </dialog>
       <ConfirmDialog
         open={removing}
         title="질문을 삭제할까요?"
-        description="삭제하면 아카이브에서도 사라지고 되돌릴 수 없어요."
+        description="삭제하면 아카이브와 면접 문제에서 빠져요. 신고·검토·지난 면접 기록은 남아요."
         action="삭제하기"
         run={() => removeBankAction(question ? [question.id] : [])}
         onClose={() => setRemoving(false)}
@@ -55,10 +55,15 @@ const KINDS: [QuestionKind, string][] = [
   ["cs", "CS"],
   ["personality", "인성"],
 ];
-const EMPTY: QuestionDraft = { kind: "cs", category: "", text: "", answer: "", keywords: [] };
+const EMPTY: QuestionDraft = { kind: "cs", categoryId: "", text: "", answer: "", hint: "", keywords: [] };
+const ANSWER_NOTICE = { generating: "AI가 모범답안을 만드는 중이에요. 답안을 직접 고치면 만드는 중인 결과는 버려져요.", failed: "AI가 모범답안을 만들지 못했어요. 다시 만들거나 직접 써 주세요." } as const;
 
-function Form({ question, onClose, onRemove }: { question: BankQuestion | null; onClose: () => void; onRemove: () => void }) {
-  const [draft, setDraft] = useState<QuestionDraft>(question ? { kind: question.kind, category: question.category, text: question.text, answer: question.answer, keywords: question.keywords } : EMPTY);
+type FormProps = { question: BankQuestion | null; categories: AdminCategories; onClose: () => void; onRemove: () => void };
+
+function Form({ question, categories, onClose, onRemove }: FormProps) {
+  const [draft, setDraft] = useState<QuestionDraft>(
+    question ? { kind: question.kind, categoryId: question.categoryId ?? "", text: question.text, answer: question.answer, hint: question.hint, keywords: question.keywords } : EMPTY,
+  );
   const [errors, setErrors] = useState<DraftErrors>({});
   const [message, setMessage] = useState<string>();
   const [saving, startSaving] = useTransition();
@@ -79,9 +84,18 @@ function Form({ question, onClose, onRemove }: { question: BankQuestion | null; 
     });
   }
 
+  /** 재공개·AI 재생성. 성공하면 창을 닫고 목록을 다시 불러온다 */
+  function act(run: () => Promise<{ error?: string }>) {
+    startSaving(async () => {
+      const result = await run().catch(() => ({ error: "처리하지 못했어요. 다시 시도해 주세요." }));
+      if (result.error) setMessage(result.error);
+      else onClose();
+    });
+  }
+
   function save() {
     startSaving(async () => {
-      const result: Awaited<ReturnType<typeof saveBankAction>> = await saveBankAction(question?.id ?? null, draft).catch(() => ({ error: "저장하지 못했어요. 다시 시도해 주세요." }));
+      const result: Awaited<ReturnType<typeof saveBankAction>> = await saveBankAction(question, draft).catch(() => ({ error: "저장하지 못했어요. 다시 시도해 주세요." }));
       if (result.errors) return setErrors(result.errors);
       if (result.error) return setMessage(result.error);
       onClose();
@@ -118,15 +132,22 @@ function Form({ question, onClose, onRemove }: { question: BankQuestion | null; 
           <div className={styles.kinds}>
             {KINDS.map(([kind, label]) => (
               <label key={kind} className={styles.kind}>
-                <input type="radio" name="kind" className={styles.radio} checked={draft.kind === kind} onChange={() => change({ kind, category: "" })} />
+                {/* 등록한 질문의 대분류는 바꿀 수 없다 */}
+                <input type="radio" name="kind" className={styles.radio} checked={draft.kind === kind} disabled={question !== null} onChange={() => change({ kind, categoryId: "" })} />
                 {label}
               </label>
             ))}
           </div>
           <div className={styles.chips} role="radiogroup" aria-label="카테고리">
-            {categoriesOf(draft.kind).map((name) => (
-              <label key={name} className={styles.chip}>
-                <input type="radio" name="category" className={styles.radio} checked={draft.category === name} onChange={() => change({ category: name })} />
+            {draft.kind === "personality" && (
+              <label className={styles.chip}>
+                <input type="radio" name="category" className={styles.radio} checked={draft.categoryId === ""} onChange={() => change({ categoryId: "" })} />
+                분류 없음
+              </label>
+            )}
+            {categories[draft.kind].map(({ id, name }) => (
+              <label key={id} className={styles.chip}>
+                <input type="radio" name="category" className={styles.radio} checked={draft.categoryId === id} onChange={() => change({ categoryId: id })} />
                 {name}
               </label>
             ))}
@@ -154,6 +175,15 @@ function Form({ question, onClose, onRemove }: { question: BankQuestion | null; 
             {length} / {ANSWER_MAX.toLocaleString("ko-KR")}
           </p>
           <FieldError text={errors.answer} />
+          {question && (question.answerState === "generating" || question.answerState === "failed") && <p className={styles.hint}>{ANSWER_NOTICE[question.answerState]}</p>}
+        </div>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="drawer-hint">
+            힌트
+          </label>
+          <p className={styles.hint}>연습 모드에서 지원자가 볼 수 있어요. 비워 두어도 돼요.</p>
+          <textarea id="drawer-hint" className={styles.textarea} rows={3} maxLength={HINT_MAX} value={draft.hint} aria-invalid={errors.hint ? true : undefined} onChange={(event) => change({ hint: event.target.value })} />
+          <FieldError text={errors.hint} />
         </div>
         <div className={styles.field}>
           <p className={styles.label}>핵심 키워드</p>
@@ -167,6 +197,16 @@ function Form({ question, onClose, onRemove }: { question: BankQuestion | null; 
           <p className={styles.message} role="alert">
             {message}
           </p>
+        )}
+        {question?.canRestore && (
+          <Button variant="outline" disabled={saving} onClick={() => act(() => restoreAction(question.id))}>
+            다시 공개
+          </Button>
+        )}
+        {question?.canRegenerate && (
+          <Button variant="outline" disabled={saving} onClick={() => act(() => regenerateAction(question.id))}>
+            AI로 답안 다시 만들기
+          </Button>
         )}
         {question && (
           <button type="button" className={styles.remove} disabled={saving} onClick={onRemove}>

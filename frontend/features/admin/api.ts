@@ -1,11 +1,14 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, suspendDemoMember } from "@/demo/members";
 import { getDataMode } from "@/demo/mode";
-import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, removeDemoBank, removeDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
+import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
-import { callBackend } from "@/lib/backend-http";
-import type { AdminMember, BankQuestion, MemberSummary, PendingQuestion, QuestionDraft, ReportedQuestion, ReportStatus, Suspension } from "./types";
+import { toQuestionCategories, type CategoryResponse } from "@/features/question/read-model";
+import { todayInSeoul } from "@/features/interview/setup";
+import { ApiError, callBackend } from "@/lib/backend-http";
+import { BANK_PAGE_SIZE, changedFields, KIND_NAME, MOCK_CATEGORIES, reasonLabel, searchBank, sortReasons, type BankQuery } from "./rules";
+import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
 const segment = encodeURIComponent;
@@ -16,70 +19,188 @@ async function inMock() {
   return (await getDataMode()) === "mock";
 }
 
-export async function getBank(): Promise<BankQuestion[]> {
-  return (await inMock()) ? listDemoBank() : call("/questions");
+// ---------- 문제은행 (docs/backend/question/admin-question-contracts.md) ----------
+
+type Major = "CS" | "PERSONALITY";
+type AdminItem = {
+  id: string; code: string; revision: string; major: Major; category: { id: string; name: string } | null;
+  content: string; modelAnswer: string | null; hint: string | null; keywords: string[]; source: "ADMIN" | "USER";
+  author: { id: string; nickname: string; email: string | null } | null; status: "PENDING" | "APPROVED" | "REJECTED" | "HIDDEN";
+  modelAnswerStatus: "PENDING" | "DONE" | "FAILED" | null; likeCount: number; createdAt: string; updatedAt: string;
+  capabilities: { canRestore: boolean; canRegenerate: boolean };
+};
+type AdminQuestions = {
+  items: AdminItem[]; totalCount: number; page: number; pageSize: number; totalPages: number;
+  counts: { bank: number; pending: number; bankByMajor: Record<string, number> };
+};
+type ReportGroupDto = {
+  questionId: string; code: string; content: string; questionStatus: AdminItem["status"]; deletedAt: string | null;
+  pendingCount: number; reportCount: number; latestReportedAt: string; reasonCounts: Record<string, number>;
+};
+type ReportEntryDto = { id: string; reasonType: string; detail: string | null; status: "PENDING" | "ACCEPTED" | "DISMISSED"; createdAt: string };
+type ReportsDto = {
+  items: ReportGroupDto[]; counts: { pendingQuestionCount: number };
+  detail: { entries: ReportEntryDto[] } | null;
+};
+
+const KIND = { CS: "cs", PERSONALITY: "personality" } as const;
+const MAJOR = { cs: "CS", personality: "PERSONALITY" } as const;
+const ANSWER: Record<string, AnswerState> = { DONE: "ready", PENDING: "generating", FAILED: "failed" };
+const query = (values: Record<string, string | number | null | undefined>) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(values)) if (value !== null && value !== undefined && value !== "") params.set(name, String(value));
+  return params.toString();
+};
+
+function toBankQuestion(item: AdminItem): BankQuestion {
+  const kind = KIND[item.major];
+  return {
+    id: item.id, code: item.code, revision: item.revision, kind, categoryId: item.category?.id ?? null,
+    category: item.category?.name ?? KIND_NAME[kind], text: item.content,
+    answerState: item.modelAnswerStatus ? ANSWER[item.modelAnswerStatus] : item.modelAnswer ? "ready" : "none",
+    hidden: item.status === "HIDDEN",
+    // 작성자 닉네임이 없다고 관리자 출처로 보지 않는다
+    source: item.source === "USER" ? (item.author?.nickname ?? "탈퇴한 회원") : null,
+    likes: item.likeCount, updatedOn: todayInSeoul(new Date(item.updatedAt)), answer: item.modelAnswer ?? "", hint: item.hint ?? "",
+    keywords: item.keywords, canRestore: item.capabilities.canRestore, canRegenerate: item.capabilities.canRegenerate,
+  };
 }
 
-export async function getPending(): Promise<PendingQuestion[]> {
-  return (await inMock()) ? listDemoPending() : call("/questions/pending");
+function toReport(group: ReportGroupDto, entries: ReportEntryDto[]): ReportedQuestion {
+  const status: ReportStatus = group.deletedAt ? "deleted" : group.pendingCount > 0 ? "waiting" : group.questionStatus === "HIDDEN" ? "hidden" : "closed";
+  return {
+    id: group.questionId, code: group.code, text: group.content, status, pendingCount: group.pendingCount, reportCount: group.reportCount,
+    latestAt: group.latestReportedAt, reasons: sortReasons(group.reasonCounts),
+    entries: entries.map((entry) => ({ id: entry.id, reason: reasonLabel(entry.reasonType), detail: entry.detail ?? "", at: entry.createdAt, pending: entry.status === "PENDING" })),
+  };
 }
 
-export async function getReports(): Promise<ReportedQuestion[]> {
-  return (await inMock()) ? listDemoReports() : call("/reports");
+const questionPath = (id: string) => `/questions/${segment(id)}`;
+
+/** CS·인성 분류. 실제 API는 공통 카테고리 API의 ID와 이름을 쓴다 */
+export async function getCategories(): Promise<AdminCategories> {
+  if (await inMock()) return MOCK_CATEGORIES;
+  const groups = toQuestionCategories(await callBackend<CategoryResponse>("/api/v1/categories", { token: await getAccessToken(), responseFormat: "plain" }));
+  const of = (kind: "cs" | "personality") => groups.find((group) => group.kind === kind)?.categories.map(({ id, name }) => ({ id, name })) ?? [];
+  return { cs: of("cs"), personality: of("personality") };
+}
+
+/** 탭과 분류 버튼의 건수. 필터 전 서버 집계를 쓴다 */
+export async function getQuestionCounts(): Promise<QuestionCounts> {
+  if (await inMock()) {
+    const [bank, pending, reports] = await Promise.all([listDemoBank(), listDemoPending(), listDemoReports()]);
+    const of = (kind: string) => bank.filter((question) => question.kind === kind).length;
+    return { bank: bank.length, cs: of("cs"), personality: of("personality"), pending: pending.length, reports: reports.filter(({ status }) => status === "waiting").length };
+  }
+  const [questions, reports] = await Promise.all([call<AdminQuestions>(`/questions?${query({ pageSize: 1 })}`), call<ReportsDto>(`/question-reports?${query({ pageSize: 1 })}`)]);
+  const { bank, pending, bankByMajor } = questions.counts;
+  return { bank, cs: bankByMajor.CS ?? 0, personality: bankByMajor.PERSONALITY ?? 0, pending, reports: reports.counts.pendingQuestionCount };
 }
 
 /** 메뉴에 보여 줄, 처리할 일의 개수 */
 export async function getTodoCount(): Promise<number> {
-  const [pending, reports] = await Promise.all([getPending(), getReports()]);
-  return pending.length + reports.filter(({ status }) => status === "waiting").length;
+  const { pending, reports } = await getQuestionCounts();
+  return pending + reports;
 }
 
-const inBank = async (id: string) => (await getBank()).some((question) => question.id === id);
+/** 서버가 거르고 나눈 한 쪽. 받은 쪽을 다시 거르거나 자르지 않는다 */
+export async function getBankPage(bankQuery: BankQuery): Promise<BankPage> {
+  if (await inMock()) return searchBank(await listDemoBank(), bankQuery);
+  const result = await call<AdminQuestions>(`/questions?${query({
+    major: bankQuery.kind && MAJOR[bankQuery.kind], categoryId: bankQuery.category, keyword: bankQuery.keyword, page: bankQuery.page, pageSize: BANK_PAGE_SIZE,
+  })}`);
+  const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
+  return { items: result.items.map(toBankQuestion), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
+}
 
-/** 없는 질문이면 false */
-export async function saveBank(id: string | null, draft: QuestionDraft): Promise<boolean> {
-  if (id && !(await inBank(id))) return false;
-  if (await inMock()) await saveDemoBank(id, draft);
-  else await call(id ? `/questions/${segment(id)}` : "/questions", id ? "PUT" : "POST", draft);
+/** 승인을 기다리는 사용자 CS 질문. 오래된 것까지 한 번에 본다(최대 100개) */
+export async function getPending(): Promise<PendingQuestion[]> {
+  if (await inMock()) return listDemoPending();
+  const result = await call<AdminQuestions>(`/questions?${query({ major: "CS", source: "USER", status: "PENDING", sort: "LATEST", pageSize: 100 })}`);
+  return result.items.map((item) => ({
+    id: item.id, code: item.code, revision: item.revision, category: item.category?.name ?? "CS", text: item.content,
+    nickname: item.author?.nickname ?? "탈퇴한 회원", email: item.author?.email ?? "", createdAt: item.createdAt, similar: null,
+  }));
+}
+
+/** 질문별 신고 묶음(최근 신고 순, 최대 100개). selected 질문은 개별 신고까지 채운다 */
+export async function getReports(selected: string | null): Promise<ReportedQuestion[]> {
+  if (await inMock()) return listDemoReports();
+  const list = await call<ReportsDto>(`/question-reports?${query({ status: "ALL", pageSize: 100 })}`);
+  const target = list.items.find((group) => group.questionId === selected) ?? list.items.find((group) => group.pendingCount > 0) ?? list.items[0];
+  const detail = target ? await call<ReportsDto>(`/question-reports?${query({ questionId: target.questionId, entryPageSize: 100 })}`) : null;
+  return list.items.map((group) => toReport(group, group === target ? (detail?.detail?.entries ?? []) : []));
+}
+
+/** before가 없으면 등록이다. 수정은 바뀐 칸만 조회한 버전과 함께 보낸다. 바뀐 것이 없으면 아무것도 보내지 않는다 */
+export async function saveBank(before: BankQuestion | null, draft: QuestionDraft): Promise<boolean> {
+  if (await inMock()) {
+    await saveDemoBank(before?.id ?? null, draft);
+    return true;
+  }
+  if (!before) {
+    await call("/questions", "POST", { major: MAJOR[draft.kind], categoryId: draft.categoryId || null, content: draft.text, modelAnswer: draft.answer, hint: draft.hint || null, keywords: draft.keywords });
+    return true;
+  }
+  const changed = changedFields(before, draft);
+  if (Object.keys(changed).length > 0) await call(questionPath(before.id), "PATCH", { action: "UPDATE", expectedRevision: before.revision, ...changed });
   return true;
 }
 
-export async function removeBank(ids: string[]): Promise<boolean> {
-  const bank = await getBank();
-  const known = ids.filter((id) => bank.some((question) => question.id === id));
-  if (known.length === 0) return false;
-  if (await inMock()) await removeDemoBank(known);
-  else await call("/questions", "DELETE", { ids: known });
-  return true;
+export type RemoveResult = { removed: string[]; failed: { id: string; message: string }[] };
+
+/** 하나씩 차례로 지운다. 일부가 실패해도 나머지는 계속하고 결과를 그대로 돌려준다 */
+export async function removeBank(ids: string[]): Promise<RemoveResult> {
+  if (await inMock()) {
+    await removeDemoBank(ids);
+    return { removed: ids, failed: [] };
+  }
+  const result: RemoveResult = { removed: [], failed: [] };
+  for (const id of ids) {
+    try {
+      await call(questionPath(id), "DELETE");
+      result.removed.push(id);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      result.failed.push({ id, message: error.message });
+    }
+  }
+  return result;
 }
 
+/** 숨긴 질문을 다시 공개한다. 신고는 끝내지 않는다 */
+export async function restoreQuestion(id: string) {
+  if (await inMock()) return restoreDemoQuestion(id);
+  await call(questionPath(id), "PATCH", { action: "RESTORE" });
+}
+
+/** 모범답안을 AI로 다시 만든다. AI가 연결되지 않았으면 서버가 503으로 알린다 */
+export async function regenerateAnswer(id: string) {
+  if (await inMock()) return regenerateDemoAnswer(id);
+  await call(questionPath(id), "PATCH", { action: "REGENERATE_ANSWER" });
+}
+
+/** 저장 전에 AI 초안을 미리 만드는 경로는 계약에 없다. 실제 API에서는 준비 중으로 알린다 */
 export async function generateAnswer(text: string): Promise<{ answer: string; keywords: string[] }> {
-  if (!(await inMock())) return call("/questions/answer", "POST", { text });
+  if (!(await inMock())) throw new ApiError(501, "NOT_READY", "AI 초안 만들기는 아직 준비 중이에요. 저장한 뒤 'AI로 다시 만들기'를 써 주세요.");
   await new Promise((resolve) => setTimeout(resolve, 1500));
   return generatedAnswer(text);
 }
 
-const isPending = async (id: string) => (await getPending()).some((question) => question.id === id);
-
-export async function approve(id: string): Promise<boolean> {
-  if (!(await isPending(id))) return false;
-  if (await inMock()) await approveDemoQuestion(id);
-  else await call(`/questions/pending/${segment(id)}/approve`, "POST", {});
-  return true;
+export async function approve(id: string, revision: string) {
+  if (await inMock()) return approveDemoQuestion(id);
+  await call(`${questionPath(id)}/review`, "PATCH", { decision: "APPROVE", expectedRevision: revision });
 }
 
-export async function reject(id: string): Promise<boolean> {
-  if (!(await isPending(id))) return false;
-  if (await inMock()) await removeDemoQuestion(id);
-  else await call(`/questions/pending/${segment(id)}`, "DELETE");
-  return true;
+export async function reject(id: string, revision: string, reason: string) {
+  if (await inMock()) return removeDemoQuestion(id);
+  await call(`${questionPath(id)}/review`, "PATCH", { decision: "REJECT", expectedRevision: revision, reason });
 }
 
-export async function settleReport(id: string, status: ReportStatus): Promise<boolean> {
-  if (!(await getReports()).some((report) => report.id === id)) return false;
-  if (await inMock()) await settleDemoReport(id, status);
-  else await call(`/reports/${segment(id)}`, "PUT", { status });
-  return true;
+/** 고른 처리 대기 신고만 조치한다. 고르지 않은 신고와 그 뒤에 들어온 신고는 그대로 둔다 */
+export async function settleReports(questionId: string, reportIds: string[], action: ReportAction, reason: string) {
+  if (await inMock()) return settleDemoReport(questionId, action);
+  await call(`/question-reports/${segment(reportIds[0])}`, "PATCH", { action, reportIds, reason });
 }
 
 export async function getMembers(): Promise<AdminMember[]> {

@@ -17,7 +17,7 @@ export function PendingList({ questions, today }: { questions: PendingQuestion[]
         <Icon name="info" size={18} /> 승인하면 AI가 모범답안과 핵심 키워드를 만들고, 문제 은행과 질문 아카이브에 바로 반영돼요. 승인 뒤에는 등록한 사용자가 수정 · 삭제할 수 없어요.
       </p>
       <ul className={styles.list}>
-        {questions.map(({ id, code, category, text, nickname, email, createdAt, similar }) => (
+        {questions.map(({ id, code, revision, category, text, nickname, email, createdAt, similar }) => (
           <li key={id} className={styles.card}>
             <div className={styles.body}>
               <p className={styles.meta}>
@@ -26,7 +26,7 @@ export function PendingList({ questions, today }: { questions: PendingQuestion[]
                   <span className={styles.cs}>CS</span> <span className={styles.category}>{category}</span>
                 </span>
                 <span className={styles.who}>
-                  <Icon name="person" size={14} /> {nickname} · {email}
+                  <Icon name="person" size={14} /> {nickname}{email ? ` · ${email}` : ""}
                 </span>
                 <span>{shortTime(createdAt)} 등록</span>
               </p>
@@ -41,7 +41,7 @@ export function PendingList({ questions, today }: { questions: PendingQuestion[]
                 </Link>
               )}
             </div>
-            <PendingButtons id={id} />
+            <PendingButtons id={id} revision={revision} />
           </li>
         ))}
       </ul>
