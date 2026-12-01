@@ -26,6 +26,9 @@ from app.services.experience.question_validator import QuestionLimits
 from app.services.experience.thread_evaluator import ExperienceThreadEvaluator
 from app.services.experience.turn_checker import TurnChecker
 from app.services.llm_runner import LLMRunner
+from app.services.personality.question_planner import QuestionPlanner
+from app.services.personality.thread_evaluator import PersonalityThreadEvaluator
+from app.services.personality.turn_checker import PersonalityTurnChecker
 from app.services.questions.answer_generator import QuestionAnswerGenerator
 from app.services.scoring_service import ScoringService
 
@@ -78,6 +81,13 @@ def create_app(
         settings.cs_draft_max_chars,
     )
     app.state.cs_thread_feedback = CsThreadFeedback(llm_runner, rubrics, settings.thread_evaluation_timeout_s)
+    app.state.personality_question_planner = QuestionPlanner(rubrics)
+    app.state.personality_turn_checker = PersonalityTurnChecker(
+        llm_runner, rubrics, settings.max_probes_per_main, settings.max_stt_retries
+    )
+    app.state.personality_thread_evaluator = PersonalityThreadEvaluator(
+        llm_runner, rubrics, settings.thread_evaluation_timeout_s
+    )
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     app.state.scoring_service = ScoringService(rubrics)
     app.state.embedding_service = EmbeddingService(embedding_client)
