@@ -1,0 +1,30 @@
+# AnswerFit AI 서버
+
+Spring 백엔드만 호출하는 내부 서버다. LLM·임베딩·음성 API를 부르고 DB에는 연결하지 않는다.
+
+## 준비
+
+[uv](https://docs.astral.sh/uv/)가 필요하다. `ai-server/`에서 실행한다.
+
+```bash
+uv sync
+cp .env.example .env   # 값을 채운다
+```
+
+작업별 모델은 `app/core/providers.py`에서 정한다. 쓰는 제공자의 키가 없으면 서버가 뜨지 않는다.
+
+## 실행
+
+```bash
+uv run uvicorn --factory app.main:create_app
+```
+
+`GET /internal/v1/health`를 뺀 모든 요청에 `X-Internal-Token` 헤더가 필요하다.
+
+## 검사
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
+```
+
+테스트는 네트워크를 쓰지 않는다.
