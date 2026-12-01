@@ -4,7 +4,6 @@ import { finishSocialLogin, loginWithSocial } from "@/features/auth/api";
 import { getAccessToken, getSession } from "@/features/session/session";
 import { getArchive, getLikedAnswers, getMyLikedQuestions, getMyQuestions, getQuestionDetail } from "@/features/question/api";
 import { likeAction, loadQuestionCategoriesAction, removeQuestionAction, reportAction, saveQuestionAction, similarAction } from "@/features/question/actions";
-import { ApiNotConnectedError } from "@/lib/backend-http";
 import { readQuery } from "@/features/question/rules";
 
 const context = vi.hoisted(() => ({ cookies: new Map<string, string>(), refresh: vi.fn(), revalidate: vi.fn() }));
@@ -166,12 +165,12 @@ describe("actual frontend modules → HTTP → JWT → JPA", () => {
     expect((await saveQuestionAction(fixture.doneAnswerId, input)).error).toBe("수정하거나 삭제할 수 없는 질문입니다.");
   });
 
-  it("후보 검색은 실제 CS 검색 결과만 사용하고 미연결 개인 API는 빈 목록으로 숨기지 않는다", async () => {
+  it("후보 검색과 개인 목록은 실제 API 결과를 사용한다", async () => {
     const suggestion = await similarAction("프로세스와 스레드의 차이는 무엇인가요?");
     expect(suggestion.error).toBeUndefined();
     expect(suggestion.question).not.toBeNull();
     for (const read of [getMyQuestions, getMyLikedQuestions, getLikedAnswers]) {
-      await expect(read()).rejects.toBeInstanceOf(ApiNotConnectedError);
+      await expect(read()).resolves.toEqual(expect.any(Array));
     }
   });
 

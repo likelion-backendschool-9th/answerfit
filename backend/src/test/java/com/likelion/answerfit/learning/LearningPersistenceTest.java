@@ -8,7 +8,7 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
@@ -17,25 +17,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:learning;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Sql("/sql/evaluation-h2.sql")
 @Import(LearningPersistenceAdapter.class)
 class LearningPersistenceTest {
     @Autowired EntityManager em;
     @Autowired LearningPersistenceAdapter learning;
-
-    @BeforeEach
-    void createEvaluationTable() {
-        // H2는 기존 엔티티의 PostgreSQL text[] DDL을 지원하지 않는다.
-        em.createNativeQuery("""
-            create table if not exists answer_evaluations (
-                question_id bigint primary key references interview_questions(id),
-                status varchar(20) not null, accuracy_score smallint, nonverbal_score smallint, total_score smallint,
-                overall_comment text, interviewer_tip text, nonverbal_comment text,
-                study_keywords text array, missing_keywords text array, matched_keywords text array,
-                llm_model varchar(50), prompt_version varchar(30), error_message varchar(500),
-                evaluated_at timestamp with time zone, created_at timestamp with time zone not null,
-                updated_at timestamp with time zone not null)
-            """).executeUpdate();
-    }
 
     @Test
     void 완료평가만_회원별로_조회하고_삭제회차를_제외한다() {
