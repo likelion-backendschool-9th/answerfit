@@ -80,7 +80,7 @@ export function NoticeDiscussion({ id, createdAt, content, views, comments, canM
   return (
     <>
       <div className={styles.info}>
-        <p aria-live="polite"><time dateTime={createdAt}>{noticeDate(createdAt)}</time> · 조회수 {total.toLocaleString("ko-KR")}</p>
+        <p><time dateTime={createdAt}>{noticeDate(createdAt)}</time> · <span aria-live="polite">조회수 {total.toLocaleString("ko-KR")}</span></p>
       {canManage && (
         <div className={styles.actions}>
           <ButtonLink className={styles.edit} variant="outline" href={`/notices/${id}/edit`}>수정</ButtonLink>
