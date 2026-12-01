@@ -33,14 +33,16 @@ async function readLinks(): Promise<LinkedLogin[]> {
   const raw = (await cookies()).get(LINKS)?.value;
   const on = raw === undefined ? ["github"] : raw.split(",");
   return [
-    { provider: "github", label: "GitHub", account: on.includes("github") ? "jiwoo-dev" : null },
-    { provider: "kakao", label: "카카오", account: on.includes("kakao") ? "jiwoo" : null },
+    { provider: "google", label: "구글", account: on.includes("google") ? "jiwoo@gmail.com" : null },
+    { provider: "github", label: "GitHub", account: on.includes("github") ? "jiwoo@example.com" : null },
+    { provider: "kakao", label: "카카오", account: on.includes("kakao") ? "jiwoo@kakao.com" : null },
   ];
 }
 
 export async function demoProfile(): Promise<Profile | null> {
   const session = await readDemoSession();
-  return session && { nickname: session.nickname, email: session.email, links: await readLinks() };
+  // 시연 회원은 이메일로도 로그인할 수 있어 비밀번호가 있다
+  return session && { nickname: session.nickname, email: session.email, hasPassword: true, links: await readLinks() };
 }
 
 export async function updateDemoNickname(nickname: string) {

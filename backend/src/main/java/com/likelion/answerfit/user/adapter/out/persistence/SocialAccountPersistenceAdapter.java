@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.adapter.out.persistence;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -52,6 +53,11 @@ public class SocialAccountPersistenceAdapter implements SocialAccountPort {
         return exception.getCause() instanceof ConstraintViolationException violation
                 && violation.getConstraintName() != null
                 && violation.getConstraintName().toLowerCase(Locale.ROOT).contains(PROVIDER_USER_CONSTRAINT);
+    }
+
+    @Override
+    public List<SocialAccount> findAllByUserId(Long userId) {
+        return repository.findAllByUserIdOrderById(userId).stream().map(UserSocialAccountJpaEntity::toDomain).toList();
     }
 
     @Override
