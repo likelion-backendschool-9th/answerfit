@@ -1,5 +1,7 @@
 package com.likelion.answerfit.user.application.service;
 
+import java.time.Instant;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,7 @@ public class DevAdminService implements DevAdminUseCase {
             // 누군가 같은 이메일로 가입한 일반 회원을 관리자로 올리지 않는다
             throw new CustomException(ErrorCode.EMAIL_ALREADY_REGISTERED);
         }
+        userPort.recordLogin(admin.getId(), Instant.now());
         return MemberView.from(admin);
     }
 

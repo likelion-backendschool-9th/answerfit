@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.application.service;
 
+import java.time.Instant;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
 
@@ -42,12 +43,14 @@ public class SocialMemberWriter {
         this.nicknameNumber = nicknameNumber;
     }
 
-    /** 같은 계정·닉네임으로 동시에 가입하면 DuplicateUserException */
+    /** 같은 계정·닉네임으로 동시에 가입하면 DuplicateUserException. 찾거나 가입시킨 회원의 마지막 로그인 시각을 남긴다 */
     public User findOrSignUp(SocialSignupCommand command) {
-        return socialAccountPort.findByProviderAndProviderUserId(command.provider(), command.providerUserId())
+        User user = socialAccountPort.findByProviderAndProviderUserId(command.provider(), command.providerUserId())
                 .map(account -> userPort.findActiveById(account.getUserId())
                         .orElseThrow(() -> new CustomException(ErrorCode.WITHDRAWN)))
                 .orElseGet(() -> signUp(command));
+        userPort.recordLogin(user.getId(), Instant.now());
+        return user;
     }
 
     /** 이메일이 인증됐고 같은 이메일의 회원이 없을 때만 가입시킨다. 기존 회원에 자동으로 연결하지 않는다 */

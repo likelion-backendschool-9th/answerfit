@@ -1,6 +1,7 @@
 package com.likelion.answerfit.user.adapter.out.persistence.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
@@ -60,6 +61,16 @@ public class UserJpaEntity {
     @Column(name = "suspended_reason", length = 500)
     private String suspendedReason;
 
+    @Column(name = "suspended_until")
+    private LocalDate suspendedUntil;
+
+    @Column(name = "suspension_released_at")
+    private Instant suspensionReleasedAt;
+
+    /** 마지막으로 로그인한 시각. 도메인 모델은 모르고, 로그인할 때 UserPort.recordLogin으로만 바꾼다 */
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -87,10 +98,13 @@ public class UserJpaEntity {
         this.status = user.getStatus();
         this.suspendedAt = user.getSuspendedAt();
         this.suspendedReason = user.getSuspendedReason();
+        this.suspendedUntil = user.getSuspendedUntil();
+        this.suspensionReleasedAt = user.getSuspensionReleasedAt();
         this.deletedAt = user.getDeletedAt();
     }
 
     public User toDomain() {
-        return User.restore(id, email, passwordHash, nickname, profileImageKey, role, status, suspendedAt, suspendedReason, deletedAt);
+        return User.restore(id, email, passwordHash, nickname, profileImageKey, role, status, suspendedAt, suspendedReason,
+                suspendedUntil, suspensionReleasedAt, deletedAt);
     }
 }

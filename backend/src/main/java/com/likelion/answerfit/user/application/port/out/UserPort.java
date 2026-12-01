@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.application.port.out;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import com.likelion.answerfit.user.domain.model.User;
@@ -16,6 +17,9 @@ public interface UserPort {
     boolean existsByEmail(String email);
 
     boolean existsByNickname(String nickname);
+
+    /** 로그인에 성공한 시각을 남긴다. 관리자 회원 목록의 마지막 로그인에 쓴다 */
+    void recordLogin(Long userId, Instant at);
 
     /**
      * 저장하고 서버가 만든 ID가 붙은 회원을 돌려준다.

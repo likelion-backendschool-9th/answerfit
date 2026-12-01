@@ -1,8 +1,10 @@
 package com.likelion.answerfit.user.adapter.out.persistence.repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import com.likelion.answerfit.user.adapter.out.persistence.entity.UserJpaEntity;
@@ -18,4 +20,8 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByNickname(String nickname);
+
+    @Modifying(flushAutomatically = true)
+    @Query("update UserJpaEntity u set u.lastLoginAt = :at where u.id = :id")
+    void updateLastLoginAt(Long id, Instant at);
 }

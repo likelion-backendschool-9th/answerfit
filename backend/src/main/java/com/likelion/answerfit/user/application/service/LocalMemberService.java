@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.application.service;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -28,7 +29,9 @@ public class LocalMemberService implements LocalMemberUseCase {
     /** 회원이 없어도 해시 비교를 한 번 해서, 응답 시간으로 가입 여부를 알 수 없게 한다 */
     private volatile String dummyHash;
 
+    /** 맞으면 마지막 로그인 시각을 남긴다 */
     @Override
+    @Transactional
     public MemberView authenticate(String email, String password) {
         Optional<User> found = userPort.findActiveByEmail(email.strip().toLowerCase(Locale.ROOT));
         String hash = found.map(User::getPasswordHash).orElse(null);
@@ -36,6 +39,7 @@ public class LocalMemberService implements LocalMemberUseCase {
         if (hash == null || !matches) {
             throw new CustomException(ErrorCode.LOGIN_FAILED);
         }
+        userPort.recordLogin(found.get().getId(), Instant.now());
         return MemberView.from(found.get());
     }
 
