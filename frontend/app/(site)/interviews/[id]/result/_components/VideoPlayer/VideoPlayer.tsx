@@ -16,7 +16,7 @@ export function VideoPlayer({ interviewId, item }: { interviewId: string; item: 
   const [notice, setNotice] = useState("");
   const url = recordingUrl(interviewId, item.id);
   // 브라우저가 만든 녹화에는 길이 정보가 없어 답변 시간을 쓴다
-  const total = Math.max(item.seconds, 1);
+  const total = Math.max(item.seconds ?? 0, 1);
 
   function toggle() {
     const element = video.current;
@@ -54,7 +54,7 @@ export function VideoPlayer({ interviewId, item }: { interviewId: string; item: 
         )}
         <div className={styles.controls}>
           <span className={styles.time}>
-            {clock(Math.floor(Math.min(position, total)))} / {clock(item.seconds)}
+            {clock(Math.floor(Math.min(position, total)))} / {item.seconds === null ? "–" : clock(item.seconds)}
           </span>
           <input
             type="range"

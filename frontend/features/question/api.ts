@@ -224,5 +224,10 @@ export async function getLikedAnswers(): Promise<LikedAnswer[]> {
 export async function likeAnswer(id: string, liked: boolean) {
   await requireMember();
   if (await inMock()) await likeDemoAnswer(id, liked);
-  else await callBackend(`/api/v1/members/me/liked-answers/${encodeURIComponent(id)}`, { method: liked ? "PUT" : "DELETE", token: await getAccessToken() });
+  else {
+    const parts = id.split("/");
+    if (parts.length > 2 || parts.some((part) => !/^[1-9][0-9]*$/.test(part))) throw new ApiError(400, "INVALID_REQUEST", "질문 ID를 확인해 주세요.");
+    const questionId = parts[parts.length - 1];
+    await callBackend(`/api/v1/members/me/liked-answers/${questionId}`, { method: liked ? "PUT" : "DELETE", token: await getAccessToken() });
+  }
 }
