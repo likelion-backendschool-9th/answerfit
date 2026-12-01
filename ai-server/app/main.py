@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -12,19 +13,25 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.providers import EMBEDDING, TASK_MODELS, EmbeddingSpec, LLMTask, ModelSpec, validate_providers
 from app.core.settings import Settings, load_settings
+from app.rubrics.loader import DATA_DIR, load_bundles
+from app.rubrics.registry import RubricRegistry
 from app.services.llm_runner import LLMRunner
 from app.services.questions.answer_generator import QuestionAnswerGenerator
+from app.services.scoring_service import ScoringService
 
 
 def create_app(
     settings: Settings | None = None,
     task_models: Mapping[LLMTask, ModelSpec] = TASK_MODELS,
     embedding: EmbeddingSpec = EMBEDDING,
+    rubric_dir: Path = DATA_DIR,
 ) -> FastAPI:
     configure_logging()
     settings = settings or load_settings()
     validate_providers(settings, task_models, embedding)
+    rubrics = RubricRegistry(load_bundles(rubric_dir))
     clients = build_clients(settings, task_models)
+    llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -35,8 +42,9 @@ def create_app(
     # 외부에 열지 않는 서버라 OpenAPI 문서 경로도 닫는다.
     app = FastAPI(title="AnswerFit AI Server", lifespan=lifespan, openapi_url=None)
     app.state.settings = settings
-    llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
+    app.state.rubrics = rubrics
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
+    app.state.scoring_service = ScoringService(rubrics)
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(v1.router)

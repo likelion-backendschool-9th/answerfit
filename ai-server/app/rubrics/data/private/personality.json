@@ -1,0 +1,223 @@
+{
+  "_source": "AnswerFit 컬쳐핏 면접 평가 기준 v4 — 사기업 IT 전용 (2026-12-01). 공기업_PT.json과 같은 양식. 과거 행동을 STAR(상황·과제 / 행동 / 결과 / 배운 점)로 묻는 행동사건 면접 방식이며, 회사가 밝힌 핵심가치를 행동 근거로 확인한다. 근거 자료는 _sources, 문장 끝 [S번호].",
+  "_version": "private-personality-v4-2026-12-01",
+  "_anchor_examples": {
+    "_note": "관찰 수준별 예시 답변(BARS 앵커). 팀이 합의한 실제 예시를 채우면 판정 프롬프트에 자동 삽입. 형식: {\"answer\": \"답변 원문\", \"note\": \"왜 이 수준인지\"}",
+    "full": [],
+    "mostly": [],
+    "partial": [],
+    "none": [],
+    "_draft": [
+      {
+        "level": "full",
+        "unit": "U1",
+        "answer": "성능 우선과 일정 우선으로 갈렸는데, 상대가 걱정한 게 출시 지연이라는 걸 듣고 간단한 부하 테스트 결과를 공유해 범위를 줄이는 것으로 합의했습니다.",
+        "note": "상대 관점 파악 + 근거 기반 합의 + 결과"
+      },
+      {
+        "level": "partial",
+        "unit": "U1",
+        "answer": "대화를 많이 해서 잘 풀었습니다.",
+        "note": "과정이 추상적"
+      },
+      {
+        "level": "none",
+        "unit": "U4",
+        "answer": "너무 열심히 하는 게 제 단점이라 무리했던 적이 있습니다.",
+        "note": "실패를 장점으로 포장"
+      }
+    ],
+    "_draft_note": "팀 합의 전 초안. 합의되면 위 배열로 옮길 것"
+  },
+  "_level_guide": {
+    "_note": "단위별 행동 기술 척도. STAR 요소의 완결성과 행동의 질을 함께 본다 [S2][S26]",
+    "U1": {
+      "full": "상대 입장을 파악한 구체적 행동 + 근거(데이터·기준)로 합의한 과정 + 결과가 있다",
+      "mostly": "합의 과정은 구체적이나 결과나 상대 관점 파악 중 하나가 약하다",
+      "partial": "'대화로 풀었다' 수준으로 과정이 추상적이다",
+      "none": "갈등 경험이 없다고 하거나 일방적 양보·강행으로 끝난다"
+    },
+    "U2": {
+      "full": "스스로 발견 → 직접 실행 → 결과 확인까지 본인 행동이 이어지고, 잘 안 된 부분도 본인 책임으로 설명한다",
+      "mostly": "실행과 결과는 있으나 발견 계기나 책임 부분이 약하다",
+      "partial": "문제를 제기했지만 실행은 남에게 넘겼다",
+      "none": "주어진 일만 한 사례이거나 본인 행동이 없다"
+    },
+    "U3": {
+      "full": "학습 방법·적용 결과·피드백 후 바뀐 행동이 모두 구체적이다",
+      "mostly": "방법과 결과는 있으나 행동 변화가 약하다",
+      "partial": "'열심히 공부했다' 같은 자기 평가다",
+      "none": "학습·피드백 경험을 들지 못한다"
+    },
+    "U4": {
+      "full": "실패를 인정하고 본인이 통제할 수 있었던 원인과 이후 바꾼 방식을 말한다",
+      "mostly": "원인은 분명하나 바꾼 방식이 일반론이다",
+      "partial": "실패를 말하지만 원인이 모호하다",
+      "none": "장점 포장이나 남 탓으로 끝난다"
+    },
+    "U5": {
+      "full": "핵심가치를 자기 말로 해석하고 그에 맞는 구체적 행동 사례를 든다",
+      "mostly": "행동 사례는 있으나 가치와의 연결 설명이 약하다",
+      "partial": "가치 문구를 반복하며 동의만 한다",
+      "none": "가치와 무관한 답이다"
+    }
+  },
+  "_question_rules": {
+    "_note": "질문 구성 규칙. 메인 질문 = 문제은행(questions, major=PERSONALITY) + 가치 질문",
+    "bank": "역량 단위가 겹치지 않게 은행 질문을 고른다. 질문은 '~했던 경험을 말씀해 주세요'처럼 과거 행동형으로 쓴다 [S7][S26]",
+    "values_question": "핵심가치가 있으면 1~2개 추가: '저희가 중요하게 여기는 가치 중 {{ value }}에 맞게 행동했던 경험을 말씀해 주세요.'",
+    "values_question_count": {"max_total_for_one": 4, "max": 2},
+    "values_extract": "공고 원문에 있는 인재상·핵심가치 문장만 인용해 뽑는다. 없으면 빈 목록(추측 금지). 공고에 없는 경우가 많으므로 사용자가 직접 입력·수정할 수 있게 한다. 지원자가 공고를 보고 답변 사례를 준비하는 것은 기업도 권하는 준비 방식이다 [S26]",
+    "values_definition": "핵심가치를 행동 기술 없이 막연하게 두면 평가자가 자기 모습을 기준으로 '적합'을 정의하게 된다 [S27]. 그래서 U5는 '가치에 맞는 구체적 행동이 있는가'만 판정하고, 말투·취미·배경의 유사성은 보지 않는다"
+  },
+  "_star_probes": {
+    "_note": "턴 점검에서 missing인 STAR 요소를 코드가 A → R → S_T → L 순으로 골라 꼬리 질문 (메인당 최대 2개). 추가 질문은 꾸며 낸 답을 늘릴 수 있어 [S7] 구체적 사실(본인 행동, 결과, 시점)을 묻는 형태로만 쓴다",
+    "S_T": "그때 상황과 본인이 맡은 역할을 조금 더 구체적으로 말씀해 주시겠어요?",
+    "A": "그 상황에서 본인이 직접 한 행동은 무엇이었나요?",
+    "R": "그래서 결과는 어떻게 되었나요?",
+    "L": "그 경험 이후 일하는 방식에서 달라진 점이 있나요?",
+    "no_experience": "비슷한 경험이 없다면, 그런 상황에서 어떻게 하실지 말씀해 주세요. (가정형 답변으로 기록, situational_cap 적용 [S6])"
+  },
+  "tasks": [
+    {
+      "id": "PERSONALITY-PRIVATE",
+      "track": "PRIVATE",
+      "title": "사기업 컬쳐핏 면접 (행동 질문 + 회사 핵심가치)",
+      "original_timing": {
+        "prep_min": 0,
+        "present_min": 2
+      },
+      "requires_artifact": "none",
+      "uses_candidate_documents": true,
+      "instruction": "사기업 컬쳐핏 면접입니다. 협업, 오너십, 학습, 실패 대응에 관한 과거 경험과 회사 핵심가치에 맞는 행동을 묻습니다. 지원자는 실제로 한 행동과 결과를 구체적으로 답합니다.",
+      "background": "지원 회사 공고에서 뽑은 핵심가치: {{ values }}. 비어 있으면 U5는 미측정. '우리와 비슷한 사람인가'가 아니라 '밝힌 가치에 맞는 행동 근거가 있는가'만 본다.",
+      "job_competencies": [
+        {
+          "unit_id": "U1",
+          "unit": "협업과 갈등 조정",
+          "weight": 0.25,
+          "definition": "의견 차이가 있을 때 상대 입장을 파악하고 근거를 바탕으로 합의를 이끄는 능력이다.",
+          "elements": [
+            {
+              "name": "협업",
+              "criteria": [
+                {"id": "U1-C1", "text": "갈등 상황과 이해관계자, 본인의 역할을 구체적으로 설명할 수 있다."},
+                {"id": "U1-C2", "text": "상대 입장이나 이유를 파악하려고 한 구체적 행동을 설명할 수 있다."},
+                {"id": "U1-C3", "text": "데이터·기준 합의 등 근거로 결론에 이른 과정과 결과를 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["근거 기반 합의", "일방적 양보·강행이 아닌 조정"]
+        },
+        {
+          "unit_id": "U2",
+          "unit": "오너십·주도성",
+          "weight": 0.25,
+          "definition": "맡은 범위를 넘어 문제를 발견하고 결과까지 책임지는 능력이다.",
+          "elements": [
+            {
+              "name": "주도",
+              "criteria": [
+                {"id": "U2-C1", "text": "누가 시키지 않은 문제를 스스로 발견하고 직접 실행한 행동을 설명할 수 있다."},
+                {"id": "U2-C2", "text": "끝까지 마무리한 결과와 잘 안 된 부분의 책임을 어떻게 다뤘는지 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["발견 → 실행 → 결과까지 본인 행동", "문제 제기만 하고 넘긴 경우는 partial"]
+        },
+        {
+          "unit_id": "U3",
+          "unit": "학습과 성장",
+          "weight": 0.15,
+          "definition": "새 지식을 스스로 익혀 적용하고 피드백을 행동 변화로 연결하는 능력이다.",
+          "elements": [
+            {
+              "name": "학습",
+              "criteria": [
+                {"id": "U3-C1", "text": "새 기술·지식을 익힌 구체적 방법과 적용 결과를 설명할 수 있다."},
+                {"id": "U3-C2", "text": "받은 피드백과 이후 실제로 바꾼 행동을 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["학습 방법의 구체성", "적용 결과와 행동 변화"]
+        },
+        {
+          "unit_id": "U4",
+          "unit": "실패·압박 대응",
+          "weight": 0.15,
+          "definition": "실패를 인정하고 원인을 본인이 통제할 수 있었던 부분에서 찾아 방식을 바꾸는 능력이다.",
+          "elements": [
+            {
+              "name": "회복",
+              "criteria": [
+                {"id": "U4-C1", "text": "실패를 숨기지 않고 원인을 본인이 통제할 수 있었던 부분에서 찾을 수 있다."},
+                {"id": "U4-C2", "text": "이후 같은 일을 막기 위해 바꾼 방식을 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["장점 포장이나 남 탓은 none", "바꾼 방식의 구체성"]
+        },
+        {
+          "unit_id": "U5",
+          "unit": "핵심가치 정합",
+          "weight": 0.2,
+          "definition": "회사가 밝힌 핵심가치를 자기 말로 해석하고 그에 맞는 행동 근거를 제시하는 능력이다.",
+          "elements": [
+            {
+              "name": "가치 정합",
+              "criteria": [
+                {"id": "U5-C1", "text": "회사 핵심가치 중 하나를 자기 말로 해석하고 맞는 행동 사례를 들 수 있다."},
+                {"id": "U5-C2", "text": "그 가치가 본인 일하는 방식에서 왜 중요한지 경험으로 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["가치 문구 반복이 아닌 행동 근거", "회사 가치에 맞는 과거 행동을 STAR로 묻는 방식은 Amazon 리더십 원칙 면접과 같은 구조 [S26]", "핵심가치가 없으면 미측정"]
+        }
+      ],
+      "basic_competency": "전달력",
+      "_notes": ["진위는 판단하지 않음. 구체성이 낮으면 '근거 부족'으로만 판정 [S7]", "성향(내향·외향, 개인·팀 선호) 자체는 감점하지 않음", "판정은 면접 종료 후 메인 질문 단위 대화 묶음으로 1회"]
+    }
+  ],
+  "_sources": [
+    {
+      "id": "S26",
+      "title": "Interviewing at Amazon — Leadership Principles & STAR method",
+      "publisher": "Amazon (amazon.jobs, aboutamazon.com)",
+      "year": 2026,
+      "url": "https://www.aboutamazon.com/news/workplace/amazon-interview-guide",
+      "used_for": "회사 가치 기반 행동 질문 구조, STAR, 공고를 보고 사례를 준비하는 방식"
+    },
+    {
+      "id": "S27",
+      "title": "Hiring as Cultural Matching: The Case of Elite Professional Service Firms",
+      "publisher": "American Sociological Review 77(6), 999–1022 (Rivera)",
+      "year": 2012,
+      "url": "https://doi.org/10.1177/0003122412463213",
+      "used_for": "컬쳐핏의 유사성 편향 위험, U5를 행동 근거로만 판정하는 이유"
+    },
+    {
+      "id": "S2",
+      "title": "Structured Interviews (common.json 참고)",
+      "publisher": "U.S. OPM",
+      "year": 2008,
+      "url": "https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/",
+      "used_for": "행동 질문과 행동 예시 척도"
+    },
+    {
+      "id": "S6",
+      "title": "Job complexity and SI/BDI validity (common.json 참고)",
+      "publisher": "International Journal of Selection and Assessment",
+      "year": 2004,
+      "url": "https://core.ac.uk/works/31426965",
+      "used_for": "가정형 답변 상한"
+    },
+    {
+      "id": "S7",
+      "title": "Measuring faking in the employment interview (common.json 참고)",
+      "publisher": "Journal of Applied Psychology",
+      "year": 2007,
+      "url": "https://doi.org/10.1037/0021-9010.92.6.1638",
+      "used_for": "과거 행동형 질문 우선, 추가 질문 형태 제한, 진위 판단 금지"
+    }
+  ]
+}
