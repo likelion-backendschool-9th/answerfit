@@ -84,7 +84,7 @@ export function NoticeDiscussion({ id, createdAt, content, views, comments, canM
       {canManage && (
         <div className={styles.actions}>
           <ButtonLink className={styles.edit} variant="outline" href={`/notices/${id}/edit`}>수정</ButtonLink>
-          <button type="button" className={styles.remove} onClick={() => setOpen(true)}><Icon name="trash" size={18} /> 삭제</button>
+          <Button variant="dangerText" onClick={() => setOpen(true)}><Icon name="trash" size={18} /> 삭제</Button>
           <Modal open={open} size="sm" title="공지를 삭제할까요?" description="공지와 댓글이 함께 삭제돼요." onClose={closeDelete}>
             {deleteError && <p className={dialog.error} role="alert">{deleteError}</p>}
             <div className={dialog.buttons}>
