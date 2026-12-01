@@ -160,6 +160,18 @@ class ProfileControllerTest {
     }
 
     @Test
+    void 현재_비밀번호_뒤에_글자를_붙인_73바이트는_틀린_비밀번호다() throws Exception {
+        // BCrypt는 72바이트 뒤를 잘라 비교하므로, 막지 않으면 이 요청이 통과한다
+        String current = "a1" + "b".repeat(70);
+        User member = users.save(User.createLocal("long@example.com", passwords.hash(current), "긴비번"));
+
+        mvc.perform(password(member, current + "c", "password2"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-112"));
+        mvc.perform(password(member, current, "password2")).andExpect(status().isOk());
+    }
+
+    @Test
     void 소셜_전용_회원은_비밀번호를_바꿀_수_없다() throws Exception {
         mvc.perform(password(social("jiwoo@kakao.com", "지우"), "password1", "password2"))
                 .andExpect(status().isConflict())

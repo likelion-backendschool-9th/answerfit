@@ -211,7 +211,7 @@ class QuestionJwtIntegrationTest {
         mockMvc.perform(bearer(get(CATEGORIES), token)).andExpect(status().isOk());
 
         User found = userPort.findActiveById(user.getId()).orElseThrow();
-        found.delete();
+        found.withdraw();
         userPort.save(found);
         flushAndClear();
 

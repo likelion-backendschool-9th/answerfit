@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.likelion.answerfit.auth.adapter.out.token.JwtConfig;
 import com.likelion.answerfit.global.config.SecurityConfig;
+import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.application.port.in.SignupUseCase;
 
@@ -32,6 +33,11 @@ class NicknameAvailabilityControllerTest {
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
+
+
+    @MockitoBean
+
+    private ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
 
     @ParameterizedTest
     @ValueSource(strings = {"지우", "abc123abc123"})

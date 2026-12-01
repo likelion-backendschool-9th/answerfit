@@ -73,7 +73,7 @@ class LocalLoginIntegrationTest {
         suspended.suspend("반복 등록");
         users.save(suspended);
         User withdrawn = users.save(User.createLocal("gone@example.com", passwords.hash("password1"), "탈퇴"));
-        withdrawn.delete();
+        withdrawn.withdraw();
         users.save(withdrawn);
 
         login("stop@example.com", "password1")
