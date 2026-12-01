@@ -1,5 +1,6 @@
 """FastAPI 앱 생성. 실행은 `uvicorn --factory app.main:create_app`으로 한다."""
 
+import asyncio
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
@@ -33,6 +34,7 @@ def create_app(
 
     # 외부에 열지 않는 서버라 OpenAPI 문서 경로도 닫는다.
     app = FastAPI(title="AnswerFit AI Server", lifespan=lifespan, openapi_url=None)
+    app.state.document_slots = asyncio.Semaphore(2)
     app.state.settings = settings
     app.state.llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
     register_error_handlers(app)

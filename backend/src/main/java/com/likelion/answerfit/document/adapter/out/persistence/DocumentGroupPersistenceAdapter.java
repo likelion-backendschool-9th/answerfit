@@ -8,7 +8,6 @@ import com.likelion.answerfit.document.application.port.out.DocumentGroupPort;
 import com.likelion.answerfit.document.domain.model.DocumentGroupView;
 import com.likelion.answerfit.document.entity.DocumentGroup;
 import com.likelion.answerfit.document.entity.Document;
-import com.likelion.answerfit.document.entity.ExtractStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -28,12 +27,14 @@ public class DocumentGroupPersistenceAdapter implements DocumentGroupPort {
             .collect(Collectors.groupingBy(d -> d.getDocumentGroup().getId()));
         return groups.stream().map(g -> {
             var docs = documents.getOrDefault(g.getId(), List.of());
-            String error = docs.stream().anyMatch(d -> d.getExtractStatus() == ExtractStatus.FAILED) ? "서류 처리에 실패했어요."
-                : docs.stream().anyMatch(d -> d.getExtractStatus() == ExtractStatus.PENDING) ? "원본은 저장됐어요. 문서 분석 연동이 필요해요." : null;
+            boolean analyzing = docs.stream().anyMatch(d -> d.getAnalysisToken() != null && d.getAnalysisStartedAt().isAfter(java.time.Instant.now().minusSeconds(180)));
+            String error = analyzing ? "서류를 분석하고 있어요."
+                : docs.stream().filter(d -> d.getAnalysisError() != null).map(Document::getAnalysisError).findFirst().orElse(null);
+            if (error == null && docs.stream().anyMatch(d -> !d.analysisComplete())) error = "서류 본문·역량 분석이 필요해요. 서류 관리에서 분석해 주세요.";
             var files = docs.stream().map(d -> new DocumentGroupView.File(d.getId().toString(), d.getTitle(),
                 switch (d.getSourceType()) { case FILE -> "pdf"; case URL -> "link"; case TEXT -> "text"; }, d.getCreatedAt())).toList();
             return new DocumentGroupView(g.getId().toString(), g.getName(), g.getName(), "서류 " + docs.size() + "개", g.getInterviewDate() == null ? null : g.getInterviewDate().toString(),
-                error, g.getCreatedAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString(), files);
+                error, g.getCreatedAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString(), files, analyzing);
         }).toList();
     }
     private Optional<DocumentGroup> owned(long memberId, long id) {

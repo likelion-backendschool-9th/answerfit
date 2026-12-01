@@ -12,6 +12,8 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
 
+    document_url_hosts: str = ""
+
     internal_token: SecretStr = Field(min_length=1)
     llm_max_concurrency: int = Field(gt=0)
     openai_api_key: SecretStr = SecretStr("")

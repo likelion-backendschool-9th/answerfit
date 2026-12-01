@@ -1,0 +1,83 @@
+package com.likelion.answerfit.document.adapter.out.ai;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.*;
+import com.likelion.answerfit.document.application.port.out.DocumentAnalyzerPort;
+import com.likelion.answerfit.document.application.port.out.DocumentAnalysisPort;
+import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+@Component
+public class HttpDocumentAnalyzer implements DocumentAnalyzerPort {
+    private final String url;
+    private final String token;
+    private final BlobStoragePort files;
+    private final JsonMapper json;
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
+    public HttpDocumentAnalyzer(@Value("${answerfit.document.ai-url:}") String url, @Value("${answerfit.document.ai-token:}") String token, BlobStoragePort files, JsonMapper json) {
+        this.url=url; this.token=token; this.files=files; this.json=json;
+    }
+    public boolean configured() { return !url.isBlank() && !token.isBlank(); }
+    public record Response(String requestId, String text, List<DocumentAnalysisPort.Competency> competencies) {}
+    public DocumentAnalysisPort.Result analyze(DocumentAnalysisPort.Input input) throws Exception {
+        String requestId = UUID.randomUUID().toString();
+        Map<String,Object> payload = new HashMap<>();
+        payload.put("requestId", requestId); payload.put("source", input.source()); payload.put("docType", input.type());
+        if (input.source().equals("FILE")) {
+            try (var stream = files.open(input.key())) {
+                byte[] bytes = stream.readNBytes(5*1024*1024+1);
+                if (bytes.length > 5*1024*1024) throw new IllegalArgumentException("PDF too large");
+                payload.put("pdfBase64", Base64.getEncoder().encodeToString(bytes));
+            }
+        } else if (input.source().equals("URL")) payload.put("url", input.url());
+        else payload.put("text", input.text());
+        var request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(100))
+            .header("X-Internal-Token", token).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
+        var pending = client.sendAsync(request, info -> new LimitedBody());
+        HttpResponse<byte[]> response;
+        try { response = pending.get(100, java.util.concurrent.TimeUnit.SECONDS); }
+        catch (Exception failure) { pending.cancel(true); throw failure; }
+        {
+            byte[] bytes = response.body();
+            if (response.statusCode()!=200) {
+                String message = "AI 분석 서버 호출에 실패했어요. 연결 설정을 확인한 뒤 다시 시도해 주세요.";
+                if (response.statusCode()==422) message = "본문을 추출하지 못했어요. 암호·스캔 PDF나 미허용 링크는 텍스트로 붙여 넣어 주세요.";
+                throw new com.likelion.answerfit.global.exception.CustomException(com.likelion.answerfit.global.exception.ErrorCode.INVALID_INPUT, message);
+            }
+            var result=json.readValue(bytes, Response.class);
+            if (!requestId.equals(result.requestId()) || result.text()==null || result.text().isBlank() || result.text().length()>100000
+                    || result.competencies()==null || result.competencies().size()>20) throw new IllegalArgumentException("invalid analysis");
+            Set<String> names=new HashSet<>();
+            for (var c:result.competencies()) if (c==null || c.name()==null || c.name().isBlank() || c.name().length()>100 || !names.add(c.name().trim())
+                || c.description()==null || c.description().isBlank() || c.description().length()>2000
+                || c.evidence()==null || c.evidence().isBlank() || c.evidence().length()>2000 || !result.text().contains(c.evidence()))
+                throw new IllegalArgumentException("invalid competency");
+            if (!input.type().equals("JOB_DESCRIPTION") && !result.competencies().isEmpty()) throw new IllegalArgumentException("unexpected competencies");
+            return new DocumentAnalysisPort.Result(result.text(), result.competencies());
+        }
+    }
+    private static final class LimitedBody implements HttpResponse.BodySubscriber<byte[]> {
+        private final java.util.concurrent.CompletableFuture<byte[]> result = new java.util.concurrent.CompletableFuture<>();
+        private final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        private java.util.concurrent.Flow.Subscription subscription;
+        public java.util.concurrent.CompletionStage<byte[]> getBody() { return result; }
+        public void onSubscribe(java.util.concurrent.Flow.Subscription subscription) { this.subscription=subscription; subscription.request(1); }
+        public void onNext(List<java.nio.ByteBuffer> buffers) {
+            for (var buffer:buffers) {
+                if (bytes.size() + buffer.remaining() > 1024*1024) {
+                    subscription.cancel(); result.completeExceptionally(new IllegalArgumentException("analysis response too large")); return;
+                }
+                byte[] chunk=new byte[buffer.remaining()]; buffer.get(chunk); bytes.writeBytes(chunk);
+            }
+            subscription.request(1);
+        }
+        public void onError(Throwable error) { result.completeExceptionally(error); }
+        public void onComplete() { result.complete(bytes.toByteArray()); }
+    }
+
+}

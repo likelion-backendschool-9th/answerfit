@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { ButtonLink } from "@/components/ui/Button/Button";
+import { useAnalysisRefresh } from "@/features/document/useAnalysisRefresh";
 import { Modal } from "@/components/ui/Modal/Modal";
 import { DocumentGroupForm } from "@/features/document/components/DocumentGroupForm/DocumentGroupForm";
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
@@ -13,6 +15,7 @@ import styles from "./DocumentSection.module.css";
 type Props = { setup: InterviewSetup; groups: DocumentGroup[]; today: string; onChange: (change: Partial<InterviewSetup>) => void };
 
 export function DocumentSection({ setup, groups, today, onChange }: Props) {
+  useAnalysisRefresh(groups.some(group => group.analyzing));
   const [creating, setCreating] = useState(false);
   return (
     <div className={styles.panel}>
@@ -50,6 +53,7 @@ export function DocumentSection({ setup, groups, today, onChange }: Props) {
           </button>
 
         </div>
+        <ButtonLink variant="outline" size="lg" href="/my/documents">서류 관리·분석</ButtonLink>
       </Section>
       <Modal open={creating} title="새 서류 그룹 등록" onClose={() => setCreating(false)}><DocumentGroupForm onClose={() => setCreating(false)} /></Modal>
     </div>

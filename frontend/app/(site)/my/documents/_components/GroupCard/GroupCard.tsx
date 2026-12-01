@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { Modal } from "@/components/ui/Modal/Modal";
 import { TextField } from "@/components/ui/TextField/TextField";
+import { analyzeGroupAction } from "@/features/document/actions";
 import { removeGroupAction, renameGroupAction } from "@/features/interview/actions";
 import type { InterviewRecord } from "@/features/interview/records";
 import { startedLabel } from "@/features/interview/result";
@@ -24,6 +25,7 @@ type Props = { group: DocumentGroup; records: InterviewRecord[]; open: boolean; 
 
 export function GroupCard({ group, records, open, onToggle }: Props) {
   const bodyId = useId();
+  const [analyzing, startAnalysis] = useTransition();
   const [modal, setModal] = useState<"rename" | "remove" | null>(null);
   const close = () => setModal(null);
   const [notice, setNotice] = useState("");
@@ -68,7 +70,12 @@ export function GroupCard({ group, records, open, onToggle }: Props) {
       </div>
       {open && (
         <div className={styles.body} id={bodyId}>
-          {group.error && <p className={styles.error}>{group.error}</p>}
+          {group.error && <p className={styles.error} role="status">{group.error}</p>}
+          {group.error && <Button variant="outline" size="lg" disabled={analyzing || group.analyzing} onClick={() => startAnalysis(async () => {
+            setNotice("");
+            const result = await analyzeGroupAction(group.id).catch(() => ({ error: "분석을 시작하지 못했어요." }));
+            setNotice(result.error ?? "분석을 시작했어요. 완료되면 상태를 갱신해요.");
+          })}>{analyzing || group.analyzing ? "분석 중" : "서류 분석·재시도"}</Button>}
           <h3 className={styles.label}>서류</h3>
           <ul className={styles.files}>
             {group.files.map(({ id, name, kind, uploadedAt }) => (

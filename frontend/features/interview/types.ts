@@ -16,6 +16,7 @@ export type DocumentGroup = {
   interviewDate: string | null;
   /** 스캔에 실패한 그룹은 고를 수 없다 */
   error: string | null;
+  analyzing?: boolean;
   /** 등록한 날(YYYY-MM-DD) */
   createdOn: string;
   files: DocumentFile[];

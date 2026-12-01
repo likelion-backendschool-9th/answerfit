@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Modal } from "@/components/ui/Modal/Modal";
 import { DocumentGroupForm } from "@/features/document/components/DocumentGroupForm/DocumentGroupForm";
+import { useAnalysisRefresh } from "@/features/document/useAnalysisRefresh";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
 import type { InterviewRecord } from "@/features/interview/records";
@@ -15,6 +16,7 @@ const SORTS = { latest: "최근 등록순", oldest: "오래된 등록순", name:
 type Sort = keyof typeof SORTS;
 
 export function DocumentList({ groups, records }: { groups: DocumentGroup[]; records: InterviewRecord[] }) {
+  useAnalysisRefresh(groups.some(group => group.analyzing));
   const [creating, setCreating] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [sort, setSort] = useState<Sort>("latest");
