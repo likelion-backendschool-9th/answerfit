@@ -15,6 +15,7 @@ from app.core.providers import EMBEDDING, TASK_MODELS, EmbeddingSpec, LLMTask, M
 from app.core.settings import Settings, load_settings
 from app.rubrics.loader import DATA_DIR, load_bundles
 from app.rubrics.registry import RubricRegistry
+from app.services.documents.competency_extractor import CompetencyExtractor
 from app.services.llm_runner import LLMRunner
 from app.services.questions.answer_generator import QuestionAnswerGenerator
 from app.services.scoring_service import ScoringService
@@ -43,6 +44,7 @@ def create_app(
     app = FastAPI(title="AnswerFit AI Server", lifespan=lifespan, openapi_url=None)
     app.state.settings = settings
     app.state.rubrics = rubrics
+    app.state.competency_extractor = CompetencyExtractor(llm_runner, rubrics)
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     app.state.scoring_service = ScoringService(rubrics)
     register_error_handlers(app)
