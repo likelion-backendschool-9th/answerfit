@@ -71,9 +71,9 @@ class NotificationPostgresTest {
         transaction = new TransactionTemplate(manager);
         inbox = new PostgresNotificationInbox(jdbc, manager);
         outbox = new PostgresNotificationOutbox(jdbc);
-        service = new NotificationService(inbox, inbox, CLOCK);
-        worker = new NotificationOutboxWorker(outbox, inbox, service, CLOCK);
         reminders = new PostgresVideoReminderQueue(jdbc, manager, outbox);
+        service = new NotificationService(inbox, inbox, reminders, CLOCK);
+        worker = new NotificationOutboxWorker(outbox, inbox, service, CLOCK);
     }
 
     @AfterEach
@@ -149,9 +149,7 @@ class NotificationPostgresTest {
 
     @Test
     void reminderUsesTheCurrentDeadlineAndOnlyTargetsSessionsWithVideos() {
-        sql.execute("create table interview_sessions (id bigint primary key, video_expires_at timestamptz, videos_deleted_at timestamptz, deleted_at timestamptz)");
-        sql.execute("create table interview (session_id bigint, users_id bigint)");
-        sql.execute("create table interview_questions (session_id bigint, video_key text)");
+        createInterviewTables();
         sql.execute("""
                 insert into interview_sessions values
                     (10, '2026-12-02 12:00:00+00', null, null),
@@ -173,5 +171,44 @@ class NotificationPostgresTest {
         reminders.enqueueDue(NOW, NOW.plus(Duration.ofHours(72)));
         worker.process();
         assertThat(service.list(1, null, 20).items()).hasSize(2);
+    }
+
+    @Test
+    void delayedWorkerSkipsObsoleteRemindersAndCompletesTheirOutboxEntries() {
+        createInterviewTables();
+        sql.execute("""
+                insert into interview_sessions values
+                    (20, '2026-11-30 12:00:01+00', null, null),
+                    (21, '2026-12-02 12:00:00+00', null, null),
+                    (22, '2026-12-02 12:00:00+00', null, null),
+                    (23, '2026-12-02 12:00:00+00', null, null),
+                    (24, '2026-12-02 12:00:00+00', null, null)
+                """);
+        sql.execute("insert into interview values (20, 1), (21, 1), (22, 1), (23, 1), (24, 1)");
+        sql.execute("insert into interview_questions values (20, 'a'), (21, 'b'), (22, 'c'), (23, 'd'), (24, 'e')");
+        reminders.enqueueDue(NOW, NOW.plus(Duration.ofHours(72)));
+        assertThat(sql.queryForObject("select count(*) from notification_outbox", Long.class)).isEqualTo(5);
+
+        var abandoned = outbox.claim().orElseThrow();
+        sql.update("update notification_outbox set lease_until = current_timestamp - interval '1 second' where id = ?", abandoned.id());
+        sql.update("update interview_sessions set videos_deleted_at = '2026-11-30 12:00:01+00' where id = 21");
+        sql.update("update interview_sessions set video_expires_at = '2026-12-03 12:00:00+00' where id = 22");
+        sql.update("update interview_questions set video_key = null where session_id = 23");
+
+        var delayed = Clock.offset(CLOCK, Duration.ofSeconds(1));
+        var delayedService = new NotificationService(inbox, inbox, reminders, delayed);
+        new NotificationOutboxWorker(outbox, inbox, delayedService, delayed).process();
+
+        assertThat(delayedService.list(1, null, 20).items()).singleElement()
+                .satisfies(item -> assertThat(item.targetId()).isEqualTo(24));
+        assertThat(sql.queryForObject("select count(*) from notification_outbox where done_at is not null", Long.class))
+                .isEqualTo(5);
+        assertThat(delayedService.current(1).personal()).isEqualTo(1);
+    }
+
+    private void createInterviewTables() {
+        sql.execute("create table interview_sessions (id bigint primary key, video_expires_at timestamptz, videos_deleted_at timestamptz, deleted_at timestamptz)");
+        sql.execute("create table interview (session_id bigint, users_id bigint)");
+        sql.execute("create table interview_questions (session_id bigint, video_key text)");
     }
 }
