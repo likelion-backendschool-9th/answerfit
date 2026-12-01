@@ -147,7 +147,7 @@ class AuthApiTest {
 
     @Test
     void 로그인한_회원은_자기_정보를_받는다() throws Exception {
-        when(memberUseCase.getMe(7L)).thenReturn(new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, UserStatus.ACTIVE, null, null));
+        when(memberUseCase.getMe(7L)).thenReturn(new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, UserStatus.ACTIVE, null, null, null));
 
         mvc.perform(get("/api/v1/members/me").with(jwt().jwt(token -> token.subject("7"))))
                 .andExpect(status().isOk())
