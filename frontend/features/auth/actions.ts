@@ -35,7 +35,7 @@ export async function loginAction(_: LoginState, form: FormData): Promise<LoginS
 }
 
 /** 운영 배포 전 삭제 (#69) */
-export async function devAdminLoginAction(_: LoginState): Promise<LoginState> {
+export async function devAdminLoginAction(): Promise<LoginState> {
   try {
     await loginAsDevAdmin();
   } catch (error) {
