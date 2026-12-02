@@ -28,7 +28,7 @@ public class DocumentGroupPersistenceAdapter implements DocumentGroupPort {
         var groups =
                 em.createQuery(
                                 "select g from DocumentGroup g where g.userId = :member order by"
-                                    + " g.createdAt desc, g.id desc",
+                                        + " g.createdAt desc, g.id desc",
                                 DocumentGroup.class)
                         .setParameter("member", memberId)
                         .getResultList();
@@ -62,7 +62,7 @@ order by d.createdAt, d.id
                                                                             d.getExtractStatus()
                                                                                     == ExtractStatus
                                                                                             .PENDING)
-                                                    ? "서류를 처리하고 있어요."
+                                                    ? "원본은 저장됐어요. 문서 분석 연동이 필요해요."
                                                     : null;
                             var files =
                                     docs.stream()
@@ -83,7 +83,9 @@ order by d.createdAt, d.id
                                     g.getName(),
                                     g.getName(),
                                     "서류 " + docs.size() + "개",
-                                    null,
+                                    g.getInterviewDate() == null
+                                            ? null
+                                            : g.getInterviewDate().toString(),
                                     error,
                                     g.getCreatedAt()
                                             .atZone(ZoneId.of("Asia/Seoul"))
@@ -116,7 +118,7 @@ order by d.createdAt, d.id
         if (group.isEmpty()) return false;
         em.createQuery(
                         "select d from Document d where d.documentGroup.id = :id and d.userId ="
-                            + " :member",
+                                + " :member",
                         Document.class)
                 .setParameter("id", id)
                 .setParameter("member", memberId)

@@ -140,8 +140,12 @@ select s from InterviewSession s where s.id = :id and exists
                                             },
                                             q.getQuestionText(),
                                             q.getQuestionText(),
-                                            e == null || e.getTotalScore() == null ? null : e.getTotalScore().intValue(),
-                                            e == null || e.getAccuracyScore() == null ? null : e.getAccuracyScore().intValue(),
+                                            e == null || e.getTotalScore() == null
+                                                    ? null
+                                                    : e.getTotalScore().intValue(),
+                                            e == null || e.getAccuracyScore() == null
+                                                    ? null
+                                                    : e.getAccuracyScore().intValue(),
                                             comment,
                                             q.getGazeScore() == null
                                                     ? null
@@ -162,7 +166,14 @@ select s from InterviewSession s where s.id = :id and exists
                                                     .toList(),
                                             e == null ? List.of() : e.getStudyKeywords(),
                                             e == null ? "" : text(e.getInterviewerTip()),
-                                            text(q.getAnswerText()));
+                                            text(q.getAnswerText()),
+                                            q.getVideoKey() != null
+                                                    && session.getVideosDeletedAt() == null
+                                                    && (session.getVideoExpiresAt() == null
+                                                            || session.getVideoExpiresAt()
+                                                                    .isAfter(
+                                                                            java.time.Instant
+                                                                                    .now())));
                                 })
                         .toList();
         return Optional.of(

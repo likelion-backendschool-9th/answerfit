@@ -37,5 +37,6 @@ public record InterviewResultView(String state, Result result) {
             List<KeywordCheck> keywordChecks,
             List<String> keywords,
             String tip,
-            String transcript) {}
+            String transcript,
+            boolean videoAvailable) {}
 }

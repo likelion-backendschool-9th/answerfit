@@ -2,3 +2,7 @@
 .idea/
 *.iml
 .vscode/
+
+# Local document and interview originals
+.local-data/
+**/.local-data/
