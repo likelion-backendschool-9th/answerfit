@@ -48,6 +48,14 @@ public interface InterviewStore {
     /** 아직 답하지 않은 본인 문항에 저장된 녹화 키. 답했거나 녹화가 없으면 비어 있다. */
     Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId);
 
+    /** 아직 답하지 않은 본인 문항의 답변 음성 키(#137). 영상보다 먼저 쓴다. */
+    Optional<String> unansweredAudioKey(long memberId, long sessionId, long questionId);
+
+    void clearAudio(long questionId);
+
+    /** STT가 잘못 알아듣기 쉬운 용어. CS 질문은 문제은행 키워드다(#138). 없으면 비어 있다. */
+    List<String> phraseHints(long questionId);
+
     /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
     AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript);
 

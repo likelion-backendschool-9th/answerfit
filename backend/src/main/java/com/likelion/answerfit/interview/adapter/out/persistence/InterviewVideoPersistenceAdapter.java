@@ -23,8 +23,11 @@ public class InterviewVideoPersistenceAdapter implements InterviewVideoPort {
         return query.getResultStream().findFirst();
     }
     private Session view(InterviewSession session) {
-        var keys = em.createQuery("select q.videoKey from InterviewQuestion q where q.session.id = :id and q.videoKey is not null", String.class)
-            .setParameter("id", session.getId()).getResultList();
+        var keys = new java.util.ArrayList<>(em.createQuery("select q.videoKey from InterviewQuestion q where q.session.id = :id and q.videoKey is not null", String.class)
+            .setParameter("id", session.getId()).getResultList());
+        // 글자로 바꾸기 전에 남은 답변 음성도 영상과 함께 지운다.
+        keys.addAll(em.createQuery("select q.audioKey from InterviewQuestion q where q.session.id = :id and q.audioKey is not null", String.class)
+            .setParameter("id", session.getId()).getResultList());
         return new Session(session.getVideoExpiresAt(), session.getVideosDeletedAt() != null,
             session.getStatus() == SessionStatus.CANCELLED, keys);
     }
@@ -38,6 +41,17 @@ public class InterviewVideoPersistenceAdapter implements InterviewVideoPort {
         return em.createQuery("select q.videoKey from InterviewQuestion q where q.id = :id and q.session.id = :session and q.videoKey is not null", String.class)
             .setParameter("id", questionId).setParameter("session", sessionId).getResultStream().findFirst();
     }
+    public Optional<String> audioKey(long sessionId, long questionId) {
+        return em.createQuery("select q.audioKey from InterviewQuestion q where q.id = :id and q.session.id = :session and q.audioKey is not null", String.class)
+            .setParameter("id", questionId).setParameter("session", sessionId).getResultStream().findFirst();
+    }
+    public boolean unanswered(long sessionId, long questionId) {
+        return em.createQuery("select count(q) from InterviewQuestion q where q.id = :id and q.session.id = :session and q.answeredAt is null", Long.class)
+            .setParameter("id", questionId).setParameter("session", sessionId).getSingleResult() == 1;
+    }
+    public void attachAudio(long sessionId, long questionId, String key) {
+        em.find(InterviewQuestion.class, questionId).storeAudio(key);
+    }
     public void attach(long sessionId, long questionId, String key, Instant fallbackExpiry) {
         em.find(InterviewSession.class, sessionId).ensureVideoExpiry(fallbackExpiry);
         em.find(InterviewQuestion.class, questionId).storeVideo(key);
@@ -45,7 +59,7 @@ public class InterviewVideoPersistenceAdapter implements InterviewVideoPort {
     public void clear(long sessionId, boolean cancel) {
         var session = em.find(InterviewSession.class, sessionId);
         em.createQuery("select q from InterviewQuestion q where q.session.id = :id", InterviewQuestion.class)
-            .setParameter("id", sessionId).getResultList().forEach(InterviewQuestion::clearVideo);
+            .setParameter("id", sessionId).getResultList().forEach(question -> { question.clearVideo(); question.clearAudio(); });
         if (cancel && session.getStatus() == SessionStatus.IN_PROGRESS) session.cancel();
         if (session.getVideosDeletedAt() == null) session.markVideosDeleted();
     }

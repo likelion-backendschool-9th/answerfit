@@ -24,6 +24,9 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCan
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.ExperienceLine;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
+import com.likelion.answerfit.experience.application.port.in.ExperienceUseCase;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
@@ -58,7 +61,13 @@ public class InterviewProgressPersistence implements InterviewStore {
     private final TransactionTemplate transaction;
     private final JsonMapper json;
 
-    public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json) {
+    // 경험 정리는 최근 것부터 이만큼 보낸다.
+    private static final int MAX_EXPERIENCES = 10;
+    private final ExperienceUseCase experienceUseCase;
+
+    public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json,
+            ExperienceUseCase experienceUseCase) {
+        this.experienceUseCase = experienceUseCase;
         this.em = em;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
@@ -105,8 +114,21 @@ public class InterviewProgressPersistence implements InterviewStore {
                     documents.stream().map(document -> new SourceDocument(document.getId(), document.getDocType().name(),
                             document.getExtractedText())).toList(),
                     competencies.stream().map(competency -> new Competency(competency.getId(), competency.getName(),
-                            competency.getDescription(), competency.getEvidence())).toList());
+                            competency.getDescription(), competency.getEvidence())).toList(),
+                    experiences(memberId));
         });
+    }
+
+    /** 경험 정리의 최근 경험(#136). 프롬프트가 너무 길어지지 않게 개수를 줄인다 */
+    private List<RegisteredExperience> experiences(long memberId) {
+        var all = experienceUseCase.list(memberId);
+        return all.subList(Math.max(0, all.size() - MAX_EXPERIENCES), all.size()).reversed().stream()
+                .map(experience -> new RegisteredExperience(experience.getId(), experience.getProfile().title(),
+                        experience.getProfile().type() == null ? null : experience.getProfile().type().name(),
+                        experience.getProfile().organization(), experience.getProfile().role(),
+                        experience.getDetails().stream().map(detail -> new ExperienceLine(detail.getKeywords(),
+                                detail.getContent(), detail.getPerformance())).toList()))
+                .toList();
     }
 
     @Override
@@ -235,6 +257,39 @@ public class InterviewProgressPersistence implements InterviewStore {
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
             return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
+        });
+    }
+
+    @Override
+    public Optional<String> unansweredAudioKey(long memberId, long sessionId, long questionId) {
+        return transaction.execute(status -> {
+            if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || !question.getSession().getId().equals(sessionId)) throw new CustomException(ErrorCode.FORBIDDEN);
+            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
+            return question.getAnsweredAt() == null ? Optional.ofNullable(question.getAudioKey()) : Optional.<String>empty();
+        });
+    }
+
+    @Override
+    public void clearAudio(long questionId) {
+        transaction.executeWithoutResult(status -> {
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question != null) question.clearAudio();
+        });
+    }
+
+    @Override
+    public List<String> phraseHints(long questionId) {
+        return transaction.execute(status -> {
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || question.getInterviewType() != InterviewType.CS) return List.<String>of();
+            var main = question.getMainQuestion() == null ? question : question.getMainQuestion();
+            if (main.getBankQuestionId() == null) return List.<String>of();
+            var bank = em.find(Question.class, main.getBankQuestionId());
+            // AI 서버가 받는 힌트 상한(100개, 50자)에 맞춘다.
+            return bank == null ? List.<String>of() : bank.getKeywords().stream().map(keyword -> keyword.getKeyword().strip())
+                    .filter(keyword -> !keyword.isEmpty() && keyword.length() <= 50).distinct().limit(100).toList();
         });
     }
 

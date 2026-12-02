@@ -166,7 +166,7 @@ public class InterviewQuestion {
         Assert.isTrue(answerSeconds == null || answerSeconds >= 0, "답변 시간은 0 이상입니다.");
         Assert.isTrue(gazeScore == null || (gazeScore >= 0 && gazeScore <= MAX_SCORE), "시선 점수는 0~100입니다.");
         this.answerText = answerText;
-        this.audioKey = audioKey;
+        if (audioKey != null) this.audioKey = audioKey;
         if (videoKey != null) this.videoKey = videoKey;
         this.answerSeconds = answerSeconds;
         this.gazeScore = gazeScore;
@@ -177,6 +177,16 @@ public class InterviewQuestion {
     public void recordAiMeta(String answerPrecheck, String rubricMeta) {
         this.answerPrecheck = answerPrecheck;
         this.rubricMeta = rubricMeta;
+    }
+
+    /** 답변 음성(WAV). 글자로 바꾼 뒤 지운다(#137). */
+    public void storeAudio(String key) {
+        Assert.hasText(key, "음성 키는 필수입니다.");
+        this.audioKey = key;
+    }
+
+    public void clearAudio() {
+        this.audioKey = null;
     }
 
     public void storeVideo(String key) {

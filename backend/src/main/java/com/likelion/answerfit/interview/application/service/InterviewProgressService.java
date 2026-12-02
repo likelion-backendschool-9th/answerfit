@@ -116,17 +116,21 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
-    /** 저장된 녹화를 글자로 바꾼다. 녹화가 없거나 바꿀 수 없는 녹화면 null, 무음이면 빈 문자열이다. */
+    /**
+     * 저장된 답변 음성(없으면 녹화)을 글자로 바꾼다. 없거나 바꿀 수 없으면 null, 무음이면 빈 문자열이다.
+     * 답변 음성은 글자로 바꾼 뒤 지운다. 일시 오류면 다시 시도할 수 있게 남긴다(#137).
+     */
     private String transcribe(long memberId, long sessionId, long questionId) {
         InterviewAi client = ai.get();
         if (client == null) return null;
-        var key = store.unansweredVideoKey(memberId, sessionId, questionId);
+        var audioKey = store.unansweredAudioKey(memberId, sessionId, questionId);
+        var key = audioKey.isPresent() ? audioKey : store.unansweredVideoKey(memberId, sessionId, questionId);
         if (key.isEmpty()) return null;
         byte[] audio;
         String mediaType;
         try {
             var blob = files.find(key.get()).orElse(null);
-            // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
+            // 25MB가 넘는 녹화는 글자로 바꾸지 않는다. 답변 음성(WAV)은 업로드 때 25MB로 막는다.
             if (blob == null || blob.size() > MAX_STT_BYTES) return null;
             mediaType = blob.mediaType();
             try (var stream = files.open(key.get())) {
@@ -136,13 +140,26 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             throw new CustomException(ErrorCode.SERVER_ERROR, "저장한 답변 영상을 읽지 못했어요. 다시 시도해 주세요.");
         }
         try {
-            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType);
+            String text = client.transcribe(UUID.randomUUID().toString(), audio, mediaType, store.phraseHints(questionId));
+            if (audioKey.isPresent()) discardAudio(questionId, audioKey.get());
+            return text;
         } catch (AiFailure failure) {
             // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
             if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+            if (audioKey.isPresent()) discardAudio(questionId, audioKey.get());
             // 브라우저마다 녹화 형식이 달라(Safari는 mp4) 받지 못한 형식을 찾을 수 있게 남긴다. 답변 내용은 남기지 않는다.
             log.warn("답변 녹화를 글자로 바꾸지 못함: question={}, mediaType={}", questionId, mediaType);
             return null;
+        }
+    }
+
+    /** 글자로 바꾼 답변 음성은 남기지 않는다. 파일을 못 지워도 키를 비우고, 남은 파일은 저장소 정리가 지운다. */
+    private void discardAudio(long questionId, String key) {
+        store.clearAudio(questionId);
+        try {
+            files.delete(key);
+        } catch (IOException failure) {
+            log.warn("답변 음성 파일을 지우지 못함: question={}", questionId);
         }
     }
 

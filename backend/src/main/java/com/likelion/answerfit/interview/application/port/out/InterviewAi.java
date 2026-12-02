@@ -17,7 +17,8 @@ public interface InterviewAi {
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
     /** 무음이면 빈 문자열이다. */
-    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+    /** phraseHints는 Azure phrase list로 보내 용어 인식을 돕는다(#138). */
+    String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure;
 
     /** 문장을 읽은 MP3 */
     byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
@@ -26,8 +27,15 @@ public interface InterviewAi {
 
     record Competency(long competencyId, String name, String description, String evidence) {}
 
+    /** 회원이 경험 정리에 등록한 경험(#136). activityType은 PROJECT·INTERN 같은 이름이다. */
+    record RegisteredExperience(long id, String title, String activityType, String organization, String role,
+                                List<ExperienceLine> details) {}
+
+    record ExperienceLine(List<String> keywords, String content, String performance) {}
+
     record QuestionSetInput(String requestId, CompanyType companyType, int questionCount,
-                            List<SourceDocument> documents, List<Competency> competencies) {}
+                            List<SourceDocument> documents, List<Competency> competencies,
+                            List<RegisteredExperience> experiences) {}
 
     /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
     record GeneratedQuestion(String text, String intent, String hint, Long competencyId, JsonNode meta) {}

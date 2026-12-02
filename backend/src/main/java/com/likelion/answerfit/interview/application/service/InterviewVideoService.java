@@ -28,6 +28,8 @@ import java.util.Set;
 @Transactional(rollbackFor = IOException.class)
 public class InterviewVideoService implements InterviewVideoUseCase {
     public static final long VIDEO_MAX = 100L * 1024 * 1024;
+    // AI 서버 STT가 받는 녹음 크기(AUDIO_MAX_BYTES 기본값)와 같다. 16kHz WAV로 13분쯤이다.
+    public static final long AUDIO_MAX = 25L * 1024 * 1024;
     private final InterviewVideoPort videos;
     private final BlobStoragePort files;
     private final FileTransactions transactions;
@@ -115,6 +117,33 @@ public class InterviewVideoService implements InterviewVideoUseCase {
         } finally {
             if (!attached) transactions.removeUnused(saved.key());
         }
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void uploadAudio(long memberId, long sessionId, long questionId, Upload upload) throws IOException {
+        member(memberId);
+        var session = videos.owned(memberId, sessionId).orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+        available(session);
+        if (!videos.hasQuestion(sessionId, questionId)) throw new CustomException(ErrorCode.FORBIDDEN);
+        var saved = files.save(upload, AUDIO_MAX, Set.of("audio/wav"));
+        String replaced = null;
+        boolean attached = false;
+        try {
+            replaced = transactions.write(() -> {
+                member(memberId);
+                var current = videos.lockOwned(memberId, sessionId).orElseThrow(() -> new CustomException(ErrorCode.FORBIDDEN));
+                available(current);
+                // 답을 기록한 뒤에는 글자로 바꾸지 않으므로 받지 않는다.
+                if (!videos.unanswered(sessionId, questionId)) throw new CustomException(ErrorCode.INTERVIEW_STATE_CONFLICT, "이미 답한 질문이에요.");
+                var previous = videos.audioKey(sessionId, questionId).orElse(null);
+                videos.attachAudio(sessionId, questionId, saved.key());
+                return previous;
+            });
+            attached = true;
+        } finally {
+            if (!attached) transactions.removeUnused(saved.key());
+        }
+        if (replaced != null) transactions.removeUnused(replaced);
     }
 
     @Transactional(readOnly = true)

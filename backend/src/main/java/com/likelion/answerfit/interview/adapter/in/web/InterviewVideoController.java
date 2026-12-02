@@ -23,6 +23,14 @@ public class InterviewVideoController {
             new Upload(video.getOriginalFilename(), video.getContentType(), video.getSize(), video::getInputStream));
         return ApiResponse.ok();
     }
+
+    @PutMapping(path = "/questions/{questionId}/audio", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<Void> uploadAudio(@AuthenticationPrincipal Jwt jwt, @PathVariable long sessionId, @PathVariable long questionId,
+            @RequestPart("audio") MultipartFile audio) throws IOException {
+        videos.uploadAudio(Long.parseLong(jwt.getSubject()), sessionId, questionId,
+            new Upload(audio.getOriginalFilename(), audio.getContentType(), audio.getSize(), audio::getInputStream));
+        return ApiResponse.ok();
+    }
     @GetMapping("/questions/{questionId}/video")
     public ResponseEntity<Resource> download(@AuthenticationPrincipal Jwt jwt, @PathVariable long sessionId,
             @PathVariable long questionId, @RequestParam(defaultValue = "false") boolean download) throws IOException {

@@ -1,6 +1,8 @@
 package com.likelion.answerfit.interview.adapter.out.ai;
 
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -69,7 +71,17 @@ public final class HttpInterviewAi implements InterviewAi {
         input.competencies().forEach(competency -> competencies.addObject()
                 .put("competencyId", competency.competencyId()).put("name", competency.name())
                 .put("description", competency.description()).put("evidence", competency.evidence()));
-        // shortcut: 경험 정리(experiences)는 보내지 않는다. 질문 품질을 높이려면 경험 도메인을 함께 보낸다.
+        ArrayNode experiences = body.putArray("experiences");
+        input.experiences().forEach(experience -> {
+            ObjectNode item = experiences.addObject().put("experienceId", experience.id()).put("title", experience.title())
+                    .put("activityType", experience.activityType()).put("organizationName", experience.organization())
+                    .put("myPosition", experience.role());
+            ArrayNode details = item.putArray("details");
+            experience.details().forEach(line -> {
+                ObjectNode detail = details.addObject().put("content", line.content()).put("performance", line.performance());
+                line.keywords().forEach(detail.putArray("keyword")::add);
+            });
+        });
         JsonNode response = post(generation, "/experience/question-sets", body, "면접 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         List<GeneratedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
@@ -164,8 +176,10 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure {
-        URI uri = URI.create(base + "/internal/v1/transcriptions/upload?locale=ko-KR&requestId=" + requestId);
+    public String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure {
+        StringBuilder query = new StringBuilder("?locale=ko-KR&requestId=").append(requestId);
+        phraseHints.forEach(hint -> query.append("&phraseHints=").append(URLEncoder.encode(hint, StandardCharsets.UTF_8)));
+        URI uri = URI.create(base + "/internal/v1/transcriptions/upload" + query);
         try {
             String response = speech.post().uri(uri).contentType(MediaType.parseMediaType(mediaType)).body(audio)
                     .retrieve().body(String.class);
