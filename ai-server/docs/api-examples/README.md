@@ -18,6 +18,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 
 | 경로 | 예시 | 권장 타임아웃 |
 | --- | --- | --- |
+| `/document-analysis` | [ok](document-analysis/ok.json) | 100초 |
 | `/competency-extractions` | [ok](competency-extractions/ok.json) | 125초(비동기 호출) |
 | `/transcriptions` | [ok](transcriptions/ok.json) | 12초 |
 | `/transcriptions/upload` | [녹음 파일 본문](transcriptions/upload.json) | 30초(파일 전송 포함) |

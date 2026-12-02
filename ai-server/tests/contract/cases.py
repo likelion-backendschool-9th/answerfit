@@ -46,6 +46,14 @@ def private(**fields: Any) -> dict[str, Any]:
     return {"requestId": REQUEST_ID, "companyType": "PRIVATE", **fields}
 
 
+def document_analysis(_: Responses) -> Case:
+    return Case(
+        "document-analysis/ok",
+        "document-analysis",
+        {"requestId": REQUEST_ID, "source": "TEXT", "docType": "COVER_LETTER", "text": LETTER_TEXT},
+    )
+
+
 def competency_extraction(_: Responses) -> Case:
     def item(name: str, quote: str) -> dict[str, str]:
         return {"name": name, "description": "공고에 적힌 내용", "source_document_id": "12", "source_quote": quote}
@@ -678,6 +686,7 @@ def error_document(responses: Responses) -> Case:
 
 # 앞 예시의 응답을 받아 Case를 만든다. 순서대로 실행한다.
 CASES = (
+    document_analysis,
     competency_extraction,
     transcription,
     uploaded_transcription,
