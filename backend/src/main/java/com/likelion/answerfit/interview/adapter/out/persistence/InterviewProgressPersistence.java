@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -19,6 +20,9 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Bank;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCandidate;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
@@ -29,7 +33,9 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOut
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
+import com.likelion.answerfit.interview.entity.InterviewQuestionSource;
 import com.likelion.answerfit.interview.entity.InterviewSession;
+import com.likelion.answerfit.interview.entity.QuestionSpeech;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.SessionStatus;
 import com.likelion.answerfit.question.entity.Question;
@@ -104,6 +110,44 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
+    public PersonalitySetInput personalitySource(long memberId, Setup setup) {
+        return transaction.execute(status -> {
+            if (setup.groupId() != null) ownedGroup(memberId, setup.groupId());
+            var candidates = em.createQuery("""
+                    select q from Question q where q.major = :major and q.status = :approved and q.deletedAt is null
+                    and q.rubricUnitId is not null order by q.id
+                    """, Question.class).setParameter("major", QuestionMajor.PERSONALITY)
+                    .setParameter("approved", QuestionStatus.APPROVED).getResultList();
+            if (candidates.size() < setup.count()) throw invalid("출제할 수 있는 인성 질문이 부족해요.");
+            List<Long> asked = em.createQuery("""
+                    select distinct q.bankQuestionId from InterviewQuestion q where q.interviewType = :type
+                    and q.bankQuestionId is not null and exists (select i from Interview i where i.session = q.session
+                    and i.usersId = :member)
+                    """, Long.class).setParameter("type", InterviewType.PERSONALITY).setParameter("member", memberId)
+                    .getResultList();
+            return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
+                    candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
+                            question.getContent(), question.getHint())).toList(), asked);
+        });
+    }
+
+    @Override
+    public long createPersonality(long memberId, Setup setup, List<PlannedQuestion> questions) {
+        return transaction.execute(status -> {
+            if (setup.groupId() != null) ownedGroup(memberId, setup.groupId());
+            var session = start(memberId, setup, setup.groupId());
+            short seq = 1;
+            for (var planned : questions) {
+                var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
+                        planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
+                question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
+                em.persist(question);
+            }
+            return session.getId();
+        });
+    }
+
+    @Override
     public long createExperience(long memberId, Setup setup, List<GeneratedQuestion> questions) {
         return transaction.execute(status -> {
             // AI를 기다리는 동안 그룹이 삭제되었을 수 있다.
@@ -152,6 +196,49 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
+    public QuestionText questionText(long memberId, long sessionId, long questionId) {
+        return transaction.execute(status -> {
+            if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || !question.getSession().getId().equals(sessionId)) {
+                throw new CustomException(ErrorCode.FORBIDDEN);
+            }
+            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
+            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK);
+        });
+    }
+
+    @Override
+    public Optional<byte[]> speech(String speechKey) {
+        return transaction.execute(status -> Optional.ofNullable(em.find(QuestionSpeech.class, speechKey))
+                .map(QuestionSpeech::getAudio));
+    }
+
+    @Override
+    public void saveSpeech(String speechKey, String voice, byte[] audio) {
+        try {
+            transaction.executeWithoutResult(status -> {
+                if (em.find(QuestionSpeech.class, speechKey) == null) em.persist(new QuestionSpeech(speechKey, voice, audio));
+            });
+        } catch (DataIntegrityViolationException savedByAnotherRequest) {
+            // 같은 문장을 동시에 처음 들으면 한쪽만 저장된다. 음성은 같으므로 그대로 둔다.
+        }
+    }
+
+    @Override
+    public Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId) {
+        return transaction.execute(status -> {
+            if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || !question.getSession().getId().equals(sessionId)) {
+                throw new CustomException(ErrorCode.FORBIDDEN);
+            }
+            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
+            return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
+        });
+    }
+
+    @Override
     public AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript) {
         return transaction.execute(status -> {
             var session = lockOwned(memberId, sessionId);
@@ -167,7 +254,7 @@ public class InterviewProgressPersistence implements InterviewStore {
                 QuestionView existing = question.isMain() && !followUps.isEmpty() ? view(followUps.getFirst()) : null;
                 return new AnswerRecord(true, existing, null);
             }
-            // shortcut: 녹화·음성 키는 녹화 저장(#86)과 STT(#89)가 채운다.
+            // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
             question.recordAnswer(transcript, null, null, seconds, null);
             if (transcript == null) return new AnswerRecord(false, null, null);
             List<Turn> previous = new ArrayList<>();
@@ -239,10 +326,10 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private QuestionView view(InterviewQuestion question) {
         var main = question.isMain() ? question : question.getMainQuestion();
-        String category = EXPERIENCE_CATEGORY;
-        if (main.getInterviewType() == InterviewType.CS && main.getBankQuestionId() != null) {
+        String category = main.getInterviewType() == InterviewType.PERSONALITY ? "인성 면접" : EXPERIENCE_CATEGORY;
+        if (main.getBankQuestionId() != null) {
             var bank = em.find(Question.class, main.getBankQuestionId());
-            category = bank == null || bank.getCategory() == null ? "CS" : bank.getCategory().getName();
+            category = bank == null || bank.getCategory() == null ? category : bank.getCategory().getName();
         }
         return new QuestionView(question.getId(), category, question.getQuestionText(),
                 question.getHint() == null ? "" : question.getHint());

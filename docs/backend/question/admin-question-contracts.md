@@ -112,6 +112,10 @@ RESTORE는 HIDDEN만 가능하며 신고를 종료하지 않는다. REGENERATE_A
 
 재처리/타 관리자 처리/승인 뒤 요청은 409 ADMIN_QUESTION_STATE_CHANGED, 사용자가 본문을 바꾼 뒤 옛 화면으로 심사하면 409 ADMIN_REVISION_CONFLICT다. 반려 기록을 삭제하지 않으며 사용자 수정은 같은 ID의 PENDING 재제출이다.
 
+### admin-110 · PUT /questions/{questionId}/rubric-unit
+
+인성 질문의 평가 기준 능력단위를 지정한다(#115). 본문은 `{"unitId":"U1"|"U2"|"U3"|"U4"|null}`이고 null은 지우기다. 응답 data는 `{id,rubricUnitId}`다. 인성 질문이 아니거나 값이 U1~U4가 아니면 400 INVALID_INPUT이다. admin-101 응답의 질문 항목에도 `rubricUnitId`가 있다.
+
 ### admin-108 · GET /question-reports
 
 목록 조건: status(신고 처리상태, 기본 PENDING), questionStatus(선택), keyword(선택), page=1/pageSize=10(상한100). status=ALL은 모든 신고 이력을 포함한다. 미처리 목록은 해당 상태 신고가 있는 질문 그룹만 반환한다. 정렬은 그룹의 최신 신고일 DESC/questionId DESC다.

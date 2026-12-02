@@ -333,6 +333,35 @@ class AdminQuestionsIntegrationTest {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
+    @Test
+    void 인성_질문에만_능력단위를_지정하고_목록에서_보여_준다() throws Exception {
+        var personality = categories.saveAndFlush(Category.builder().major(QuestionMajor.PERSONALITY)
+                .name(java.util.UUID.randomUUID().toString().substring(0, 20)).build());
+        var response = mvc.perform(auth(post(QUESTIONS)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"major":"PERSONALITY","categoryId":"%d","content":"팀원과 의견이 달랐던 경험을 말해 주세요.",
+                "modelAnswer":"갈등을 어떻게 풀었는지 말합니다.","hint":null,"keywords":[]}
+                """.formatted(personality.getId()))).andExpect(status().isCreated()).andReturn();
+        String id = json.readTree(response.getResponse().getContentAsString()).at("/data/id").stringValue();
+
+        mvc.perform(unit(id, "\"U1\"")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rubricUnitId").value("U1"));
+        mvc.perform(auth(get(QUESTIONS).param("questionId", id)))
+                .andExpect(jsonPath("$.data.items[0].rubricUnitId").value("U1"));
+        mvc.perform(unit(id, "\"U5\"")).andExpect(status().isBadRequest());
+        mvc.perform(unit(createQuestion(), "\"U1\"")).andExpect(status().isBadRequest());
+        mvc.perform(unit(id, "null")).andExpect(status().isOk());
+        mvc.perform(auth(get(QUESTIONS).param("questionId", id)))
+                .andExpect(jsonPath("$.data.items[0].rubricUnitId").isEmpty());
+        mvc.perform(put(QUESTIONS + "/" + id + "/rubric-unit").header(HttpHeaders.AUTHORIZATION,
+                "Bearer " + tokens.issue(member, Role.USER)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"unitId\":\"U1\"}")).andExpect(status().isForbidden());
+    }
+
+    private MockHttpServletRequestBuilder unit(String id, String value) {
+        return auth(put(QUESTIONS + "/" + id + "/rubric-unit")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"unitId\":" + value + "}");
+    }
+
     private String createQuestion() throws Exception {
         var response = mvc.perform(auth(post(QUESTIONS)).contentType(MediaType.APPLICATION_JSON)
                 .content("""

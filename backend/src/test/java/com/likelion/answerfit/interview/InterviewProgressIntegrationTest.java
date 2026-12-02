@@ -3,6 +3,7 @@ package com.likelion.answerfit.interview;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -115,7 +116,7 @@ class InterviewProgressIntegrationTest {
         bank(3);
         for (String body : List.of(
                 "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
-                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"personality\",\"count\":3}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9}",
                 "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"fast\",\"type\":\"cs\",\"count\":3}",
@@ -261,6 +262,161 @@ class InterviewProgressIntegrationTest {
         assertThat(CALLS).isEmpty();
     }
 
+    @Test
+    void 인성_면접은_능력단위가_있는_질문을_보내고_전에_받은_질문을_알린다() throws Exception {
+        var bank = personalityBank(4);
+        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";
+        String first = create(member, body);
+        call(post(INTERVIEWS + "/" + first + "/finish"), member);
+        String id = create(member, body);
+
+        JsonNode plan = CALLS.get(1).body();
+        assertThat(CALLS.get(1).path()).isEqualTo("/internal/v1/personality/question-sets");
+        assertThat(plan.at("/bankCandidates").size()).isGreaterThanOrEqualTo(4);
+        assertThat(plan.at("/bankCandidates/0/unitId").asString()).isNotBlank();
+        assertThat(plan.at("/excludedBankQuestionIds").size()).isEqualTo(3);
+        assertThat(plan.at("/coreValues").size()).isZero();
+        call(get(INTERVIEWS + "/" + id), member).andExpect(jsonPath("$.data.type").value("personality"))
+                .andExpect(jsonPath("$.data.questions.length()").value(3));
+        long main = firstQuestion(id);
+        var question = question(main);
+        assertThat(bank).contains(question.getBankQuestionId());
+        assertThat(question.getIntent()).isEqualTo("협업");
+        assertThat(JSON.readTree(question.getRubricMeta()).at("/rubricMeta/targetUnitIds/0").asString()).isEqualTo("U1");
+
+        String response = answer(id, main, "{\"seconds\":30,\"transcript\":\"그런 경험이 없습니다\"}")
+                .andReturn().getResponse().getContentAsString();
+        long followUp = JSON.readTree(response).at("/data/followUp/id").asLong();
+        Call turn = CALLS.get(2);
+        assertThat(turn.path()).isEqualTo("/internal/v1/personality/turn-checks");
+        assertThat(turn.body().path("situationalMode").asBoolean()).isFalse();
+        answer(id, followUp, "{\"seconds\":20,\"transcript\":\"먼저 상대 의견을 듣겠습니다.\"}");
+        assertThat(CALLS.get(3).body().path("situationalMode").asBoolean()).isTrue();
+        assertThat(CALLS.get(3).body().at("/askedProbeIds/0").asString()).isEqualTo("SITUATIONAL");
+    }
+
+    @Test
+    void 인성_질문은_보낸_후보만_받고_문장은_문제은행_값을_쓴다() throws Exception {
+        personalityBank(4);
+        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";
+        // AI가 문장을 바꿔 보내도 문제은행 문장을 저장한다.
+        REPLY.set(call -> rewrite(reply(call), "\"text\":\"바뀐 문장\""));
+        String id = create(member, body);
+        var question = question(firstQuestion(id));
+        assertThat(question.getQuestionText()).isNotEqualTo("바뀐 문장")
+                .isEqualTo(tx.execute(s -> em.find(Question.class, question.getBankQuestionId()).getContent()));
+
+        // 보낸 적 없는 ID가 섞여 개수가 모자라면 면접을 만들지 않는다.
+        REPLY.set(call -> rewrite(reply(call), "\"bankQuestionId\":999999"));
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                .andExpect(status().isBadGateway());
+    }
+
+    /** 인성 질문 계획 응답의 첫 질문 필드 하나를 바꾼다. */
+    private static Reply rewrite(Reply reply, String field) {
+        String key = field.substring(0, field.indexOf(':') + 1);
+        return new Reply(reply.status(), reply.body().replaceFirst(java.util.regex.Pattern.quote(key) + "(\"[^\"]*\"|\\d+)",
+                java.util.regex.Matcher.quoteReplacement(field)));
+    }
+
+    @Test
+    void 능력단위가_있는_인성_질문이_모자라면_만들지_않는다() throws Exception {
+        jdbc.update("update questions set rubric_unit_id = null where major = 'PERSONALITY'");
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}"), member)
+                .andExpect(status().isBadRequest());
+        assertThat(CALLS).isEmpty();
+    }
+
+    private List<Long> personalityBank(int count) {
+        return tx.execute(s -> {
+            var category = em.createQuery("select c from Category c where c.major = :major and c.name = '협업'",
+                    Category.class).setParameter("major", QuestionMajor.PERSONALITY).getResultStream().findFirst()
+                    .orElseGet(() -> {
+                        var created = Category.builder().major(QuestionMajor.PERSONALITY).name("협업").build();
+                        em.persist(created);
+                        return created;
+                    });
+            List<Long> ids = new java.util.ArrayList<>();
+            for (int index = 0; index < count; index++) {
+                var question = Question.createByAdmin(QuestionMajor.PERSONALITY, category, "의견이 달랐던 경험 " + index,
+                        null, null, member);
+                question.assignRubricUnit("U" + (index % 4 + 1));
+                em.persist(question);
+                em.flush();
+                ids.add(question.getId());
+            }
+            return ids;
+        });
+    void 질문_음성을_만들고_같은_문장은_저장한_음성을_다시_쓴다() throws Exception {
+        // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
+        jdbc.update("delete from question_speeches");
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long question = firstQuestion(id);
+        String text = question(question).getQuestionText();
+
+        byte[] first = call(get(INTERVIEWS + "/" + id + "/questions/" + question + "/speech"), member)
+                .andExpect(status().isOk()).andExpect(header().string("Content-Type", "audio/mpeg"))
+                .andReturn().getResponse().getContentAsByteArray();
+        byte[] second = call(get(INTERVIEWS + "/" + id + "/questions/" + question + "/speech"), member)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+
+        assertThat(new String(first, StandardCharsets.UTF_8)).isEqualTo("ID3-" + text);
+        assertThat(second).isEqualTo(first);
+        assertThat(CALLS).hasSize(1);
+        assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/speech-syntheses");
+        assertThat(CALLS.getFirst().body().path("voice").asString()).isEqualTo("ko-KR-InJoonNeural");
+    }
+
+    @Test
+    void 질문_음성은_본인의_진행_중인_면접만_받고_실패한_음성은_저장하지_않는다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long question = firstQuestion(id);
+        String speech = INTERVIEWS + "/" + id + "/questions/" + question + "/speech";
+        jdbc.update("delete from question_speeches");
+
+        call(get(speech), member()).andExpect(status().isForbidden());
+        REPLY.set(call -> new Reply(503, "{\"code\":\"TTS_FAILED\"}"));
+        call(get(speech), member).andExpect(status().isBadGateway());
+        REPLY.set(InterviewProgressIntegrationTest::reply);
+        call(get(speech), member).andExpect(status().isOk());
+        assertThat(CALLS).hasSize(2);
+
+        call(post(INTERVIEWS + "/" + id + "/finish"), member).andExpect(status().isOk());
+        call(get(speech), member).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 생성된_질문의_음성은_저장하지_않는다() throws Exception {
+        jdbc.update("delete from question_speeches");
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        // 꼬리질문·서류 기반 질문처럼 회원 답변에서 나온 문장
+        long generated = tx.execute(s -> {
+            var session = em.find(InterviewSession.class, Long.valueOf(id));
+            var question = InterviewQuestion.createGenerated(session, com.likelion.answerfit.interview.entity.InterviewType.CS, (short) 9,
+                    "말씀하신 결제 장애는 어떻게 복구했나요?", null, null, null);
+            em.persist(question);
+            return question.getId();
+        });
+        String speech = INTERVIEWS + "/" + id + "/questions/" + generated + "/speech";
+
+        call(get(speech), member).andExpect(status().isOk());
+        call(get(speech), member).andExpect(status().isOk());
+
+        assertThat(CALLS).hasSize(2);
+        assertThat(jdbc.queryForObject("select count(*) from question_speeches", Integer.class)).isZero();
+    }
+
+    @Test
+    void 면접_준비_화면의_미리_듣기_음성을_받는다() throws Exception {
+        byte[] audio = call(get(INTERVIEWS + "/speech-sample"), member).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(audio, StandardCharsets.UTF_8)).isEqualTo("ID3-안녕하세요. 면접관 목소리가 잘 들리나요?");
+    }
+
     private String create(long memberId, String body) throws Exception {
         String response = call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), memberId)
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -343,6 +499,7 @@ class InterviewProgressIntegrationTest {
 
     private static Reply reply(Call call) {
         String requestId = call.body().path("requestId").asString();
+        if (call.path().endsWith("/speech-syntheses")) return new Reply(200, "ID3-" + call.body().path("text").asString());
         if (call.path().endsWith("/experience/question-sets")) {
             String question = """
                     {"order":%d,"text":"주문 조회가 느려진 원인을 어떻게 찾으셨나요? %d","targetUnitIds":["U2"],
@@ -351,6 +508,29 @@ class InterviewProgressIntegrationTest {
                      "intent":"원인 검증","hint":"지표를 말해 보세요."}""";
             return new Reply(200, "{\"requestId\":\"%s\",\"questions\":[%s,%s,%s],\"warnings\":[],\"attempts\":1}"
                     .formatted(requestId, question.formatted(1, 1), question.formatted(2, 2), question.formatted(3, 3)));
+        }
+        if (call.path().endsWith("/personality/question-sets")) {
+            var candidates = call.body().path("bankCandidates");
+            StringBuilder questions = new StringBuilder();
+            for (int index = 0; index < call.body().path("questionCount").asInt(); index++) {
+                var candidate = candidates.get(candidates.size() - 1 - index);
+                if (index > 0) questions.append(',');
+                questions.append("""
+                        {"order":%d,"source":"BANK","bankQuestionId":%d,"coreValueId":null,"text":"%s","hint":null,
+                         "targetUnitIds":["U1"],"targetCriteriaIds":["U1-C1"],"intent":"협업"}"""
+                        .formatted(index + 1, candidate.path("bankQuestionId").asLong(), candidate.path("text").asString()));
+            }
+            return new Reply(200, "{\"requestId\":\"%s\",\"questions\":[%s],\"coverage\":{\"plannedUnits\":[],\"unmeasurableUnits\":[\"U5\"]}}"
+                    .formatted(requestId, questions));
+        }
+        if (call.path().endsWith("/personality/turn-checks")) {
+            boolean situational = call.body().path("situationalMode").asBoolean();
+            String followUp = situational ? "null" : """
+                    {"type":"SITUATIONAL","probeId":"SITUATIONAL","targetCriterionId":null,"text":"그런 상황이라면 어떻게 하시겠어요?"}""";
+            return new Reply(200, """
+                    {"requestId":"%s","precheck":"NO_EXPERIENCE","star":[],"missingElements":[],
+                     "recommendedAction":"%s","followUp":%s,"llm":null}""".formatted(requestId,
+                    situational ? "NEXT_MAIN" : "FOLLOW_UP", followUp));
         }
         if (call.path().endsWith("/cs/turn-evaluations")) {
             return new Reply(200, """

@@ -7,6 +7,8 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOutcome;
@@ -20,10 +22,31 @@ public interface InterviewStore {
     /** 본인 서류 그룹의 분석된 서류와 직무역량 */
     QuestionSetInput experienceSource(long memberId, long groupId, Setup setup);
 
+    /** 능력단위가 지정된 승인 인성 질문과 이 회원이 전에 받은 인성 질문 */
+    PersonalitySetInput personalitySource(long memberId, Setup setup);
+
+    long createPersonality(long memberId, Setup setup, List<PlannedQuestion> questions);
+
     long createExperience(long memberId, Setup setup, List<GeneratedQuestion> questions);
 
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);
+
+    /**
+     * 진행 중인 본인 면접의 질문 문장. shared는 문제은행 문장이라 다른 회원과 음성을 나눠 써도 되는지다.
+     * 생성·꼬리질문은 회원 답변·서류에서 나온 문장이라 음성을 저장하지 않는다.
+     */
+    QuestionText questionText(long memberId, long sessionId, long questionId);
+
+    record QuestionText(String text, boolean shared) {}
+
+    Optional<byte[]> speech(String speechKey);
+
+    /** 다른 요청이 같은 음성을 먼저 저장했으면 그대로 둔다. */
+    void saveSpeech(String speechKey, String voice, byte[] audio);
+
+    /** 아직 답하지 않은 본인 문항에 저장된 녹화 키. 답했거나 녹화가 없으면 비어 있다. */
+    Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId);
 
     /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
     AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript);
