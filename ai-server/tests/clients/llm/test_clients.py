@@ -131,6 +131,26 @@ async def test_http_error_is_not_retried_by_sdk(provider: LLMProvider, status: i
     assert calls == 1
 
 
+@pytest.mark.parametrize(
+    ("provider", "status", "error"),
+    [
+        (LLMProvider.ANTHROPIC, 402, {"type": "billing_error", "message": "결제 필요"}),
+        (LLMProvider.ANTHROPIC, 400, {"type": "invalid_request_error", "message": "Your credit balance is too low"}),
+        (LLMProvider.OPENAI, 429, {"type": "insufficient_quota", "code": "insufficient_quota", "message": "quota"}),
+    ],
+)
+async def test_out_of_credit_is_quota_exceeded(provider: LLMProvider, status: int, error: dict[str, str]) -> None:
+    body = {"type": "error", "error": error} if provider is LLMProvider.ANTHROPIC else {"error": error}
+    caught = await call_error(provider, lambda _: httpx2.Response(status, json=body))
+    assert (caught.code, caught.retryable) == (ErrorCode.LLM_QUOTA_EXCEEDED, False)
+
+
+async def test_openai_rate_limit_is_not_quota() -> None:
+    body = {"error": {"type": "requests", "code": "rate_limit_exceeded", "message": "slow down"}}
+    caught = await call_error(LLMProvider.OPENAI, lambda _: httpx2.Response(429, json=body))
+    assert (caught.code, caught.retryable) == (ErrorCode.LLM_UPSTREAM_ERROR, True)
+
+
 @both_providers
 async def test_connection_error_is_retryable(provider: LLMProvider) -> None:
     def handler(_: httpx2.Request) -> httpx2.Response:
