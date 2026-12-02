@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, pickReport, readBankQuery, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
@@ -157,3 +157,11 @@ it("탭 주소를 다시 읽으면 같다", () => {
 });
 
 it("짧은 시각은 서울 기준이다", () => expect(shortTime("2026-11-24T14:52:00Z")).toBe("11.24 23:52"));
+
+describe("승인 대기·신고 목록", () => {
+  it("전체가 받은 것보다 많을 때만 일부라고 알린다", () => {
+    expect(partialListNotice(100, 100)).toBeNull();
+    expect(partialListNotice(3, 3)).toBeNull();
+    expect(partialListNotice(100, 101)).toBe("전체 101건 중 최근 100건만 보여요.");
+  });
+});
