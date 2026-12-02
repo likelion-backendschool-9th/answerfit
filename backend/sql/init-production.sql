@@ -4,6 +4,7 @@ BEGIN;
 \i /answerfit/sql/production-baseline.sql
 \i /answerfit/sql/local-signup-postgresql.sql
 \i /answerfit/sql/answer-evaluation-postgresql.sql
+\i /answerfit/sql/personality-rubric-unit-postgresql.sql
 COMMIT;
 
 -- 알림 SQL은 자체 트랜잭션으로 실행된다.

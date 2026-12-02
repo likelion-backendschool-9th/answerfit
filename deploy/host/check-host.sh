@@ -37,7 +37,7 @@ printf 'AnswerFit 배포 디렉터리: %s\n' "$PWD"
 for path in .env compose.prod.yaml nginx/server.conf \
     backend/sql/init-production.sql backend/sql/production-baseline.sql \
     backend/sql/local-signup-postgresql.sql backend/sql/answer-evaluation-postgresql.sql \
-    backend/sql/notification-postgresql.sql; do
+    backend/sql/notification-postgresql.sql backend/sql/personality-rubric-unit-postgresql.sql; do
     if [[ ! -f $path || ! -r $path ]]; then
         fail "$path 파일을 읽을 수 없습니다."
     fi
