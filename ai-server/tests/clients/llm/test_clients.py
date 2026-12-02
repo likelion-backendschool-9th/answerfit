@@ -88,21 +88,24 @@ async def test_sends_schema_and_effort(provider: LLMProvider) -> None:
 
 
 @pytest.mark.parametrize(
-    ("provider", "stop", "text"),
+    ("provider", "stop", "text", "retryable"),
     [
-        (LLMProvider.OPENAI, "length", ANSWER),
-        (LLMProvider.OPENAI, "content_filter", ANSWER),
-        (LLMProvider.OPENAI, None, "{"),
-        (LLMProvider.OPENAI, None, "[]"),
-        (LLMProvider.ANTHROPIC, "max_tokens", ANSWER),
-        (LLMProvider.ANTHROPIC, "refusal", ANSWER),
-        (LLMProvider.ANTHROPIC, None, "{"),
-        (LLMProvider.ANTHROPIC, None, "[]"),
+        # 토큰 한도에서 잘린 출력은 같은 한도로 다시 불러도 잘리므로 재시도하지 않는다.
+        (LLMProvider.OPENAI, "length", ANSWER, False),
+        (LLMProvider.OPENAI, "content_filter", ANSWER, True),
+        (LLMProvider.OPENAI, None, "{", True),
+        (LLMProvider.OPENAI, None, "[]", True),
+        (LLMProvider.ANTHROPIC, "max_tokens", ANSWER, False),
+        (LLMProvider.ANTHROPIC, "refusal", ANSWER, True),
+        (LLMProvider.ANTHROPIC, None, "{", True),
+        (LLMProvider.ANTHROPIC, None, "[]", True),
     ],
 )
-async def test_incomplete_output_is_schema_violation(provider: LLMProvider, stop: str | None, text: str) -> None:
+async def test_incomplete_output_is_schema_violation(
+    provider: LLMProvider, stop: str | None, text: str, retryable: bool
+) -> None:
     error = await call_error(provider, lambda _: httpx2.Response(200, json=body(provider, text, stop)))
-    assert (error.code, error.retryable) == (ErrorCode.LLM_SCHEMA_VIOLATION, True)
+    assert (error.code, error.retryable) == (ErrorCode.LLM_SCHEMA_VIOLATION, retryable)
 
 
 async def test_openai_refusal_is_schema_violation() -> None:
