@@ -12,6 +12,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.likelion.answerfit.document.entity.DocType;
+import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
+import com.likelion.answerfit.experience.domain.model.Experience;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
 import com.likelion.answerfit.global.exception.CustomException;
@@ -24,6 +26,8 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCan
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.ExperienceDetail;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
@@ -53,13 +57,18 @@ import tools.jackson.databind.node.ObjectNode;
 public class InterviewProgressPersistence implements InterviewStore {
 
     private static final String EXPERIENCE_CATEGORY = "경험 면접";
+    // 질문 생성 프롬프트가 길어지지 않게 최근에 등록한 경험만 보낸다.
+    private static final int MAX_EXPERIENCES = 10;
 
     private final EntityManager em;
     private final TransactionTemplate transaction;
     private final JsonMapper json;
+    private final ExperiencePort experiences;
 
-    public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json) {
+    public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json,
+                                        ExperiencePort experiences) {
         this.em = em;
+        this.experiences = experiences;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
     }
@@ -105,8 +114,18 @@ public class InterviewProgressPersistence implements InterviewStore {
                     documents.stream().map(document -> new SourceDocument(document.getId(), document.getDocType().name(),
                             document.getExtractedText())).toList(),
                     competencies.stream().map(competency -> new Competency(competency.getId(), competency.getName(),
-                            competency.getDescription(), competency.getEvidence())).toList());
+                            competency.getDescription(), competency.getEvidence())).toList(),
+                    experiences.findAllByUserId(memberId).reversed().stream().limit(MAX_EXPERIENCES)
+                            .map(InterviewProgressPersistence::registered).toList());
         });
+    }
+
+    private static RegisteredExperience registered(Experience experience) {
+        var profile = experience.getProfile();
+        return new RegisteredExperience(experience.getId(), profile.title(),
+                profile.type() == null ? null : profile.type().name(), profile.organization(), profile.role(),
+                experience.getDetails().stream().map(detail -> new ExperienceDetail(detail.getKeywords(),
+                        detail.getContent(), detail.getPerformance())).toList());
     }
 
     @Override

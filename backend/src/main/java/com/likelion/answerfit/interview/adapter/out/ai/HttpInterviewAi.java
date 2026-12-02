@@ -69,7 +69,18 @@ public final class HttpInterviewAi implements InterviewAi {
         input.competencies().forEach(competency -> competencies.addObject()
                 .put("competencyId", competency.competencyId()).put("name", competency.name())
                 .put("description", competency.description()).put("evidence", competency.evidence()));
-        // shortcut: 경험 정리(experiences)는 보내지 않는다. 질문 품질을 높이려면 경험 도메인을 함께 보낸다.
+        ArrayNode experiences = body.putArray("experiences");
+        input.experiences().forEach(experience -> {
+            ObjectNode node = experiences.addObject().put("experienceId", experience.experienceId())
+                    .put("title", experience.title()).put("activityType", experience.activityType())
+                    .put("organizationName", experience.organization()).put("myPosition", experience.role());
+            ArrayNode details = node.putArray("details");
+            experience.details().forEach(detail -> {
+                ObjectNode item = details.addObject().put("content", detail.content())
+                        .put("performance", detail.performance());
+                detail.keywords().forEach(item.putArray("keyword")::add);
+            });
+        });
         JsonNode response = post(generation, "/experience/question-sets", body, "면접 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         List<GeneratedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
