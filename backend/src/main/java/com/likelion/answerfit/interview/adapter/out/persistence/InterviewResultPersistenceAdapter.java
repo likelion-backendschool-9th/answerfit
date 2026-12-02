@@ -140,8 +140,8 @@ select s from InterviewSession s where s.id = :id and exists
                                             },
                                             q.getQuestionText(),
                                             q.getQuestionText(),
-                                            e == null ? null : e.getTotalScore().intValue(),
-                                            e == null ? null : e.getAccuracyScore().intValue(),
+                                            e == null || e.getTotalScore() == null ? null : e.getTotalScore().intValue(),
+                                            e == null || e.getAccuracyScore() == null ? null : e.getAccuracyScore().intValue(),
                                             comment,
                                             q.getGazeScore() == null
                                                     ? null

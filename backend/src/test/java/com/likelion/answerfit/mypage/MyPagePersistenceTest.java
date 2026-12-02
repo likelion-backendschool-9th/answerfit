@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:mypage;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Sql("/sql/evaluation-h2.sql")
+@Sql("/sql/answer-evaluation-h2.sql")
 @Import({MyPagePersistenceAdapter.class, DocumentGroupPersistenceAdapter.class, InterviewResultPersistenceAdapter.class})
 class MyPagePersistenceTest {
     @Autowired EntityManager em;
@@ -193,5 +193,20 @@ class MyPagePersistenceTest {
         em.flush();
         assertThat(results.get(1, session.getId()).orElseThrow().state()).isEqualTo("analyzing");
         assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isLessThan(100);
+    }
+    @Test
+    void 최신평가의_DONE_상태여도_점수가_null인_결과를_반환한다() {
+        var session = session(1, true);
+        var question = InterviewQuestion.createGenerated(session, InterviewType.CS, (short) 1, "질문", "의도", "힌트", null);
+        em.persist(question);
+        var evaluation = new AnswerEvaluation(question);
+        em.persist(evaluation);
+        evaluation.start();
+        evaluation.complete(null, null, null, "점수 없는 판정", List.of(), "", "", List.of(), List.of(), "test", "v1");
+        em.flush();
+        var item = results.get(1, session.getId()).orElseThrow().result().items().getFirst();
+        assertThat(item.score()).isNull();
+        assertThat(item.accuracy()).isNull();
+        assertThat(item.comment()).isEqualTo("점수 없는 판정");
     }
 }

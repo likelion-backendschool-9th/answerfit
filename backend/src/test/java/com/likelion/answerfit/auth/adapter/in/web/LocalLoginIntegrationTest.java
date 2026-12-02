@@ -79,7 +79,7 @@ class LocalLoginIntegrationTest {
         login("stop@example.com", "password1")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-110"))
-                .andExpect(jsonPath("$.error.detail").value("이용이 정지된 계정이에요. 사유: 반복 등록"));
+                .andExpect(jsonPath("$.error.detail").value("이용이 정지된 계정이에요. 기간은 영구예요. 사유: 반복 등록"));
         login("gone@example.com", "password1").andExpect(status().isUnauthorized());
     }
 

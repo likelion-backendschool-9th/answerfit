@@ -1,0 +1,84 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/experience/turn-checks",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "mainQuestion": {
+      "questionId": 101,
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U2"
+        ],
+        "targetCriteriaIds": [
+          "U2-C1",
+          "U2-C2",
+          "U2-C3",
+          "U2-C4"
+        ]
+      }
+    },
+    "currentTurn": {
+      "questionId": 101,
+      "kind": "MAIN",
+      "text": "주문 조회가 느려진 원인을 어떻게 찾으셨나요?",
+      "answerText": "p95가 3초까지 늘어서 슬로우 쿼리 로그를 확인했습니다. N+1이 원인이어서 fetch join으로 바꿨고 0.4초로 줄었습니다."
+    },
+    "previousTurns": [],
+    "followUpCount": 0,
+    "sttRetryCount": 0,
+    "askedProbeIds": []
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "precheck": "VALID",
+    "observations": [
+      {
+        "criterionId": "U2-C1",
+        "observed": true,
+        "evidence": "p95가 3초까지 늘어서",
+        "evidenceFlag": null
+      },
+      {
+        "criterionId": "U2-C2",
+        "observed": true,
+        "evidence": "슬로우 쿼리 로그를 확인했습니다",
+        "evidenceFlag": null
+      },
+      {
+        "criterionId": "U2-C3",
+        "observed": true,
+        "evidence": "0.4초로 줄었습니다",
+        "evidenceFlag": null
+      },
+      {
+        "criterionId": "U2-C4",
+        "observed": false,
+        "evidence": "",
+        "evidenceFlag": null
+      }
+    ],
+    "missingCriteriaIds": [
+      "U2-C4"
+    ],
+    "recommendedAction": "FOLLOW_UP",
+    "followUp": {
+      "type": "PROBE",
+      "probeId": "U2-C4",
+      "targetCriterionId": "U2-C4",
+      "text": "같은 문제가 다시 생기지 않도록 한 일이 있었나요?"
+    },
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "exp_turn_check",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}
