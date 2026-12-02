@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.hibernate.exception.ConstraintViolationException;
@@ -38,6 +39,21 @@ public class UserPersistenceAdapter implements UserPort {
     @Override
     public boolean existsByEmail(String email) {
         return repository.existsByEmailIgnoreCase(email);
+    }
+
+    @Override
+    public void changeDailyInterviewLimit(Long userId, Integer limit) {
+        repository.updateDailyInterviewLimit(userId, limit);
+    }
+
+    @Override
+    public Optional<DailyLimitSetting> findActiveDailyLimit(Long userId) {
+        return repository.findActiveById(userId).map(user -> new DailyLimitSetting(user.getDailyInterviewLimit()));
+    }
+
+    @Override
+    public void recordLogin(Long userId, Instant at) {
+        repository.updateLastLoginAt(userId, at);
     }
 
     @Override

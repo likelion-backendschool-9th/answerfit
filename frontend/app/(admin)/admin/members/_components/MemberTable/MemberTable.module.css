@@ -63,6 +63,21 @@
   width: 9.875rem;
 }
 
+.limit {
+  width: 6.5rem;
+}
+
+.limitButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
 .tools {
   width: 7.5rem;
 }

@@ -25,7 +25,7 @@ class LocalLoginServiceTest {
     private final LocalLoginService service = new LocalLoginService(localMemberUseCase, accessTokenPort);
 
     private static MemberView member(UserStatus status, String reason) {
-        return new MemberView(7L, "jiwoo@example.com", "지우", Role.USER, status, reason, null);
+        return new MemberView(7L, "jiwoo@example.com", "지우", Role.USER, status, reason, null, null);
     }
 
     @Test
@@ -42,7 +42,7 @@ class LocalLoginServiceTest {
 
         assertThatThrownBy(() -> service.login("jiwoo@example.com", "password1"))
                 .isInstanceOfSatisfying(CustomException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SUSPENDED))
-                .hasMessage("이용이 정지된 계정이에요. 사유: 반복 등록");
+                .hasMessage("이용이 정지된 계정이에요. 기간은 영구예요. 사유: 반복 등록");
         verify(accessTokenPort, never()).issue(any(), any());
     }
 }

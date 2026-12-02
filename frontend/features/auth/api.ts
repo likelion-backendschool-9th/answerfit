@@ -6,7 +6,7 @@ import { addDemoMember, demoSocialMember, findDemoMember, isDemoEmailTaken, isDe
 import { getDataMode, isSwitchable } from "@/demo/mode";
 import { DEMO_ADMIN } from "@/demo/session";
 import { safeNextPath } from "@/lib/next-path";
-import { endSession, startSession } from "@/features/session/session";
+import { endSession, getAccessToken, startSession } from "@/features/session/session";
 import { ApiError, ApiNotConnectedError, callBackend } from "@/lib/backend-http";
 import { encodeNotice, encodeSocialLoginCookie, isSocialLoginError, noticeFor, readSocialCallback, SOCIAL_LOGIN_MESSAGES, SOCIAL_LOGIN_PROVIDERS, socialAuthorizeUrl, socialCallbackPath, socialErrorOf, socialLoginMessage, socialRedirectUri, type SocialLoginError } from "./social";
 import type { LoginInput, SignupInput, SocialProvider } from "./types";
@@ -93,6 +93,24 @@ export async function finishSocialLogin(provider: SocialProvider, params: URLSea
     if (!(error instanceof ApiError)) throw error;
     return fail(socialErrorOf(error.code), error.message);
   }
+}
+
+/**
+ * 정지된 회원을 로그아웃시킨다. 백엔드가 쓴 정지 안내(사유·해제일)를 로그인 화면용 쿠키로 남긴다.
+ * 백엔드가 정지라고 답할 때만 지운다. 외부 링크로 이 주소를 열게 해 아무 회원이나 로그아웃시키지 못하게 한다
+ */
+export async function endSuspendedSession(): Promise<boolean> {
+  const token = await getAccessToken();
+  if (!token) return false;
+  try {
+    await callBackend("/api/v1/members/me", { token });
+    return false;
+  } catch (error) {
+    if (!(error instanceof ApiError) || socialErrorOf(error.code) !== "SUSPENDED") return false;
+    (await cookies()).set(NOTICE_COOKIE, encodeNotice("SUSPENDED", error.message), { ...cookieBase(), path: "/login", maxAge: 60 });
+  }
+  await endSession();
+  return true;
 }
 
 /** 로그인 화면에 보일 소셜 로그인 안내. 백엔드가 남긴 문장이 있으면 그것을 쓴다 */

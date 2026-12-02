@@ -16,6 +16,8 @@
 | [#61](https://github.com/likelion-backendschool-9th/answerfit/issues/61) | 프로필·비밀번호 변경 | [profile.md](profile.md) |
 | [#63](https://github.com/likelion-backendschool-9th/answerfit/issues/63) | 이메일 로그인 | [local-login.md](local-login.md) |
 | [#69](https://github.com/likelion-backendschool-9th/answerfit/issues/69) | 임시 관리자 로그인 (운영 배포 전 삭제) | [dev-admin-login.md](dev-admin-login.md) |
+| [#71](https://github.com/likelion-backendschool-9th/answerfit/issues/71) | 관리자 회원 관리와 정지 회원 차단 | [admin-members.md](admin-members.md) |
+| [#72](https://github.com/likelion-backendschool-9th/answerfit/issues/72) | 하루 면접 이용 한도 | [daily-limit.md](daily-limit.md) |
 
 ## 정한 것
 
@@ -45,6 +47,10 @@
 - 프로필 사진 검사·저장은 이메일 가입과 프로필 수정이 같은 규칙(`ProfilePhotoStore`)을 쓴다. 사진을 바꾸면 예전 사진을 지운다. (#61, 2026-11-30)
 - 이메일 로그인이 실패하면 이유(없는 이메일, 틀린 비밀번호, 소셜 전용 회원, 탈퇴 회원)와 관계없이 같은 `LOGIN_FAILED`(401)로 답한다. 어떤 이메일이 가입돼 있는지 알 수 없게 하기 위해서다. 정지 회원은 비밀번호가 맞을 때만 `SUSPENDED`로 알린다. (#63, 2026-12-01)
 - 이메일 로그인도 소셜 로그인처럼 `auth`가 `user`의 in 포트(`LocalMemberUseCase`)로 회원을 확인하고 토큰은 `auth`가 발급한다. 정지 회원 거절은 두 로그인이 같은 규칙(`SuspendedMembers`)을 쓴다. (#63, 2026-12-01)
+- 이용 정지에는 풀리는 날(`suspended_until`, null이면 영구)을 둔다. 그 날 00:00(한국 시간)부터 정지가 아니고, 별도 작업 없이 읽을 때 판단한다. 자기 자신을 뺀 누구나(다른 관리자 포함) 정지할 수 있다. (#71, 2026-12-01)
+- 정지된 회원은 이미 받은 토큰으로도 기본 체인의 API를 쓸 수 없다(`SUSPENDED` 403, 사유·해제일 문장). 로그인·가입은 막지 않고, 로그인 자체가 같은 문장으로 거절된다. 프론트는 이 응답을 받으면 로그아웃시키고 로그인 화면에 문장을 보인다. (고침 #71: 정지해도 토큰 만료까지 쓸 수 있던 것을 막음, 2026-12-01)
+- 관리자 회원 목록·요약은 읽기 전용 포트(`AdminMemberReadPort`)로 한 번에 읽고, 다른 도메인의 활동 수(질문·면접)는 `MemberActivityPort`로 센다. 정지·해제는 도메인 `User`의 규칙을 거친다. (#71, 2026-12-01)
+- 하루 면접 한도는 설정의 기본값(3회)과 회원별 값(0~20회, 없으면 기본값)으로 정한다. 날짜는 한국 시간 00:00에 바뀐다. 오늘 본 면접 수는 오늘 시작한 회차 수(취소·삭제 포함)이고, 한도 초과 막기는 면접 시작 API가 `UsageUseCase`로 붙인다. (#72, 2026-12-01)
 
 ## 구조
 
@@ -54,14 +60,16 @@ user/
 ├── application
 │   ├── port/in          MemberUseCase(내 정보, 다른 도메인의 회원 확인), SignupUseCase(이메일 가입·이메일·닉네임 확인),
 │   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), WithdrawUseCase(탈퇴), MemberView(밖으로 넘기는 읽기 전용 회원),
-│   │                    ProfileUseCase(계정 설정: 프로필 조회·수정, 비밀번호 변경), LocalMemberUseCase(이메일·비밀번호 확인)
-│   ├── port/out         UserPort, SocialAccountPort, ProfileImagePort, PasswordHashPort
+│   │                    ProfileUseCase(계정 설정: 프로필 조회·수정, 비밀번호 변경), LocalMemberUseCase(이메일·비밀번호 확인),
+│   │                    AdminMemberUseCase(관리자 회원 목록·요약·정지·해제·하루 한도), UsageUseCase(오늘 남은 면접 횟수)
+│   ├── port/out         UserPort, SocialAccountPort, ProfileImagePort, PasswordHashPort,
+│   │                    AdminMemberReadPort(관리자 목록 조회), MemberActivityPort(다른 도메인의 활동 수)
 │   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션), WithdrawService,
-│   │                    ProfileService, ProfilePhotoStore(가입·프로필 공통 사진 검사), LocalMemberService
+│   │                    ProfileService, ProfilePhotoStore(가입·프로필 공통 사진 검사), LocalMemberService, AdminMemberService, UsageService, DailyLimits(하루 한도 기본값)
 │   └── exception        DuplicateUserException
 └── adapter
-    ├── in/web           MemberController, ProfileController, LocalSignupController, NicknameAvailabilityController
-    └── out              persistence(UserJpaEntity…, JPA 저장소), security(BCrypt)
+    ├── in/web           MemberController, ProfileController, AdminMemberController, LocalSignupController, NicknameAvailabilityController
+    └── out              persistence(UserJpaEntity…, JPA 저장소, 관리자 목록 조회), activity(질문·면접 수), security(BCrypt)
 
 auth/
 ├── domain/model         SocialUserInfo
@@ -83,9 +91,9 @@ auth/
 ## 아직 정하지 않은 것
 
 - [ ] 리프레시 토큰과 로그아웃할 때 토큰을 무효로 만드는 방법
-- [ ] 정지된 회원의 이미 발급된 토큰을 바로 끊을지
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
 - [ ] 탈퇴 회원의 서류·경험·질문·면접 기록을 지울지, 언제 지울지 (각 도메인)
 - [ ] 계정 설정의 소셜 계정 연결·해제
+- [ ] **운영 배포 전 면접 생성 API에서 하루 한도 확인(#72).** 지금은 화면 버튼만 막는다. 면접 생성 API가 `UsageUseCase.getUsage`로 확인한다(면접 도메인). [daily-limit.md](daily-limit.md#아직-안-되는-것)
 - [ ] **운영 배포 전 임시 관리자 로그인(#69) 삭제.** 누구나 관리자가 된다. 첫 관리자를 정하는 운영 방식(예: DB에서 직접 지정)도 그때 정한다
 - [ ] application 계층이 `global`의 `CustomException`·`ErrorCode`(HTTP 상태 포함)에 의존한다. `global`을 정리할 때 도메인 예외와 HTTP 변환을 나눌지 같이 본다. (#51 리뷰)

@@ -36,6 +36,9 @@ public enum ErrorCode {
     WITHDRAWN(ErrorDomain.BUSINESS, "111", HttpStatus.FORBIDDEN, "탈퇴한 계정이에요."),
     PASSWORD_MISMATCH(ErrorDomain.BUSINESS, "112", HttpStatus.BAD_REQUEST, "현재 비밀번호가 맞지 않아요."),
     PASSWORD_NOT_SET(ErrorDomain.BUSINESS, "113", HttpStatus.CONFLICT, "소셜 로그인으로 가입한 계정은 비밀번호가 없어요."),
+    CANNOT_SUSPEND_SELF(ErrorDomain.BUSINESS, "114", HttpStatus.CONFLICT, "자기 자신은 이용 정지할 수 없어요."),
+    ALREADY_SUSPENDED(ErrorDomain.BUSINESS, "115", HttpStatus.CONFLICT, "이미 이용 정지된 회원이에요."),
+    NOT_SUSPENDED(ErrorDomain.BUSINESS, "116", HttpStatus.CONFLICT, "이용 정지된 회원이 아니에요."),
 
     // 2xx: 관리자 문제은행
     ADMIN_QUESTION_NOT_FOUND(ErrorDomain.BUSINESS, "301", HttpStatus.NOT_FOUND, "질문을 찾을 수 없습니다."),
