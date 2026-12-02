@@ -128,6 +128,7 @@ class NotificationController {
                 case REPORT_DISMISSED, REPORT_QUESTION_HIDDEN, REPORT_QUESTION_DELETED -> "/archive";
                 case VIDEO_EXPIRING, VIDEO_DELETED -> "/my/interviews";
                 case ANALYSIS_COMPLETED -> "/interviews/" + source.targetId() + "/result";
+                case AI_QUOTA_EXHAUSTED -> "/admin/ai-tokens";
             };
             return new Item(Long.toString(source.id()), source.content(), href, source.occurredAt(), source.readAt());
         }
