@@ -7,11 +7,19 @@ from typing import Any
 from app.domain.scoring import OBSERVED_ORDER, ScoreConfig
 from app.domain.text import norm_for_match
 
+# 조각을 이어 붙인 인용에서 조각 하나의 최소 길이(공백·문장부호를 뺀 글자 수)
+_MIN_FRAGMENT_CHARS = 8
+
 
 def evidence_found(evidence: str, sources: Sequence[str]) -> bool:
-    """' … '로 이어 붙인 모든 조각이 원문에 있는지 본다."""
+    """' … '로 이어 붙인 모든 조각이 원문에 있는지 본다.
+
+    조각을 이었으면 조각마다 일정 길이를 넘어야 한다. 짧은 단어만 이어 붙인 인용은 어느 원문에나 맞기 때문이다.
+    """
     haystack = norm_for_match(" ".join(sources))
     parts = [part for part in map(norm_for_match, re.split(r"…|\.\.\.", evidence)) if part]
+    if len(parts) > 1 and any(len(part) < _MIN_FRAGMENT_CHARS for part in parts):
+        return False
     return bool(parts) and all(part in haystack for part in parts)
 
 
