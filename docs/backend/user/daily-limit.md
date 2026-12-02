@@ -18,7 +18,7 @@
 
 ## 아직 안 되는 것
 
-- **한도를 넘긴 면접 시작을 백엔드가 막지 않는다. 운영 배포 전에 막아야 한다.** 지금은 화면의 시작 버튼만 막아서, 면접 생성 API(`POST /api/v1/interviews`, #88)를 직접 부르면 한도를 넘겨 음성·AI 비용이 든다. 면접 생성 API가 develop에 들어오면, 그쪽이 `user`의 in 포트 `UsageUseCase.getUsage`로 남은 횟수를 확인해 0이면 막는다.
+- 없음. (고침 #116: 면접 생성 API(`POST /api/v1/interviews`)가 `UsageUseCase.getUsage`로 남은 횟수를 확인해 0이면 409 `INTERVIEW_DAILY_LIMIT_REACHED`(BUSINESS-602)로 막는다. AI로 질문을 만드는 면접은 만든 뒤 저장 전에 한 번 더 확인한다)
 
 ## 참고
 
