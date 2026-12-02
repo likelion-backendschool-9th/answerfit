@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { getDataMode, isSwitchable } from "@/demo/mode";
 import { clearDemoSession, readDemoSession, writeDemoSession } from "@/demo/session";
 import { ApiError, callBackend } from "@/lib/backend-http";
@@ -28,6 +28,19 @@ export async function getSession(): Promise<Session | null> {
     // 화면을 그리는 중에는 쿠키를 지울 수 없어, 쿠키를 지우는 라우트로 보낸다
     if (error instanceof ApiError && error.code === SUSPENDED) redirect(SUSPENDED_LOGOUT_PATH);
     throw error;
+  }
+}
+
+/**
+ * 머리글·알림처럼 화면 일부가 쓴다. 백엔드에 닿지 않으면 비회원처럼 그리지만,
+ * 정지 회원을 로그아웃 라우트로 보내는 redirect는 삼키지 않는다
+ */
+export async function getSessionOrNull(): Promise<Session | null> {
+  try {
+    return await getSession();
+  } catch (error) {
+    unstable_rethrow(error);
+    return null;
   }
 }
 
