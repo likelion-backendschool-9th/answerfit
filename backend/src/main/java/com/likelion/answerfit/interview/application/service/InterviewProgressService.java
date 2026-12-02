@@ -18,6 +18,9 @@ import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public final class InterviewProgressService implements InterviewProgressUseCase {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -128,6 +131,8 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         } catch (AiFailure failure) {
             // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
             if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+            // 브라우저마다 녹화 형식이 달라(Safari는 mp4) 받지 못한 형식을 찾을 수 있게 남긴다. 답변 내용은 남기지 않는다.
+            log.warn("답변 녹화를 글자로 바꾸지 못함: question={}, mediaType={}", questionId, mediaType);
             return null;
         }
     }
