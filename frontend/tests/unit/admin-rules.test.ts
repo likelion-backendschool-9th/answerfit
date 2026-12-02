@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readDailyLimit, readBankQuery, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readDailyLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
-const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, dailyLimit: 5, customDailyLimit: false, ...change });
+const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, dailyLimit: 3, customDailyLimit: false, ...change });
 
 describe("문제 은행", () => {
   const list = [q("0412"), q("0388", { kind: "personality", categoryId: "협업", category: "협업", text: "의견이 갈렸을 때" }), q("0391", { categoryId: "운영체제", category: "운영체제" })];
