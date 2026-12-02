@@ -18,6 +18,7 @@
   "nickname": "지우",
   "email": "jiwoo@kakao.com",
   "hasPassword": false,
+  "photoVersion": null,
   "links": [
     { "provider": "google", "label": "구글", "account": null },
     { "provider": "github", "label": "GitHub", "account": null },
@@ -31,7 +32,6 @@
 ## 범위 밖
 
 - 소셜 계정 연결·해제는 [마이페이지 #66](../mypage/README.md)의 OAuth 검증 흐름을 사용한다. 단순 버튼 요청으로 계정 식별자를 신뢰하지 않는다.
-- 프로필 사진을 보여 주는 API. 아직 사진을 보여 주는 화면이 없다.
 - 소셜 전용 회원이 비밀번호를 새로 만드는 것.
 
 ## 참고
@@ -39,3 +39,11 @@
 - BCrypt는 비밀번호의 앞 72바이트만 쓰고, Spring Security의 `BCryptPasswordEncoder.matches`는 그 뒤를 잘라 비교한다. 막지 않으면 현재 비밀번호 뒤에 아무 글자나 붙여도 맞다고 답한다(2026-12-01 테스트로 확인). 그래서 `BcryptPasswordHashAdapter`가 UTF-8 72바이트를 넘는 입력은 비교하지 않고 틀린 것으로 본다. 비밀번호 변경에서는 `PASSWORD_MISMATCH`다. (고침 #61: #63 리뷰의 경계 테스트에서 발견)
 
 - 프로필·비밀번호 변경은 회원 행을 잠근 뒤 최신 값을 읽는다. 동시에 사진·닉네임과 비밀번호를 바꿀 때 이전 해시를 덮어쓰지 않기 위해서다. (#66)
+
+## 저장된 프로필 사진 (#127)
+
+- 프로필 응답의 `photoVersion`은 사진 버전이며 기본 사진이면 `null`이다.
+- `GET /api/v1/members/me/profile/photo`는 JWT 회원 자신의 JPG·PNG를 반환한다. 사진이 없거나 원본이 사라졌으면 204이며 임의 회원 ID·파일 키를 받지 않는다.
+- 인증·활성 회원 검사와 `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`를 적용한다.
+- 화면은 인증 프록시 `/api/members/me/profile/photo?v=버전`을 사용한다. 교체 시 버전이 바뀌고 기본 사진 설정 시 비워진다. 이미지 조회 실패 시 기본 로고를 표시한다.
+- #127-S1~S5: 조회·교체·초기화, 타 회원 접근 방지, 미인증·정지·탈퇴 차단, 원본 유실을 자동 검증한다. #127-S6: 기존 업로드 규칙과 목업을 유지한다. 브라우저 새로고침·재로그인은 직접 확인이 남아 있다.
