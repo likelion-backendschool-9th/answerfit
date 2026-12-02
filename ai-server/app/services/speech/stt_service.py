@@ -23,6 +23,7 @@ class SttService:
         self._timeout_s = timeout_s
 
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResponse:
+        self._azure.require_configured()
         content_type = self._content_type(request.content_type)
         try:
             async with asyncio.timeout(self._timeout_s):
@@ -37,6 +38,7 @@ class SttService:
         self, request_id: UUID, audio: bytes, content_type: str, locale: str, phrase_hints: Sequence[str]
     ) -> TranscriptionResponse:
         """S3를 쓰지 않는 Spring이 저장한 녹음을 본문으로 보낼 때 쓴다."""
+        self._azure.require_configured()
         content_type = self._content_type(content_type)
         if not audio:
             raise AppError(ErrorCode.INVALID_INPUT, "녹음 파일이 비어 있다")
