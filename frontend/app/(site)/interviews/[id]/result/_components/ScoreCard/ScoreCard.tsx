@@ -20,7 +20,7 @@ export function ScoreCard({ item }: { item: ResultItem }) {
           <p className={cn(styles.rating, styles[rating.tone])}>{rating.label}</p>
         </div>
       </div>
-      <Row icon="check" name="답변 정확도" value={item.accuracy} unit="/ 100" percent={item.accuracy} tone={rateScore(item.accuracy).tone} note={item.accuracyNote} />
+      <Row icon="check" name="답변 정확도" value={item.accuracy ?? "–"} unit="/ 100" percent={item.accuracy ?? 0} tone={rateScore(item.accuracy).tone} note={item.accuracyNote} />
       <Row icon="eye" name="시선 처리" value={item.gaze ?? "–"} unit="/ 100" percent={item.gaze ?? 0} tone={rateScore(item.gaze).tone} note={item.gazeNote} />
       <Row icon="clock" name="답변 시간" value={duration(item.seconds)} unit={time.label} percent={Math.min(100, ((item.seconds ?? 0) / FULL_SECONDS) * 100)} tone={time.tone} note={timeNote(item.seconds)} />
     </section>

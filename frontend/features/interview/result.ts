@@ -13,8 +13,9 @@ export type ResultItem = {
   /** 목록에 쓰는 짧은 제목 */
   title: string;
   text: string;
-  score: number;
-  accuracy: number;
+  /** 평가할 수 없었던 답변은 null이다 */
+  score: number | null;
+  accuracy: number | null;
   accuracyNote: string;
   gaze: number | null;
   gazeNote: string;
@@ -45,7 +46,7 @@ export type InterviewResult = {
   items: ResultItem[];
 };
 
-export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { state: "done"; result: InterviewResult };
+export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { state: "failed" } | { state: "done"; result: InterviewResult };
 
 export type Rating = { label: string; tone: "good" | "neutral" | "bad" };
 
@@ -80,7 +81,7 @@ const measuredAverage = (values: (number | null)[]) => {
 
 export function summarize(items: ResultItem[]) {
   return {
-    score: average(items.map(({ score }) => score)),
+    score: measuredAverage(items.map(({ score }) => score)),
     gaze: measuredAverage(items.map(({ gaze }) => gaze)),
     seconds: measuredAverage(items.map(({ seconds }) => seconds)),
   };

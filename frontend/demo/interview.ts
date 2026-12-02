@@ -208,5 +208,5 @@ export async function listDemoRecords(): Promise<InterviewRecord[]> {
   const result = toResult(saved, names);
   if (result.items.length === 0) return records;
   const { title, type, mode, groupId, groupName, startedAt, deleteAfter, items } = result;
-  return [{ id: result.id, title, type, mode, count: mainItems(items).length, score: summarize(items).score, groupId, groupName, startedAt, deleteAfter }, ...records];
+  return [{ id: result.id, title, type, mode, count: mainItems(items).length, score: summarize(items).score ?? 0, groupId, groupName, startedAt, deleteAfter }, ...records];
 }

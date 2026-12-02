@@ -13,7 +13,7 @@ export function PrintReport({ result }: { result: InterviewResult }) {
       <h1>{result.title}</h1>
       <p>{[result.groupName, startedLabel(result.startedAt), RECORD_LABEL[result.type], MODE_LABEL[result.mode], `질문 ${items.length - followUps}개 + 꼬리 질문 ${followUps}개`].filter(Boolean).join(" · ")}</p>
       <p>
-        답변 평균 {summary.score}점({rateScore(summary.score).label}) · 시선 처리 평균 {summary.gaze ?? "–"}점({rateScore(summary.gaze).label}) · 답변 평균 시간 {duration(summary.seconds)}({rateTime(summary.seconds).label})
+        답변 평균 {summary.score ?? "–"}점({rateScore(summary.score).label}) · 시선 처리 평균 {summary.gaze ?? "–"}점({rateScore(summary.gaze).label}) · 답변 평균 시간 {duration(summary.seconds)}({rateTime(summary.seconds).label})
       </p>
       <table className={styles.table}>
         <thead>

@@ -24,8 +24,8 @@ export function GlanceCards({ items }: { items: ResultItem[] }) {
         <p className={styles.criteria}>점수 기준&nbsp; 80 이상 우수 · 60~79 준수 · 60 미만 노력 필요</p>
       </div>
       <div className={styles.grid}>
-        <Card icon="message" label="답변 평균 점수" rating={rateScore(score)} value={score} unit="/ 100" note={`${items.length}개 문항 평균`}>
-          <Bar percent={score} tone={rateScore(score).tone} />
+        <Card icon="message" label="답변 평균 점수" rating={rateScore(score)} value={score ?? "–"} unit="/ 100" note={`${items.length}개 문항 평균`}>
+          <Bar percent={score ?? 0} tone={rateScore(score).tone} />
         </Card>
         <Card icon="eye" label="시선 처리 평균 점수" rating={rateScore(gaze)} value={gaze ?? "–"} unit="/ 100" note="정면을 본 시간 비율">
           <Bar percent={gaze ?? 0} tone={rateScore(gaze).tone} />
