@@ -9,6 +9,7 @@
 | [#88](https://github.com/likelion-backendschool-9th/answerfit/issues/88) | 면접 생성과 질문·꼬리질문 진행 | [progress.md](progress.md) |
 | [#89](https://github.com/likelion-backendschool-9th/answerfit/issues/89) | 답변 녹화를 글자로 바꾸기 | [stt.md](stt.md) |
 | [#115](https://github.com/likelion-backendschool-9th/answerfit/issues/115) | 인성 면접 생성·진행과 문제은행 능력단위 | [personality.md](personality.md) |
+| [#48](https://github.com/likelion-backendschool-9th/answerfit/issues/48) | 면접 질문 음성 | [tts.md](tts.md) |
 
 ## 정한 것
 

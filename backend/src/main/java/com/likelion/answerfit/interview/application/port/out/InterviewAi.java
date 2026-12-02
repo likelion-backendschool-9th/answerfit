@@ -19,6 +19,9 @@ public interface InterviewAi {
     /** 무음이면 빈 문자열이다. */
     String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
 
+    /** 문장을 읽은 MP3 */
+    byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
+
     record SourceDocument(long documentId, String docType, String text) {}
 
     record Competency(long competencyId, String name, String description, String evidence) {}

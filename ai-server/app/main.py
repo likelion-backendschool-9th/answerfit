@@ -3,6 +3,7 @@
 공용 의존성만 여기서 만든다. 기능별 서비스는 각 API 모듈의 install이 만든다(app/api/v1/router.py).
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -55,6 +56,7 @@ def create_app(
 
     # 외부에 열지 않는 서버라 OpenAPI 문서 경로도 닫는다.
     app = FastAPI(title="AnswerFit AI Server", lifespan=lifespan, openapi_url=None)
+    app.state.document_slots = asyncio.Semaphore(2)
     app.state.settings = settings
     app.state.rubrics = rubrics
     # 라우터가 직접 쓰는 곳(#107 서류 분석)이 있어 앱 상태에도 둔다.

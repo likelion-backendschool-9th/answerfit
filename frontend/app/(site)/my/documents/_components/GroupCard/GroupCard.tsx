@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { Modal } from "@/components/ui/Modal/Modal";
 import { TextField } from "@/components/ui/TextField/TextField";
+import { downloadDocument } from "@/features/document/download";
+import { analyzeGroupAction } from "@/features/document/actions";
 import { removeGroupAction, renameGroupAction } from "@/features/interview/actions";
 import type { InterviewRecord } from "@/features/interview/records";
 import { startedLabel } from "@/features/interview/result";
@@ -20,10 +22,12 @@ const KIND_LABEL: Record<DocumentFile["kind"], string> = { pdf: "PDF", link: "�
 /** 2026.11.20 (금) 14:02 → 11.20 14:02 */
 const uploaded = (iso: string) => startedLabel(iso).replace(/^\d{4}\.(\S+) \(.\) (\S+)$/, "$1 $2");
 
-type Props = { group: DocumentGroup; records: InterviewRecord[]; open: boolean; onToggle: () => void };
+type Props = { analysisExpired?: boolean; group: DocumentGroup; records: InterviewRecord[]; open: boolean; onToggle: () => void };
 
-export function GroupCard({ group, records, open, onToggle }: Props) {
+export function GroupCard({ group, records, open, onToggle, analysisExpired = false }: Props) {
   const bodyId = useId();
+  const processing = Boolean(group.analyzing && !analysisExpired);
+  const [analyzing, startAnalysis] = useTransition();
   const [modal, setModal] = useState<"rename" | "remove" | null>(null);
   const close = () => setModal(null);
   const [notice, setNotice] = useState("");
@@ -31,15 +35,7 @@ export function GroupCard({ group, records, open, onToggle }: Props) {
   async function download(id: string, name: string, kind: DocumentFile["kind"]) {
     setDownloading(id); setNotice("");
     try {
-      const response = await fetch(`/api/documents/${encodeURIComponent(id)}/download`);
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(result?.error?.detail ?? "원본을 내려받지 못했어요. 실제 API 모드와 연결 상태를 확인해 주세요.");
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url; link.download = `${name}.${kind === "pdf" ? "pdf" : kind === "link" ? "url.txt" : "txt"}`;
-      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadDocument(id, name, kind);
     } catch (error) { setNotice(error instanceof Error ? error.message : "원본을 내려받지 못했어요."); }
     finally { setDownloading(undefined); }
   }
@@ -68,7 +64,12 @@ export function GroupCard({ group, records, open, onToggle }: Props) {
       </div>
       {open && (
         <div className={styles.body} id={bodyId}>
-          {group.error && <p className={styles.error}>{group.error}</p>}
+          {(group.error || analysisExpired) && <p className={styles.error} role="status">{analysisExpired ? "분석 대기 시간이 지났어요. 다시 시도해 주세요." : group.error}</p>}
+          {(group.error || analysisExpired) && <Button variant="outline" size="lg" disabled={analyzing || processing} onClick={() => startAnalysis(async () => {
+            setNotice("");
+            const result = await analyzeGroupAction(group.id).catch(() => ({ error: "분석을 시작하지 못했어요." }));
+            setNotice(result.error ?? "분석을 시작했어요. 완료되면 상태를 갱신해요.");
+          })}>{analyzing || processing ? "분석 중" : "서류 분석·재시도"}</Button>}
           <h3 className={styles.label}>서류</h3>
           <ul className={styles.files}>
             {group.files.map(({ id, name, kind, uploadedAt }) => (

@@ -33,7 +33,7 @@ export function DocumentGroupForm({ onClose, onCreated }: { onClose: () => void;
     <fieldset disabled={pending} className={styles.fields}>
       <TextField label="그룹 이름" name="name" maxLength={30} required />
       <TextField label="기업 면접일 (선택)" name="date" type="date" />
-      <p>PDF는 파일당 5MiB까지 등록할 수 있어요. 원본 저장 후 문서 분석은 별도 연동이 필요해요.</p>
+      <p>PDF는 파일당 5MiB까지 등록할 수 있어요. 원본을 저장한 뒤 서류 관리에서 분석을 시작해 주세요.</p>
       {rows.map(({ id, source }, index) => <fieldset className={styles.document} key={id}>
         <legend>서류 {index + 1}</legend>
         <TextField label="서류 제목" name={`title-${id}`} maxLength={200} required />
