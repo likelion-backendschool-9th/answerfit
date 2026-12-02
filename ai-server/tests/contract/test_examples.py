@@ -26,7 +26,7 @@ from app.core.providers import EmbeddingProvider, EmbeddingSpec, LLMProvider
 from app.rubrics.loader import DATA_DIR
 from app.schemas.base import ErrorResponse
 from tests.contract.cases import CASES, Case
-from tests.fakes import INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import INTERNAL_TOKEN, PROVIDER_MODELS, FakeLLMClient, make_settings
 
 EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "<임베딩 모델 ID>")
 EXAMPLES = Path(__file__).parents[2] / "docs" / "api-examples"
@@ -78,7 +78,7 @@ def run_case(case: Case, rubric_dir: Path, monkeypatch: pytest.MonkeyPatch) -> d
     monkeypatch.setattr(speech, "AudioFetcher", lambda _, *args: AudioFetcher(http_client, *args))
     monkeypatch.setattr(speech, "AzureSpeechClient", lambda _, *args: AzureSpeechClient(http_client, *args))
     monkeypatch.setattr(main_module, "EmbeddingClient", _embedding_client(http_client))
-    client = TestClient(main_module.create_app(make_settings(), TASK_MODELS, EMBEDDING, rubric_dir))
+    client = TestClient(main_module.create_app(make_settings(), PROVIDER_MODELS, EMBEDDING, rubric_dir))
     headers = {"X-Internal-Token": INTERNAL_TOKEN}
     if case.audio is None:
         response = client.post(f"/internal/v1/{case.path}", json=case.request, headers=headers)

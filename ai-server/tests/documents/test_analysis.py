@@ -12,7 +12,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from app.core.errors import AppError
 from app.main import create_app
 from app.services import document_sources as sources
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
 
 
 def pdf(text: str | None = "real PDF text", encrypted: bool = False) -> bytes:
@@ -132,7 +132,7 @@ def test_redirects_and_large_responses_fail(monkeypatch, response):
 
 @pytest.fixture
 def client():
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
 
     class Runner:
         async def run(self, task, prompt, schema, **kwargs):

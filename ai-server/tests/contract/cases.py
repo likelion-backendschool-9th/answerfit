@@ -117,7 +117,7 @@ def embeddings(_: Responses) -> Case:
 
 
 def llm_status(_: Responses) -> Case:
-    return Case("llm-status/ok", "llm-status", {"requestId": REQUEST_ID})
+    return Case("llm-status/ok", "llm-status", {"requestId": REQUEST_ID, "activeProvider": "openai"})
 
 
 def question_answer(_: Responses) -> Case:
