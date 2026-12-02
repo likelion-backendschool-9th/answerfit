@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # 메인 질문 하나에 낼 꼬리질문과 STT 재요청 수 (10_experience 4-3)
     max_probes_per_main: int = Field(default=2, ge=0)
     max_stt_retries: int = Field(default=1, ge=0)
+    # CS 꼬리질문 초안 길이 (20_cs 3-4)
+    cs_draft_max_chars: int = Field(default=100, gt=0)
+    # 임베딩이 늦어도 턴 응답을 붙잡지 않게 하는 시간
+    cs_similarity_timeout_s: float = Field(default=8, gt=0)
     # 대기와 재시도를 포함한 역량 추출 전체 시간. Spring은 125초를 기다린다.
     competency_timeout_s: float = Field(default=120, gt=0)
 
