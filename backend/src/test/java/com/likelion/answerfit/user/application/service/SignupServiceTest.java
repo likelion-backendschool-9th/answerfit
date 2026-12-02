@@ -41,7 +41,7 @@ class SignupServiceTest {
 
     private final UserPort users = mock(UserPort.class);
     private final ProfileImagePort images = mock(ProfileImagePort.class);
-    private final SignupService signup = new SignupService(users, images, new BcryptPasswordHashAdapter());
+    private final SignupService signup = new SignupService(users, new ProfilePhotoStore(images), new BcryptPasswordHashAdapter());
 
     private void register(String email, String password, Consents consents, ProfilePhoto photo) {
         signup.register(new SignupCommand(email, password, "재현", consents, photo));

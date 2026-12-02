@@ -34,6 +34,9 @@ export async function updateProfile(nickname: string, photo: File | "default" | 
   await call("/api/v1/members/me/profile", "PUT", form);
 }
 
+/** 현재 비밀번호가 맞지 않음(PASSWORD_MISMATCH) */
+const PASSWORD_MISMATCH = "BACKEND-BUSINESS-112";
+
 /** 현재 비밀번호가 틀리면 false */
 export async function changePassword(current: string, next: string): Promise<boolean> {
   await requireMember();
@@ -42,7 +45,7 @@ export async function changePassword(current: string, next: string): Promise<boo
     await call("/api/v1/members/me/password", "PUT", { current, next });
     return true;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 400) return false;
+    if (error instanceof ApiError && error.code === PASSWORD_MISMATCH) return false;
     throw error;
   }
 }

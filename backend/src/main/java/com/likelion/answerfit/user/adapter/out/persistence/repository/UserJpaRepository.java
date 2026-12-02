@@ -13,6 +13,8 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
     @Query("select u from UserJpaEntity u where u.id = :id")
     Optional<UserJpaEntity> findActiveById(Long id);
 
+    Optional<UserJpaEntity> findFirstByEmailIgnoreCaseOrderByIdAsc(String email);
+
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByNickname(String nickname);
