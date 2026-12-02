@@ -12,7 +12,7 @@ class DocumentGroupServiceTest {
     @Test void 이름의_빈값과_30자_경계를_검사한다() {
         var groups = mock(DocumentGroupPort.class);
         var members = mock(MemberUseCase.class);
-        when(members.getMe(1L)).thenReturn(new MemberView(1L, "a@example.test", "회원", Role.USER, UserStatus.ACTIVE, null, null));
+        when(members.getMe(1L)).thenReturn(new MemberView(1L, "a@example.test", "회원", Role.USER, UserStatus.ACTIVE, null, null, null));
         var service = new DocumentGroupService(groups, members);
         for (String invalid : new String[]{null, "   ", "가".repeat(31)})
             assertThatThrownBy(() -> service.rename(1, 2, invalid)).isInstanceOf(CustomException.class);

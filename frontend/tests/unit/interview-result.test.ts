@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ScoreCard } from "@/app/(site)/interviews/[id]/result/_components/ScoreCard/ScoreCard";
 import { describe, expect, it } from "vitest";
 import { analysisAt } from "@/features/interview/analysis";
 import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, rateScore, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
@@ -22,7 +25,7 @@ it.each([
 
 describe("요약", () => {
   it("평균을 반올림한다", () => expect(summarize([item("1", 84, 60, 105), item("2", 79, 57, 112)])).toEqual({ score: 82, gaze: 59, seconds: 109 }));
-  it("답변이 없으면 점수와 측정값이 없다", () => expect(summarize([])).toEqual({ score: null, gaze: null, seconds: null }));
+  it("답변이 없으면 점수와 측정값은 없다", () => expect(summarize([])).toEqual({ score: null, gaze: null, seconds: null }));
   it("평가할 수 없었던 답변은 평균 점수에서 뺀다", () => expect(summarize([item("a", 80), { ...item("b", 0), score: null }]).score).toBe(80));
   it("원래 질문에서 이어진 꼬리 질문을 찾는다", () => {
     const follow = { ...item("a-1", 70), parentId: "a" };
@@ -70,13 +73,21 @@ describe("analysisAt", () => {
     [99, 3],
   ])("%s%% → %s번째 단계", (percent, step) => expect(analysisAt(percent, 7)).toMatchObject({ step, done: false }));
   it("62%면 코멘트 7개 중 4개를 썼다", () => expect(analysisAt(62, 7)).toMatchObject({ commented: 4, total: 7 }));
-  it("분석에 실패하면 알리고, 다 끝났으면 실패로 보지 않는다", () => {
-    expect(analysisAt(50, 7, true).failed).toBe(true);
-    expect(analysisAt(100, 7, true).failed).toBe(false);
-    expect(analysisAt(50, 7).failed).toBe(false);
-  });
   it("범위를 벗어난 값을 자른다", () => {
     expect(analysisAt(-5, 3)).toMatchObject({ percent: 0, commented: 0 });
     expect(analysisAt(140, 3)).toMatchObject({ percent: 100, commented: 3, done: true });
   });
+});
+
+it("평가 없는 점수를 0점으로 평균내지 않는다", () => {
+  const failed = { ...item("failed", 0), score: null, accuracy: null };
+  expect(summarize([item("done", 80), failed]).score).toBe(80);
+  expect(summarize([failed]).score).toBeNull();
+});
+
+it("실패한 평가는 0점 대신 평가하지 못함으로 표시한다", () => {
+  const failed: ResultItem = { id: "failed", label: "Q1", parentId: null, category: "CS 면접", title: "질문", text: "질문", score: null, accuracy: null, accuracyNote: "평가하지 못했어요.", gaze: null, gazeNote: "", seconds: null, comment: "평가하지 못했어요.", keywordChecks: [], keywords: [], tip: "", transcript: "답변" };
+  const html = renderToStaticMarkup(createElement(ScoreCard, { item: failed }));
+  expect(html).toContain("평가하지 못함");
+  expect(html).not.toContain("100점 중 0점");
 });

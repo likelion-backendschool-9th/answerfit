@@ -8,7 +8,7 @@ const LENGTH = 2 * Math.PI * RADIUS;
 export function ScoreRing({ score, large = false }: { score: number | null; large?: boolean }) {
   const percent = Math.min(100, Math.max(0, score ?? 0)) / 100;
   return (
-    <div className={cn(styles.ring, large && styles.large)} role="img" aria-label={score === null ? "측정 없음" : `100점 중 ${score}점`}>
+    <div className={cn(styles.ring, large && styles.large)} role="img" aria-label={score === null ? "평가하지 못함" : `100점 중 ${score}점`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle className={styles.track} cx="50" cy="50" r={RADIUS} />
         <circle className={styles.fill} cx="50" cy="50" r={RADIUS} strokeDasharray={`${LENGTH * percent} ${LENGTH}`} />

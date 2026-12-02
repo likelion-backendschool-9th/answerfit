@@ -31,8 +31,8 @@ export function PrintReport({ result }: { result: InterviewResult }) {
               <td>
                 {label} {title}
               </td>
-              <td>{score}</td>
-              <td>{accuracy}</td>
+              <td>{score ?? "평가하지 못함"}</td>
+              <td>{accuracy ?? "–"}</td>
               <td>{gaze ?? "–"}</td>
               <td>{duration(seconds)}</td>
             </tr>

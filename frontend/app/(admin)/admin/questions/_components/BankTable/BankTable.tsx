@@ -4,16 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { removeBankAction } from "@/features/admin/actions";
-import type { BankQuestion } from "@/features/admin/types";
+import type { AdminCategories, BankQuestion } from "@/features/admin/types";
 import { ConfirmDialog } from "../../../_components/ConfirmDialog/ConfirmDialog";
 import { StateBadge, type BadgeTone } from "../../../_components/StateBadge/StateBadge";
 import { QuestionDrawer } from "../QuestionDrawer/QuestionDrawer";
 import styles from "./BankTable.module.css";
 
 const REFRESH_MS = 3000;
-const STATE: Record<BankQuestion["answerState"], [BadgeTone, string]> = { ready: ["success", "있음"], generating: ["accent", "AI 생성 중"], none: ["warning", "없음"] };
+const STATE: Record<BankQuestion["answerState"], [BadgeTone, string]> = { ready: ["success", "있음"], generating: ["accent", "AI 생성 중"], failed: ["danger", "AI 생성 실패"], none: ["warning", "없음"] };
 
-export function BankTable({ items }: { items: BankQuestion[] }) {
+/** 답안을 만드는 중인 질문이 보일 때만 3초마다 다시 불러온다. 다 만들거나 실패하거나 화면을 떠나면 멈춘다 */
+export function BankTable({ items, categories }: { items: BankQuestion[]; categories: AdminCategories }) {
   const router = useRouter();
   const [checked, setChecked] = useState<string[]>([]);
   const [editing, setEditing] = useState<BankQuestion | null>(null);
@@ -122,11 +123,11 @@ export function BankTable({ items }: { items: BankQuestion[] }) {
           </tbody>
         </table>
       </div>
-      <QuestionDrawer open={editing !== null} question={editing} onClose={() => setEditing(null)} />
+      <QuestionDrawer open={editing !== null} question={editing} categories={categories} onClose={() => setEditing(null)} />
       <ConfirmDialog
         open={removing.length > 0}
         title={removing.length > 1 ? `질문 ${removing.length}개를 삭제할까요?` : "질문을 삭제할까요?"}
-        description="삭제하면 아카이브에서도 사라지고 되돌릴 수 없어요."
+        description="삭제하면 아카이브와 면접 문제에서 빠져요. 신고·검토·지난 면접 기록은 남아요."
         action="삭제하기"
         run={() => removeBankAction(removing)}
         onClose={() => setRemoving([])}

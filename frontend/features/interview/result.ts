@@ -13,7 +13,6 @@ export type ResultItem = {
   /** 목록에 쓰는 짧은 제목 */
   title: string;
   text: string;
-  /** 평가할 수 없었던 답변은 null이다 */
   score: number | null;
   accuracy: number | null;
   accuracyNote: string;

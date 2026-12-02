@@ -17,7 +17,7 @@ export function ScoreCard({ item }: { item: ResultItem }) {
         <ScoreRing score={item.score} />
         <div>
           <p className={styles.totalName}>이 문항 종합 점수</p>
-          <p className={cn(styles.rating, styles[rating.tone])}>{rating.label}</p>
+          <p className={cn(styles.rating, styles[rating.tone])}>{item.score === null ? "평가하지 못함" : rating.label}</p>
         </div>
       </div>
       <Row icon="check" name="답변 정확도" value={item.accuracy ?? "–"} unit="/ 100" percent={item.accuracy ?? 0} tone={rateScore(item.accuracy).tone} note={item.accuracyNote} />
