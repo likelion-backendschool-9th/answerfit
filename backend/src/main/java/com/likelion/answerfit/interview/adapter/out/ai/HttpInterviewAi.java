@@ -3,7 +3,9 @@ package com.likelion.answerfit.interview.adapter.out.ai;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -92,19 +94,25 @@ public final class HttpInterviewAi implements InterviewAi {
         body.putArray("coreValues");
         input.excludedBankQuestionIds().forEach(body.putArray("excludedBankQuestionIds")::add);
         JsonNode response = post(turns, "/personality/question-sets", body, "인성 면접 질문을 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        // 보낸 후보만 받고 문장·힌트는 DB 값을 쓴다. AI가 고친 문장이나 모르는 ID는 저장하지 않는다.
+        Map<Long, BankCandidate> sent = new HashMap<>();
+        input.candidates().forEach(candidate -> sent.put(candidate.bankQuestionId(), candidate));
         List<PlannedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
             // 핵심가치를 보내지 않으므로 은행 질문만 온다.
             if (!question.path("bankQuestionId").isNumber()) continue;
+            BankCandidate candidate = sent.remove(question.path("bankQuestionId").asLong());
+            if (candidate == null) continue;
             ObjectNode meta = json.createObjectNode();
             ObjectNode rubric = meta.putObject("rubricMeta");
             rubric.set("targetUnitIds", question.path("targetUnitIds"));
             rubric.set("targetCriteriaIds", question.path("targetCriteriaIds"));
-            questions.add(new PlannedQuestion(question.path("bankQuestionId").asLong(), question.path("text").asString(),
-                    question.path("hint").asString(null), question.path("intent").asString(null), meta));
+            questions.add(new PlannedQuestion(candidate.bankQuestionId(), candidate.text(), candidate.hint(),
+                    question.path("intent").asString(null), meta));
         }
-        if (questions.isEmpty()) throw new AiFailure("인성 면접 질문을 고르지 못했어요.");
-        return questions;
+        // 후보가 요청 개수 이상일 때만 부르므로, 모자라면 AI 응답이 잘못된 것이다.
+        if (questions.size() < input.questionCount()) throw new AiFailure("인성 면접 질문을 고르지 못했어요.");
+        return questions.subList(0, input.questionCount());
     }
 
     @Override
