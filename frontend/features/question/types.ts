@@ -23,6 +23,7 @@ export type ArchiveQuestion = {
   /** 내가 등록한 질문에만 있다(YYYY-MM-DD) */
   createdOn?: string;
   approvedOn?: string;
+  reviewedOn?: string | null;
   /** 승인 전에는 없다 */
   answer: ModelAnswer | null;
   answerStatus?: "PENDING" | "DONE" | "FAILED" | null;

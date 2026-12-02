@@ -62,14 +62,16 @@ public class MyPagePersistenceAdapter implements MyPagePort {
                 (select count(l) from QuestionLike l where l.question = q and l.id.userId = :member),
                 q.authorId, q.status,
                 (select count(r) from QuestionReport r where r.question = q and r.reporterId = :member),
-                q.createdAt, q.reviewedAt
+                q.createdAt, q.reviewedAt, c.id
             from Question q left join q.category c where
             """ + condition + " order by q.createdAt desc, q.id desc", Object[].class)
             .setParameter("member", memberId).getResultList().stream().map(row -> new ArchiveQuestion(
                 row[0].toString(), lower(row[1]), row[2] == null ? "인성" : (String) row[2], (String) row[3],
                 ((Number) row[4]).longValue(), ((Number) row[5]).longValue() > 0,
                 Long.valueOf(memberId).equals(row[6]), lower(row[7]), ((Number) row[8]).longValue() > 0,
-                date((Instant) row[9]), row[10] == null ? null : date((Instant) row[10]), null)).toList();
+                date((Instant) row[9]), row[10] == null || row[7] != com.likelion.answerfit.question.entity.QuestionStatus.APPROVED
+                    ? null : date((Instant) row[10]), null, row[11] == null ? null : row[11].toString(),
+                row[10] == null ? null : date((Instant) row[10]))).toList();
     }
 
     public List<LikedAnswer> answers(long memberId) {
