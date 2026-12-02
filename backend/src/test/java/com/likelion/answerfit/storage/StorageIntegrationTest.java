@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // 권한·실제 파일·롤백·Range 회귀. 각 트랜잭션을 실제 완료시켜 파일 콜백도 검사한다.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Sql("/sql/evaluation-h2.sql")
+@Sql("/sql/answer-evaluation-h2.sql")
 class StorageIntegrationTest {
     static final Path directory;
     static { try { directory = Files.createTempDirectory("answerfit-storage-test-"); } catch (Exception e) { throw new ExceptionInInitializerError(e); } }
@@ -49,6 +49,8 @@ class StorageIntegrationTest {
     @Autowired DocumentGroupUseCase groups;
     @Autowired InterviewVideoUseCase videos;
     @Autowired BlobStoragePort files;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.likelion.answerfit.document.application.port.out.DocumentFilesPort documentStore;
     @Autowired PlatformTransactionManager manager;
     <T> T tx(java.util.function.Supplier<T> body) { return new TransactionTemplate(manager).execute(status -> body.get()); }
     long member() { return tx(() -> users.save(User.createLocal(java.util.UUID.randomUUID()+"@test.com", "hash", "테스트회원")).getId()); }
@@ -144,4 +146,95 @@ class StorageIntegrationTest {
         assertThat(tx(() -> em.find(InterviewQuestion.class, seed.question).getAnswerText())).isEqualTo("동시에 저장한 답변");
     }
 
+    @Test void 파일복사는_DB트랜잭션_밖에서_수행한다() throws Exception {
+        long owner = member();
+        Upload pdfInput = new Upload("original.pdf", "application/pdf", pdf.length, () -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return new ByteArrayInputStream(pdf);
+        });
+        documents.register(owner, "복사 경계", null, List.of(new DocumentFilesUseCase.Input("PDF", "COVER_LETTER", "FILE", null, null, pdfInput)));
+        Seed seed = seed(owner, null);
+        Upload videoInput = new Upload("original.webm", "video/webm", webm.length, () -> {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return new ByteArrayInputStream(webm);
+        });
+        videos.upload(owner, seed.session, seed.question, videoInput);
+    }
+    @Test void 서류제목은_trim후_코드포인트_200자까지_저장한다() throws Exception {
+        long owner = member();
+        String title = "가".repeat(200);
+        long group = documents.register(owner, "제목 경계", null, List.of(new DocumentFilesUseCase.Input("  " + title + "  ", "COVER_LETTER", "TEXT", "본문", null, null)));
+        assertThat(tx(() -> em.createQuery("select d.title from Document d where d.documentGroup.id = :id", String.class).setParameter("id", group).getSingleResult())).isEqualTo(title);
+        assertThatThrownBy(() -> documents.register(owner, "제목 초과", null, List.of(new DocumentFilesUseCase.Input(title + "가", "COVER_LETTER", "TEXT", "본문", null, null))))
+            .isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
+    }
+    @Test void 같은문항의_느린복사중에도_다른업로드가_완료되고_첫연결만_유지한다() throws Exception {
+        long owner = member();
+        Seed seed = seed(owner, null);
+        long before;
+        try (var entries = Files.list(directory)) { before = entries.count(); }
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        Upload slow = new Upload("slow.webm", "video/webm", webm.length, () -> {
+            entered.countDown();
+            try {
+                if (!release.await(30, java.util.concurrent.TimeUnit.SECONDS)) throw new java.io.IOException("복사 대기 시간 초과");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException(error);
+            }
+            return new ByteArrayInputStream(webm);
+        });
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> { videos.upload(owner, seed.session, seed.question, slow); return null; });
+            try {
+                assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                var second = pool.submit(() -> { videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm")); return null; });
+                second.get(5, java.util.concurrent.TimeUnit.SECONDS);
+                String winner = tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey());
+                assertThat(winner).isNotNull();
+                release.countDown();
+                first.get(5, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey())).isEqualTo(winner);
+                try (var entries = Files.list(directory)) { assertThat(entries.count()).isEqualTo(before + 1); }
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+    @Test void 영상복사중_회차가_취소되면_연결하지않고_새파일을_지운다() throws Exception {
+        long owner = member();
+        Seed seed = seed(owner, null);
+        long before;
+        try (var entries = Files.list(directory)) { before = entries.count(); }
+        Upload cancelling = new Upload("cancel.webm", "video/webm", webm.length, () -> {
+            videos.discard(owner, seed.session);
+            return new ByteArrayInputStream(webm);
+        });
+        assertThatThrownBy(() -> videos.upload(owner, seed.session, seed.question, cancelling)).isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
+        assertThat(tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey())).isNull();
+        try (var entries = Files.list(directory)) { assertThat(entries.count()).isEqualTo(before); }
+    }
+    @Test void 두번째_PDF복사실패면_먼저쓴파일과_DB등록을_남기지않는다() throws Exception {
+        long owner = member();
+        long before;
+        try (var entries = Files.list(directory)) { before = entries.count(); }
+        var good = new DocumentFilesUseCase.Input("정상", "COVER_LETTER", "FILE", null, null, upload(pdf, "application/pdf"));
+        Upload broken = new Upload("broken.pdf", "application/pdf", pdf.length, () -> { throw new java.io.IOException("복사 실패"); });
+        var bad = new DocumentFilesUseCase.Input("실패", "PORTFOLIO", "FILE", null, null, broken);
+        assertThatThrownBy(() -> documents.register(owner, "복사실패", null, List.of(good, bad))).isInstanceOf(java.io.IOException.class);
+        assertThat(tx(() -> em.createQuery("select count(g) from DocumentGroup g where g.userId=:id", Long.class).setParameter("id", owner).getSingleResult())).isZero();
+        try (var entries = Files.list(directory)) { assertThat(entries.count()).isEqualTo(before); }
+    }
+    @Test void DB연결실패면_그룹트랜잭션을_롤백하고_미연결파일도_지운다() throws Exception {
+        long owner = member();
+        long before;
+        try (var entries = Files.list(directory)) { before = entries.count(); }
+        org.mockito.Mockito.doThrow(new IllegalStateException("DB 연결 실패"))
+            .when(documentStore).add(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        var input = new DocumentFilesUseCase.Input("원본", "COVER_LETTER", "FILE", null, null, upload(pdf, "application/pdf"));
+        assertThatThrownBy(() -> documents.register(owner, "DB롤백", null, List.of(input))).isInstanceOf(org.springframework.dao.InvalidDataAccessApiUsageException.class);
+        assertThat(tx(() -> em.createQuery("select count(g) from DocumentGroup g where g.userId=:id", Long.class).setParameter("id", owner).getSingleResult())).isZero();
+        try (var entries = Files.list(directory)) { assertThat(entries.count()).isEqualTo(before); }
+    }
 }

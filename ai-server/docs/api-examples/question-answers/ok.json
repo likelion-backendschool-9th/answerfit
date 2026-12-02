@@ -1,0 +1,24 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/question-answers",
+  "request": {
+    "generationId": "5f0c7b52-8a1e-4a52-9a0c-2f5f7c3a1b11",
+    "questionId": 17,
+    "inputRevision": 3,
+    "major": "CS",
+    "categoryId": 5,
+    "content": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+    "hint": null
+  },
+  "status": 200,
+  "response": {
+    "answer": "B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용이 늘고 카디널리티가 낮으면 효과가 작습니다.\n\n- 쓰기가 많은 테이블에서는 신중히 추가합니다.",
+    "keywords": [
+      "B+Tree",
+      "정렬",
+      "O(log N)",
+      "쓰기 비용",
+      "카디널리티"
+    ]
+  }
+}

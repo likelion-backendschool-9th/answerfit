@@ -1,0 +1,288 @@
+{
+  "_source": "AnswerFit 경험(프로젝트 심층) 면접 평가 기준 v4 — 사기업 IT 백엔드 전용 (2026-12-01). 공기업_PT.json과 같은 양식. 근거 자료는 _sources, 문장 끝 [S번호]가 출처. 공통 출처(S1~S12)는 common.json 참고.",
+  "_version": "private-experience-v4-2026-12-01",
+  "_anchor_examples": {
+    "_note": "관찰 수준별 예시 답변(BARS 앵커). 팀이 합의한 실제 예시를 채우면 판정 프롬프트에 자동 삽입. 형식: {\"answer\": \"답변 원문\", \"note\": \"왜 이 수준인지\"}",
+    "full": [],
+    "mostly": [],
+    "partial": [],
+    "none": [],
+    "_draft": [
+      {
+        "level": "full",
+        "unit": "U2",
+        "answer": "주문 조회 p95가 3초까지 늘어서 슬로우 쿼리 로그를 보니 N+1이었습니다. fetch join으로 바꿔 0.4초가 됐고, 이후 쿼리 수를 검증하는 테스트와 응답 시간 알림을 추가했습니다.",
+        "note": "관찰 → 가설·검증 → 효과 수치 → 탐지·예방 조치까지 있음"
+      },
+      {
+        "level": "partial",
+        "unit": "U2",
+        "answer": "느려서 Redis 캐시를 붙였더니 빨라졌습니다.",
+        "note": "해결책만 있고 원인 검증·효과 근거 없음"
+      },
+      {
+        "level": "none",
+        "unit": "U1",
+        "answer": "튜토리얼을 보고 그대로 따라 했습니다.",
+        "note": "선택 근거 없음"
+      }
+    ],
+    "_draft_note": "팀 합의 전 초안이라 엔진이 읽지 않는 키(_draft)에 둠. 합의되면 위 배열로 옮길 것"
+  },
+  "_level_guide": {
+    "_note": "단위별 행동 기술 척도(BARS). 판정 프롬프트에 단위 정의와 함께 넣는다. OPM·Google re:Work처럼 등급마다 '어떤 답이 그 등급인지'를 미리 적어 평가자 간 편차를 줄인다 [S2][S3]",
+    "U1": {
+      "full": "요구사항·당시 제약과 연결된 선택 이유 + 대안과 비교 기준 + 선택의 비용·한계가 모두 나온다",
+      "mostly": "이유와 대안 비교는 있으나 한계·비용 언급이 없다",
+      "partial": "'많이 써서', '익숙해서' 수준의 이유만 있다",
+      "none": "이유를 말하지 못하거나 '팀이 정해서', '튜토리얼대로'로 끝난다"
+    },
+    "U2": {
+      "full": "관찰 가능한 현상 → 원인 가설과 검증 방법 → 효과 수치 → 재발 방지(탐지·예방) 조치가 이어진다 [S13][S14]",
+      "mostly": "현상·원인 검증·해결은 있으나 효과 수치나 재발 방지 중 하나가 빠진다",
+      "partial": "해결책은 있으나 원인을 어떻게 확인했는지 없다",
+      "none": "문제를 구체적으로 말하지 못하거나 본인이 한 일이 드러나지 않는다"
+    },
+    "U3": {
+      "full": "요청 경로와 핵심 데이터 모델·API를 설계 이유와 함께 막힘없이 설명한다",
+      "mostly": "흐름은 설명하나 설계 이유가 약하다",
+      "partial": "구성요소 이름만 나열한다",
+      "none": "본인 시스템 구조를 설명하지 못한다"
+    },
+    "U4": {
+      "full": "'우리'와 '저'를 구분하고, 스스로 시작한 개선과 협업 방식에서의 본인 역할이 구체적이다",
+      "mostly": "본인 역할은 분명하나 주도적 행동 사례가 약하다",
+      "partial": "'백엔드 담당' 수준으로만 말한다",
+      "none": "본인 기여가 드러나지 않는다"
+    },
+    "U5": {
+      "full": "결과를 수치로 제시하고, 다시 한다면 바꿀 점을 원인과 함께 말한다",
+      "mostly": "수치나 개선점 중 하나가 구체적이다",
+      "partial": "'잘 됐다', '시간이 부족했다' 같은 일반론이다",
+      "none": "아쉬운 점이 없다고 하거나 남 탓으로 끝난다"
+    }
+  },
+  "_question_rules": {
+    "_note": "질문 생성 프롬프트(화면 점검 중 1회 호출)에 넣는 규칙",
+    "claim_routing": "서류 종류보다 문장의 주장 성격으로 검증 방식을 고른다. 기술적 성과 주장 → 해결 논리·트레이드오프·대안 비교를 묻는다. 협업·태도 주장 → 구체적 상황과 본인 행동을 묻는다",
+    "past_behavior_first": "'~했던 경험'을 묻는 과거 행동형으로 묻는다. 과거 행동형이 꾸며 내기 어렵다 [S7]",
+    "evidence": "질문마다 근거가 된 서류 원문 문장을 evidence로 인용한다. 코드가 원문 대조 후 없으면 폐기·재생성(최대 2회)",
+    "diversity": "메인 질문끼리 주제가 겹치지 않게 한다. 같은 기술 키워드가 두 질문에 나오지 않게 한다. 한 경험에 메인 질문은 2개까지",
+    "coverage": "문제 해결(U2)을 묻는 질문을 1개 이상 넣는다. 채용공고 역량(document_competencies)이 있으면 역량끼리 겹치지 않게 배분한다",
+    "fallback": "더 물을 기술 주제가 없으면 프로젝트 관리·문서화·유지보수 같은 일반 엔지니어링 역량을 묻는다",
+    "forbidden": "추상적 공감 금지, 정의를 묻는 지식 질문 금지, 서류에 없는 내용 날조 금지, 정답을 암시하는 질문 금지",
+    "hint": "hint는 '어떤 방향으로 답하면 좋은지' 조언하는 평문으로 쓴다(연습 모드 표시). intent는 평가 의도로 따로 쓴다"
+  },
+  "_probe_rules": {
+    "_note": "꼬리 질문 규칙. OPM은 추가 질문(probe)을 면접 전에 미리 정해 두라고 한다 [S2]",
+    "selection": "턴 점검에서 missing인 준거가 속한 단위의 중립 질문을 코드가 고른다. 우선순위 U2 → U1 → U4 → U3 → U5, 메인당 최대 2개",
+    "neutral": "질문은 사실 확인형으로 쓴다. 예: '원인을 어떻게 확인하셨나요?'(O) / '로그를 보셨나요?'(X, 답 암시)",
+    "faking_note": "추가 질문은 꾸며 낸 답을 늘릴 수 있다 [S7]. 그래서 추가 질문은 수치·시점·본인 행동처럼 구체적 사실을 묻는 형태로만 쓰고, 개수를 2개로 제한한다"
+  },
+  "_probe_templates": {
+    "_note": "준거별 중립 사실 확인 질문. 답을 암시하지 않는다(_probe_rules.neutral). 확정되면 _draft에서 위로 옮긴다",
+    "_draft": {
+      "U1-C1": "그 기술을 선택한 이유를 당시 상황과 함께 말씀해 주시겠어요?",
+      "U1-C2": "그 선택을 하기 전에 함께 검토한 다른 방법이 있었나요?",
+      "U1-C3": "그 기술을 쓰면서 아쉬웠던 점은 무엇이었나요?",
+      "U1-C4": "이 경험이 지원하신 직무의 업무와 어떻게 이어진다고 보시나요?",
+      "U2-C1": "문제가 있다는 것을 처음에 어떻게 알게 되셨나요?",
+      "U2-C2": "원인을 어떻게 확인하셨나요?",
+      "U2-C3": "해결된 것을 어떻게 확인하셨나요?",
+      "U2-C4": "같은 문제가 다시 생기지 않도록 한 일이 있었나요?",
+      "U2-C5": "개발하면서 미리 대비해 둔 위험 요소가 있었나요?",
+      "U3-C1": "요청 하나가 들어오면 시스템 안에서 어떤 순서로 처리되나요?",
+      "U3-C2": "핵심 데이터 구조나 API를 그렇게 설계한 이유는 무엇인가요?",
+      "U3-C3": "외부 시스템 호출이 실패하면 어떻게 처리되도록 만드셨나요?",
+      "U4-C1": "그 작업에서 본인이 직접 맡은 부분은 어디까지였나요?",
+      "U4-C2": "누가 시키지 않았는데 직접 제안하거나 시작한 일이 있었나요?",
+      "U4-C3": "팀원들과는 작업을 어떻게 나누고 검토하셨나요?",
+      "U5-C1": "결과를 숫자나 확인할 수 있는 근거로 말씀해 주실 수 있나요?",
+      "U5-C2": "다시 한다면 무엇을 다르게 하시겠어요?",
+      "HYPOTHETICAL": "말씀하신 방법을 실제로 적용해 보신 적이 있다면, 그때 상황을 구체적으로 말씀해 주시겠어요?"
+    }
+  },
+  "_experience_fit_rules": {
+    "_note": "사용자가 경험 관리(experiences)에 등록한 경험이 있을 때만 최종 평가에서 함께 판정. 결과는 answer_experience_fits",
+    "used_experience_id": "답변에서 말한 경험을 보낸 목록에서 찾는다. 없으면 null",
+    "fit_level": "말한 경험이 이 질문의 의도에 맞는 정도. GOOD / FAIR / POOR",
+    "recommended_experience_id": "등록된 다른 경험이 분명히 더 맞을 때만 넣는다. 두 경험을 모두 인용할 근거가 없으면 null",
+    "fit_comment": "'왜 말 안 했나'가 아니라 '이 질문에는 B 경험도 잘 맞을 수 있다'로 쓴다. 어떤 면에서 더 맞는지와 대신 약해지는 점을 함께 쓴다. 사람이 아니라 경험 선택에 대한 피드백이어야 한다 [S10]",
+    "mismatch_comment": "답변이 등록 경험·자소서와 다른 부분(기간, 역할, 수치). 거짓이라고 단정하지 않는다",
+    "code_check": "반환된 경험 ID가 요청에 보낸 목록에 없으면 null로 바꾼다"
+  },
+  "tasks": [
+    {
+      "id": "EXP-PRIVATE",
+      "track": "PRIVATE",
+      "title": "사기업 IT 백엔드 프로젝트 심층 면접",
+      "original_timing": {
+        "prep_min": 0,
+        "present_min": 2
+      },
+      "requires_artifact": "none",
+      "uses_candidate_documents": true,
+      "instruction": "사기업 백엔드 기술 면접의 프로젝트 심층 질문입니다. 지원자의 포트폴리오와 자기소개서에 적힌 프로젝트를 바탕으로 기술 선택, 문제 해결, 설계, 본인 기여, 성과를 묻습니다.",
+      "background": "면접관은 현업 시니어 백엔드 개발자 관점이다. 채용공고가 있으면 요구 기술·업무와 경험의 연결을 함께 본다. present_min은 실전 모드 답변 1개당 권장 시간.",
+      "job_competencies": [
+        {
+          "unit_id": "U1",
+          "unit": "기술 선택과 근거",
+          "weight": 0.25,
+          "definition": "사용한 기술·구조를 요구사항과 제약에 연결해 선택 이유를 설명하고, 대안과 비교해 트레이드오프를 판단하는 능력이다.",
+          "elements": [
+            {
+              "name": "선택 근거",
+              "criteria": [
+                {"id": "U1-C1", "text": "기술·구조를 고른 이유를 요구사항과 당시 제약(일정, 인력, 레거시, 환경)에 연결해 설명할 수 있다."},
+                {"id": "U1-C2", "text": "검토한 대안과 비교 기준을 들고 성능·비용·복잡도·일관성 사이의 트레이드오프를 설명할 수 있다."},
+                {"id": "U1-C3", "text": "선택한 기술의 한계나 단점을 인지하고 있다."}
+              ]
+            },
+            {
+              "name": "직무 연결",
+              "criteria": [
+                {"id": "U1-C4", "text": "채용공고의 요구 기술·업무와 본인 경험의 연결 지점을 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["트레이드오프의 축: 복잡도·성능·비용 [S15], 캐시처럼 일관성을 낮춰 성능을 얻는 선택 [S15]", "'많이 써서', '튜토리얼대로'는 근거 없음 신호", "U1-C4는 채용공고가 없으면 미측정"]
+        },
+        {
+          "unit_id": "U2",
+          "unit": "문제 해결·트러블슈팅",
+          "weight": 0.3,
+          "definition": "문제를 관찰 가능한 현상으로 정의하고, 원인 가설을 세워 검증한 뒤 해결하고, 재발을 막는 조치를 하는 능력이다.",
+          "elements": [
+            {
+              "name": "가설 검증형 해결",
+              "criteria": [
+                {"id": "U2-C1", "text": "문제 현상을 지표·로그·재현 조건 등 관찰 가능한 형태로 기술할 수 있다."},
+                {"id": "U2-C2", "text": "원인 가설을 세우고 그것을 확인한 방법(로그 분석, 실행 계획, 재현 테스트 등)을 설명할 수 있다."},
+                {"id": "U2-C3", "text": "해결 효과를 수치·테스트로 확인할 수 있다."}
+              ]
+            },
+            {
+              "name": "재발 방지와 사전 대비",
+              "criteria": [
+                {"id": "U2-C4", "text": "같은 문제를 탐지하거나 예방하는 조치(테스트, 모니터링·알림, 구조 변경, 문서화)를 설명할 수 있다."},
+                {"id": "U2-C5", "text": "보안·성능·장애 등 잠재 리스크를 미리 예측하고 대비책을 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["관찰 → 가설 → 검증의 가설-연역적 흐름 [S13]", "재발 방지 조치가 완화에만 그치지 않고 탐지·예방까지 가는지 [S14]", "실제 장애 경험이 없어도 합리적 예측과 대비가 있으면 U2-C5 인정"]
+        },
+        {
+          "unit_id": "U3",
+          "unit": "설계·구조 이해",
+          "weight": 0.15,
+          "definition": "본인이 만든 시스템의 구성요소, 요청·데이터 흐름, 모듈 간 연계를 설명하는 능력이다.",
+          "elements": [
+            {
+              "name": "구조 설명",
+              "criteria": [
+                {"id": "U3-C1", "text": "요청이 처리되는 구성요소와 데이터 흐름을 순서대로 설명할 수 있다."},
+                {"id": "U3-C2", "text": "핵심 데이터 모델·API 설계와 그 이유를 설명할 수 있다."},
+                {"id": "U3-C3", "text": "외부 시스템·다른 모듈과의 연계 방식과 실패 시 처리(타임아웃, 재시도)를 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["시스템이 어떻게 동작해야 하는지 아는 것이 문제 해결의 전제 [S13]", "요청 경로와 데이터 모델 설계 이유"]
+        },
+        {
+          "unit_id": "U4",
+          "unit": "역할과 주도성",
+          "weight": 0.15,
+          "definition": "팀 성과와 본인 기여를 구분하고, 스스로 문제를 발견·제안·실행한 정도를 보여 주는 능력이다.",
+          "elements": [
+            {
+              "name": "본인 기여",
+              "criteria": [
+                {"id": "U4-C1", "text": "팀 성과와 본인 기여를 구분해 본인의 역할·책임을 1인칭으로 설명할 수 있다."},
+                {"id": "U4-C2", "text": "지시받지 않은 문제를 스스로 발견해 제안·실행한 사례를 들 수 있다."},
+                {"id": "U4-C3", "text": "코드 리뷰·이슈 관리·문서화 등 협업 방식과 그 안의 본인 역할을 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["'우리'와 '저'의 구분", "주도적으로 시작한 개선"]
+        },
+        {
+          "unit_id": "U5",
+          "unit": "성과와 회고",
+          "weight": 0.15,
+          "definition": "결과를 검증 가능한 수치로 제시하고, 원인 중심으로 개선점을 도출하는 능력이다.",
+          "elements": [
+            {
+              "name": "성과와 개선",
+              "criteria": [
+                {"id": "U5-C1", "text": "결과를 트래픽·응답 시간·기간·규모 등 수치나 확인 가능한 근거로 제시할 수 있다."},
+                {"id": "U5-C2", "text": "다시 한다면 바꿀 점을 사람 탓이 아닌 원인(프로세스·설계·도구) 중심으로 제시할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["수치 근거", "개인 비난이 아닌 기여 원인 중심의 회고 (비난 없는 포스트모템 원칙) [S14]"]
+        }
+      ],
+      "basic_competency": "전달력",
+      "_notes": ["턴 점검은 준거별 드러남 여부만 표시하고, 판정은 면접 종료 후 메인 질문 단위 대화 묶음으로 1회", "dadap 서류 평가관의 '논리적 근거 / 경험의 구체성 / 문제 해결력'은 U1·U2·U4·U5에 나눠 반영"]
+    }
+  ],
+  "_sources": [
+    {
+      "id": "S13",
+      "title": "Site Reliability Engineering, Chapter 12: Effective Troubleshooting",
+      "publisher": "Google (O'Reilly, sre.google)",
+      "year": 2016,
+      "url": "https://sre.google/sre-book/effective-troubleshooting/",
+      "used_for": "U2 관찰 → 가설 → 검증 흐름, U3 시스템 이해"
+    },
+    {
+      "id": "S14",
+      "title": "Site Reliability Engineering, Chapter 15: Postmortem Culture: Learning from Failure / SRE Workbook Chapter 10",
+      "publisher": "Google (sre.google)",
+      "year": 2016,
+      "url": "https://sre.google/sre-book/postmortem-culture/",
+      "used_for": "U2 재발 방지(탐지·예방), U5 비난 없는 원인 중심 회고"
+    },
+    {
+      "id": "S15",
+      "title": "AWS Well-Architected Framework — PERF01-BP04 Evaluate how trade-offs impact customers and architecture efficiency",
+      "publisher": "Amazon Web Services",
+      "year": 2024,
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf_architecture_evaluate_trade_offs.html",
+      "used_for": "U1 트레이드오프 축(복잡도·성능·비용·일관성)"
+    },
+    {
+      "id": "S2",
+      "title": "Structured Interviews (common.json 참고)",
+      "publisher": "U.S. OPM",
+      "year": 2008,
+      "url": "https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/",
+      "used_for": "_level_guide 행동 척도, 사전 정의한 추가 질문"
+    },
+    {
+      "id": "S3",
+      "title": "Use structured interviewing (common.json 참고)",
+      "publisher": "Google re:Work",
+      "year": 2026,
+      "url": "https://rework.withgoogle.com/en/guides/hiring-use-structured-interviewing",
+      "used_for": "같은 질문·같은 척도"
+    },
+    {
+      "id": "S7",
+      "title": "Measuring faking in the employment interview (common.json 참고)",
+      "publisher": "Journal of Applied Psychology",
+      "year": 2007,
+      "url": "https://doi.org/10.1037/0021-9010.92.6.1638",
+      "used_for": "과거 행동형 질문 우선, 추가 질문 개수 제한"
+    },
+    {
+      "id": "S10",
+      "title": "The effects of feedback interventions on performance (common.json 참고)",
+      "publisher": "Psychological Bulletin",
+      "year": 1996,
+      "url": "https://doi.org/10.1037/0033-2909.119.2.254",
+      "used_for": "경험 적합도 피드백의 표현 원칙"
+    }
+  ]
+}

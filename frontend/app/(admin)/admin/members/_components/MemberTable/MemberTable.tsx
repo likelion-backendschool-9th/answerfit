@@ -7,6 +7,7 @@ import { releaseAction } from "@/features/admin/actions";
 import { PROVIDER_LABEL, seenLabel, suspendedLabel } from "@/features/admin/rules";
 import type { AdminMember } from "@/features/admin/types";
 import { StateBadge } from "../../../_components/StateBadge/StateBadge";
+import { LimitModal } from "../LimitModal/LimitModal";
 import { SuspendModal } from "../SuspendModal/SuspendModal";
 import styles from "./MemberTable.module.css";
 
@@ -15,6 +16,7 @@ const MANY_QUESTIONS = 5;
 
 export function MemberTable({ items, today }: { items: AdminMember[]; today: string }) {
   const [target, setTarget] = useState<AdminMember | null>(null);
+  const [limitTarget, setLimitTarget] = useState<AdminMember | null>(null);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -42,6 +44,7 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
               <th className={styles.seen}>최근 접속</th>
               <th className={styles.interviews}>면접</th>
               <th className={styles.questions}>올린 질문</th>
+              <th className={styles.limit}>하루 한도</th>
               <th className={styles.status}>상태</th>
               <th className={styles.tools}>
                 <span className={styles.hidden}>관리</span>
@@ -50,7 +53,7 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
           </thead>
           <tbody>
             {items.map((member) => {
-              const { id, nickname, email, provider, joinedOn, lastSeenOn, interviews, questions, suspension } = member;
+              const { id, nickname, email, provider, joinedOn, lastSeenOn, interviews, questions, suspension, dailyLimit, customDailyLimit } = member;
               const seen = seenLabel(lastSeenOn, today);
               return (
                 <tr key={id} className={suspension ? styles.suspended : undefined}>
@@ -68,6 +71,11 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
                   <td className={seen === "오늘" ? styles.today : styles.muted}>{seen}</td>
                   <td className={styles.number}>{interviews}</td>
                   <td className={questions >= MANY_QUESTIONS ? styles.many : styles.number}>{questions}</td>
+                  <td>
+                    <button type="button" className={styles.limitButton} aria-label={`${nickname} 하루 면접 한도 바꾸기`} onClick={() => setLimitTarget(member)}>
+                      {dailyLimit}회{customDailyLimit ? "" : " (기본)"}
+                    </button>
+                  </td>
                   <td>{suspension ? <StateBadge tone="danger">{suspendedLabel(suspension.releaseOn)}</StateBadge> : <StateBadge tone="success">정상</StateBadge>}</td>
                   <td className={styles.action}>
                     {suspension ? (
@@ -87,6 +95,7 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
         </table>
       </div>
       <SuspendModal member={target} today={today} onClose={() => setTarget(null)} />
+      <LimitModal member={limitTarget} onClose={() => setLimitTarget(null)} />
     </>
   );
 }

@@ -1,0 +1,99 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/personality/question-sets",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "questionCount": 3,
+    "bankCandidates": [
+      {
+        "bankQuestionId": 301,
+        "unitId": "U1",
+        "text": "팀원과 의견이 달랐던 경험을 말씀해 주세요.",
+        "hint": "상황, 행동, 결과 순서로 말해 보세요."
+      },
+      {
+        "bankQuestionId": 302,
+        "unitId": "U2",
+        "text": "스스로 문제를 찾아 해결한 경험을 말씀해 주세요.",
+        "hint": "상황, 행동, 결과 순서로 말해 보세요."
+      },
+      {
+        "bankQuestionId": 303,
+        "unitId": "U3",
+        "text": "새로운 기술을 익혀 적용한 경험을 말씀해 주세요.",
+        "hint": "상황, 행동, 결과 순서로 말해 보세요."
+      }
+    ],
+    "coreValues": [
+      {
+        "coreValueId": 41,
+        "name": "고객 집착"
+      }
+    ],
+    "excludedBankQuestionIds": []
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "questions": [
+      {
+        "order": 1,
+        "source": "BANK",
+        "bankQuestionId": 301,
+        "coreValueId": null,
+        "text": "팀원과 의견이 달랐던 경험을 말씀해 주세요.",
+        "hint": "상황, 행동, 결과 순서로 말해 보세요.",
+        "targetUnitIds": [
+          "U1"
+        ],
+        "targetCriteriaIds": [
+          "U1-C1",
+          "U1-C2",
+          "U1-C3"
+        ],
+        "intent": "협업과 갈등 조정: 의견 차이가 있을 때 상대 입장을 파악하고 근거를 바탕으로 합의를 이끄는 능력이다."
+      },
+      {
+        "order": 2,
+        "source": "BANK",
+        "bankQuestionId": 302,
+        "coreValueId": null,
+        "text": "스스로 문제를 찾아 해결한 경험을 말씀해 주세요.",
+        "hint": "상황, 행동, 결과 순서로 말해 보세요.",
+        "targetUnitIds": [
+          "U2"
+        ],
+        "targetCriteriaIds": [
+          "U2-C1",
+          "U2-C2"
+        ],
+        "intent": "오너십·주도성: 맡은 범위를 넘어 문제를 발견하고 결과까지 책임지는 능력이다."
+      },
+      {
+        "order": 3,
+        "source": "GENERATED",
+        "bankQuestionId": null,
+        "coreValueId": 41,
+        "text": "저희가 중요하게 여기는 가치 중 고객 집착에 맞게 행동했던 경험을 말씀해 주세요.",
+        "hint": null,
+        "targetUnitIds": [
+          "U5"
+        ],
+        "targetCriteriaIds": [
+          "U5-C1",
+          "U5-C2"
+        ],
+        "intent": "핵심가치 정합: 회사가 밝힌 핵심가치를 자기 말로 해석하고 그에 맞는 행동 근거를 제시하는 능력이다."
+      }
+    ],
+    "coverage": {
+      "plannedUnits": [
+        "U1",
+        "U2",
+        "U5"
+      ],
+      "unmeasurableUnits": []
+    }
+  }
+}
