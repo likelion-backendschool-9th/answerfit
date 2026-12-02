@@ -304,6 +304,28 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 생성된_질문의_음성은_저장하지_않는다() throws Exception {
+        jdbc.update("delete from question_speeches");
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        // 꼬리질문·서류 기반 질문처럼 회원 답변에서 나온 문장
+        long generated = tx.execute(s -> {
+            var session = em.find(InterviewSession.class, Long.valueOf(id));
+            var question = InterviewQuestion.createGenerated(session, com.likelion.answerfit.interview.entity.InterviewType.CS, (short) 9,
+                    "말씀하신 결제 장애는 어떻게 복구했나요?", null, null, null);
+            em.persist(question);
+            return question.getId();
+        });
+        String speech = INTERVIEWS + "/" + id + "/questions/" + generated + "/speech";
+
+        call(get(speech), member).andExpect(status().isOk());
+        call(get(speech), member).andExpect(status().isOk());
+
+        assertThat(CALLS).hasSize(2);
+        assertThat(jdbc.queryForObject("select count(*) from question_speeches", Integer.class)).isZero();
+    }
+
+    @Test
     void 면접_준비_화면의_미리_듣기_음성을_받는다() throws Exception {
         byte[] audio = call(get(INTERVIEWS + "/speech-sample"), member).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
