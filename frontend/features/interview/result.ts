@@ -13,8 +13,8 @@ export type ResultItem = {
   /** 목록에 쓰는 짧은 제목 */
   title: string;
   text: string;
-  score: number;
-  accuracy: number;
+  score: number | null;
+  accuracy: number | null;
   accuracyNote: string;
   gaze: number | null;
   gazeNote: string;
@@ -80,7 +80,7 @@ const measuredAverage = (values: (number | null)[]) => {
 
 export function summarize(items: ResultItem[]) {
   return {
-    score: average(items.map(({ score }) => score)),
+    score: measuredAverage(items.map(({ score }) => score)),
     gaze: measuredAverage(items.map(({ gaze }) => gaze)),
     seconds: measuredAverage(items.map(({ seconds }) => seconds)),
   };

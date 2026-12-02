@@ -10,6 +10,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const result = await finishSocialLogin(provider, request.nextUrl.searchParams);
   const base = process.env.SITE_URL ?? request.url;
   if (result.ok) return NextResponse.redirect(new URL(await landing(result.next), base));
+  if (result.link) {
+    const url = new URL("/my/settings", base);
+    url.searchParams.set("linkError", result.error);
+    return NextResponse.redirect(url);
+  }
   const url = new URL("/login", base);
   url.searchParams.set("error", result.error);
   if (result.next !== "/") url.searchParams.set("next", result.next);
