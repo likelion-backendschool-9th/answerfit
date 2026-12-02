@@ -25,6 +25,9 @@ public interface InterviewStore {
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);
 
+    /** 아직 답하지 않은 본인 문항에 저장된 녹화 키. 답했거나 녹화가 없으면 비어 있다. */
+    Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId);
+
     /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
     AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript);
 
