@@ -1,0 +1,11 @@
+.form, .fields { display: grid; gap: var(--space-4); min-width: 0; }
+.fields { border: 0; padding: 0; margin: 0; }
+.form { margin-top: var(--space-6); }
+.form p { font-size: var(--text-sm); color: var(--color-text-muted); }
+.document { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.document legend { font-weight: 500; }
+.form textarea { width: 100%; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; resize: vertical; }
+.buttons { display: flex; gap: var(--space-3); }
+.form .error { color: var(--color-danger); }
+
+.form input { min-width: 0; max-width: 100%; }

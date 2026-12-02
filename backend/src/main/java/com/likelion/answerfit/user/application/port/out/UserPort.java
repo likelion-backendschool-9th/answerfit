@@ -9,6 +9,11 @@ public interface UserPort {
 
     Optional<User> findActiveById(Long userId);
 
+    Optional<User> findActiveByIdForUpdate(Long userId);
+
+    /** 대소문자를 무시한다 */
+    Optional<User> findActiveByEmail(String email);
+
     /** 대소문자를 무시한다 */
     boolean existsByEmail(String email);
 

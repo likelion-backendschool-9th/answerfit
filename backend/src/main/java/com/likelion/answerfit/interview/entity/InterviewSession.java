@@ -142,6 +142,11 @@ public class InterviewSession {
         this.endedAt = Instant.now();
     }
 
+    public void ensureVideoExpiry(Instant fallback) {
+        Assert.notNull(fallback, "영상 보관 기한은 필수입니다.");
+        if (videoExpiresAt == null) videoExpiresAt = fallback;
+    }
+
     // 영상 삭제 배치가 호출한다.
     public void markVideosDeleted() {
         Assert.state(videosDeletedAt == null, "영상이 이미 삭제된 회차입니다.");

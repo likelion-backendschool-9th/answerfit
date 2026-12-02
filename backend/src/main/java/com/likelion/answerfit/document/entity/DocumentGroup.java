@@ -1,6 +1,7 @@
 package com.likelion.answerfit.document.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
@@ -44,15 +45,19 @@ public class DocumentGroup {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "interview_date")
+    private LocalDate interviewDate;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
     @Builder
-    private DocumentGroup(Long userId, String name) {
+    private DocumentGroup(Long userId, String name, LocalDate interviewDate) {
         Assert.notNull(userId, "회원 ID는 필수입니다.");
         Assert.hasText(name, "서류 그룹 이름은 필수입니다.");
         this.userId = userId;
         this.name = name;
+        this.interviewDate = interviewDate;
     }
 
     public void rename(String name) {

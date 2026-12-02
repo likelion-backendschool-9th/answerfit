@@ -21,6 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(
         name = "interview_questions",
         uniqueConstraints = @UniqueConstraint(name = "uk_interview_questions_session_seq", columnNames = {"session_id", "seq"})
@@ -159,7 +160,7 @@ public class InterviewQuestion {
         Assert.isTrue(gazeScore == null || (gazeScore >= 0 && gazeScore <= MAX_SCORE), "시선 점수는 0~100입니다.");
         this.answerText = answerText;
         this.audioKey = audioKey;
-        this.videoKey = videoKey;
+        if (videoKey != null) this.videoKey = videoKey;
         this.answerSeconds = answerSeconds;
         this.gazeScore = gazeScore;
         this.answeredAt = Instant.now();
@@ -169,6 +170,11 @@ public class InterviewQuestion {
     public void recordAiMeta(String answerPrecheck, String rubricMeta) {
         this.answerPrecheck = answerPrecheck;
         this.rubricMeta = rubricMeta;
+    }
+
+    public void storeVideo(String key) {
+        Assert.hasText(key, "영상 키는 필수입니다.");
+        this.videoKey = key;
     }
 
     // 영상 삭제 배치가 호출한다.

@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { finishSocialLogin, loginWithSocial } from "@/features/auth/api";
+import { finishSocialLogin, loginWithSocial, startSocialLink } from "@/features/auth/api";
+import { getDocumentGroups, getRecords, getResult, renameGroup, removeGroup, renameInterview } from "@/features/interview/api";
+import { getLearning, getProfile, setLink } from "@/features/member/api";
+import { likeAnswer } from "@/features/question/api";
 import { getAccessToken, getSession } from "@/features/session/session";
 import { getArchive, getLikedAnswers, getMyLikedQuestions, getMyQuestions, getQuestionDetail } from "@/features/question/api";
 import { likeAction, loadQuestionCategoriesAction, removeQuestionAction, reportAction, saveQuestionAction, similarAction } from "@/features/question/actions";
-import { ApiNotConnectedError } from "@/lib/backend-http";
 import { readQuery } from "@/features/question/rules";
 
 const context = vi.hoisted(() => ({ cookies: new Map<string, string>(), refresh: vi.fn(), revalidate: vi.fn() }));
@@ -26,7 +28,7 @@ type Fixture = {
   backendUrl: string; ownerCode: string; otherCode: string; categoryId: string; alternateCategoryId: string;
   rejectedQuestionId: string; pendingAnswerId: string; failedAnswerId: string; doneAnswerId: string;
   hiddenQuestionId: string; deletedQuestionId: string; personalityQuestionId: string;
-  publicCsCount: number; publicPersonalityCount: number;
+  publicCsCount: number; publicPersonalityCount: number; groupId: string; sessionId: string; interviewQuestionId: string;
 };
 const fixturePath = process.env.ANSWERFIT_INTEGRATION_FIXTURE;
 if (!fixturePath) throw new Error("Run this suite through backend ./gradlew fullStackTest; a disposable server fixture is required.");
@@ -66,6 +68,7 @@ beforeAll(async () => {
   vi.stubEnv("BACKEND_URL", fixture.backendUrl);
   vi.stubEnv("APP_ENV", "test");
   vi.stubEnv("KAKAO_CLIENT_ID", "integration-fixture-client");
+  vi.stubEnv("GITHUB_CLIENT_ID", "integration-fixture-github-client");
   vi.stubEnv("SITE_URL", "http://frontend-regression.test");
   ownerToken = await login(fixture.ownerCode);
   otherToken = await login(fixture.otherCode);
@@ -166,12 +169,12 @@ describe("actual frontend modules → HTTP → JWT → JPA", () => {
     expect((await saveQuestionAction(fixture.doneAnswerId, input)).error).toBe("수정하거나 삭제할 수 없는 질문입니다.");
   });
 
-  it("후보 검색은 실제 CS 검색 결과만 사용하고 미연결 개인 API는 빈 목록으로 숨기지 않는다", async () => {
+  it("후보 검색과 개인 목록은 실제 API 결과를 사용한다", async () => {
     const suggestion = await similarAction("프로세스와 스레드의 차이는 무엇인가요?");
     expect(suggestion.error).toBeUndefined();
     expect(suggestion.question).not.toBeNull();
     for (const read of [getMyQuestions, getMyLikedQuestions, getLikedAnswers]) {
-      await expect(read()).rejects.toBeInstanceOf(ApiNotConnectedError);
+      await expect(read()).resolves.toEqual(expect.any(Array));
     }
   });
 
@@ -183,4 +186,67 @@ describe("actual frontend modules → HTTP → JWT → JPA", () => {
     expect(await getSession()).toBeNull();
     await expect(getQuestionDetail(fixture.doneAnswerId)).rejects.toThrow("NEXT_REDIRECT:/login");
   });
+});
+
+
+describe("실제 마이페이지의 저장 데이터", () => {
+  it("서류·면접·평가·학습통계를 읽고 제목과 좋아요를 저장한다", async () => {
+    expect(await getProfile()).toMatchObject({ hasPassword: false });
+    expect(await getDocumentGroups()).toContainEqual(expect.objectContaining({ id: fixture.groupId, files: [expect.objectContaining({ kind: "text" })] }));
+    expect(await getRecords()).toContainEqual(expect.objectContaining({ id: fixture.sessionId, score: 80 }));
+    const result = await getResult(fixture.sessionId);
+    expect(result).toMatchObject({ state: "done", result: { items: [expect.objectContaining({ transcript: "실제 저장된 답변", gaze: null })] } });
+    expect((await getLearning()).categories.all).toContainEqual(expect.objectContaining({ score: 80 }));
+    await renameInterview(fixture.sessionId, "변경한 면접 제목");
+    expect(await getResult(fixture.sessionId)).toMatchObject({ state: "done", result: { title: "변경한 면접 제목" } });
+    await likeAnswer(`${fixture.sessionId}/${fixture.interviewQuestionId}`, true);
+    expect(await getLikedAnswers()).toContainEqual(expect.objectContaining({ id: fixture.interviewQuestionId }));
+    await likeAnswer(fixture.interviewQuestionId, false);
+    expect(await getLikedAnswers()).not.toContainEqual(expect.objectContaining({ id: fixture.interviewQuestionId }));
+    expect(await renameGroup(fixture.groupId, "새 그룹 이름")).toBe(true);
+    expect(await getDocumentGroups()).toContainEqual(expect.objectContaining({ name: "새 그룹 이름" }));
+  });
+
+  it("다른 회원에게는 서류와 면접이 보이지 않고 수정도 차단한다", async () => {
+    actor(otherToken);
+    expect(await getDocumentGroups()).toEqual([]);
+    expect(await getRecords()).toEqual([]);
+    expect(await getResult(fixture.sessionId)).toBeNull();
+    expect(await renameGroup(fixture.groupId, "타인 수정")).toBe(false);
+    await expect(renameInterview(fixture.sessionId, "타인 수정")).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("서류를 삭제해도 면접기록과 결과는 남는다", async () => {
+    expect(await removeGroup(fixture.groupId)).toBe(true);
+    expect(await getDocumentGroups()).toEqual([]);
+    expect(await getRecords()).toContainEqual(expect.objectContaining({ id: fixture.sessionId }));
+    expect(await getResult(fixture.sessionId)).toMatchObject({ state: "done" });
+  });
+});
+
+
+it("OAuth 연결은 현재 회원에게만 저장하고 마지막 로그인 연결을 보호한다", async () => {
+  const authorization = await startSocialLink("github");
+  const state = new URL(authorization!).searchParams.get("state")!;
+  expect(await finishSocialLogin("github", new URLSearchParams({ code: "fixture-link-code", state })))
+    .toEqual({ ok: true, next: "/my/settings" });
+  expect(await getAccessToken()).toBe(ownerToken);
+  expect((await getProfile()).links).toContainEqual(expect.objectContaining({ provider: "github", account: "linked@example.test" }));
+  actor(otherToken);
+  const otherAuthorization = await startSocialLink("github");
+  const otherState = new URL(otherAuthorization!).searchParams.get("state")!;
+  expect((await finishSocialLogin("github", new URLSearchParams({ code: "fixture-link-code", state: otherState }))).ok).toBe(false);
+  expect(await getAccessToken()).toBe(otherToken);
+  actor(ownerToken);
+  await setLink("github", false);
+  expect((await getProfile()).links.find(({ provider }) => provider === "github")?.account).toBeNull();
+  await expect(setLink("kakao", false)).rejects.toMatchObject({ status: 403 });
+});
+
+it("OAuth 연결 도중 현재 회원이 바뀌면 제공자 계정을 연결하지 않는다", async () => {
+  const authorization = await startSocialLink("github");
+  const state = new URL(authorization!).searchParams.get("state")!;
+  actor(otherToken);
+  expect(await finishSocialLogin("github", new URLSearchParams({ code: "fixture-link-code", state })))
+    .toMatchObject({ ok: false, error: "STATE_MISMATCH" });
 });

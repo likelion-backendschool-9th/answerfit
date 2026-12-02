@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { MODE_SHORT, RECORD_LABEL, type InterviewRecord } from "@/features/interview/records";
+import { MODE_SHORT, recordTypeLabel, type InterviewRecord } from "@/features/interview/records";
 import { daysUntil } from "@/features/interview/result";
 import { cn } from "@/lib/cn";
 import styles from "./RecordTable.module.css";
@@ -23,7 +23,7 @@ export function RecordTable({ items, today }: { items: InterviewRecord[]; today:
           </tr>
         </thead>
         <tbody>
-          {items.map(({ id, title, groupName, type, mode, score, deleteAfter }) => (
+          {items.map(({ id, title, groupName, type, sections, mode, score, deleteAfter }) => (
             <tr key={id}>
               <td>
                 <Link href={PATHS.interviewResult(id)} className={styles.title}>
@@ -31,7 +31,7 @@ export function RecordTable({ items, today }: { items: InterviewRecord[]; today:
                 </Link>
                 {groupName && <span className={styles.group}>{groupName}</span>}
               </td>
-              <td>{RECORD_LABEL[type]}</td>
+              <td>{recordTypeLabel({ type, sections })}</td>
               <td>{MODE_SHORT[mode]}</td>
               <td className={cn(styles.score, score >= 80 && styles.good)}>{score}</td>
               <td>
@@ -48,7 +48,8 @@ export function RecordTable({ items, today }: { items: InterviewRecord[]; today:
   );
 }
 
-function Video({ deleteAfter, today }: { deleteAfter: string; today: string }) {
+function Video({ deleteAfter, today }: { deleteAfter: string | null; today: string }) {
+  if (!deleteAfter) return <span>보관 기간 미정</span>;
   const days = daysUntil(deleteAfter, today);
   if (days < 0) return <span className={styles.gone}>삭제됨</span>;
   return (

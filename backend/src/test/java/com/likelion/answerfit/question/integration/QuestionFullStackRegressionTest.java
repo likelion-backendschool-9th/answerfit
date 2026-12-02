@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Tag;
+import org.springframework.test.context.jdbc.Sql;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,11 +23,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.likelion.answerfit.auth.adapter.out.social.KakaoLoginClient;
+import com.likelion.answerfit.auth.adapter.out.social.GithubLoginClient;
 import com.likelion.answerfit.auth.application.port.in.SocialLoginCommand;
 import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
 import com.likelion.answerfit.auth.domain.model.SocialUserInfo;
 import com.likelion.answerfit.user.domain.model.SocialProvider;
 import com.likelion.answerfit.question.entity.Category;
+import com.likelion.answerfit.document.entity.*;
+import com.likelion.answerfit.interview.entity.*;
+import com.likelion.answerfit.evaluation.entity.AnswerEvaluation;
+import java.math.BigDecimal;
+import java.util.List;
 import com.likelion.answerfit.question.entity.ModerationType;
 import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionMajor;
@@ -37,6 +44,7 @@ import jakarta.persistence.EntityManager;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 실제 HTTP 서버와 프론트 모듈을 함께 검증한다. 카카오 네트워크 경계만 대체한다. */
+@Sql("/sql/evaluation-h2.sql")
 @Tag("full-stack")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.address=127.0.0.1",
@@ -77,6 +85,9 @@ class QuestionFullStackRegressionTest {
     @MockitoBean
     private KakaoLoginClient kakaoClient;
 
+    @MockitoBean
+    private GithubLoginClient githubClient;
+
     @TempDir
     private Path temporaryDirectory;
 
@@ -90,6 +101,9 @@ class QuestionFullStackRegressionTest {
                 .as("프론트 실제 HTTP 통합 테스트 설정이 필요합니다").isRegularFile();
 
         when(kakaoClient.provider()).thenReturn(SocialProvider.KAKAO);
+        when(githubClient.provider()).thenReturn(SocialProvider.GITHUB);
+        when(githubClient.fetchUserInfo("fixture-link-code", "http://frontend-regression.test/auth/github/callback"))
+            .thenReturn(new SocialUserInfo("fixture-linked-github", "linked@example.test", true, "연결계정"));
         when(kakaoClient.fetchUserInfo(OWNER_CODE, CALLBACK_URI))
                 .thenReturn(new SocialUserInfo("fixture-owner-account", "fixture-owner@example.com", true, "회귀작성자"));
         when(kakaoClient.fetchUserInfo(OTHER_CODE, CALLBACK_URI))
@@ -146,10 +160,24 @@ class QuestionFullStackRegressionTest {
         assertThat(publicCount(QuestionMajor.CS)).isEqualTo(11);
         assertThat(publicCount(QuestionMajor.PERSONALITY)).isEqualTo(2);
 
+        var group = DocumentGroup.builder().userId(ownerId).name("실제 API 검증 서류").build();
+        entityManager.persist(group);
+        entityManager.persist(Document.createFromText(ownerId, group, DocType.COVER_LETTER, "자기소개", "실제 서류 본문"));
+        var session = InterviewSession.builder().runMode(RunMode.PRACTICE).companyType(CompanyType.PRIVATE).build();
+        entityManager.persist(session);
+        var section = Interview.builder().session(session).usersId(ownerId).sectionOrder((short)1).interviewType(InterviewType.CS)
+            .questionCount((short)3).documentGroupId(group.getId()).build(); entityManager.persist(section);
+        var interviewQuestion = InterviewQuestion.createFromBank(session, InterviewType.CS, (short)1, doneAnswer.getId(), "실제 면접 질문", "힌트");
+        entityManager.persist(interviewQuestion);
+        interviewQuestion.recordAnswer("실제 저장된 답변", null, null, (short)90, null);
+        var evaluation = new AnswerEvaluation(interviewQuestion); entityManager.persist(evaluation); evaluation.start();
+        evaluation.complete((short)85, (short)75, (short)80, "실제 피드백", List.of("학습"), "실제 팁", "시선 미측정", List.of(), List.of("포함"), "test", "v1");
+        section.recordResult(null, null, null, BigDecimal.valueOf(80)); session.startAnalyzing(); session.complete(BigDecimal.valueOf(80));
+        entityManager.flush();
         return new Fixture("http://127.0.0.1:" + port, OWNER_CODE, OTHER_CODE,
                 operatingSystem.getId().toString(), network.getId().toString(), rejected.getId().toString(),
                 pendingAnswer.getId().toString(), failedAnswer.getId().toString(), doneAnswer.getId().toString(),
-                hidden.getId().toString(), deleted.getId().toString(), personality.getId().toString(), 11, 2);
+                hidden.getId().toString(), deleted.getId().toString(), personality.getId().toString(), 11, 2, group.getId().toString(), session.getId().toString(), interviewQuestion.getId().toString());
     }
 
     private Question approvedUserQuestion(Category category, String content, Long authorId) {
@@ -242,6 +270,6 @@ class QuestionFullStackRegressionTest {
     private record Fixture(String backendUrl, String ownerCode, String otherCode, String categoryId,
             String alternateCategoryId, String rejectedQuestionId, String pendingAnswerId, String failedAnswerId,
             String doneAnswerId, String hiddenQuestionId, String deletedQuestionId, String personalityQuestionId,
-            int publicCsCount, int publicPersonalityCount) {
+            int publicCsCount, int publicPersonalityCount, String groupId, String sessionId, String interviewQuestionId) {
     }
 }

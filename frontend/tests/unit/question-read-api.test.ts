@@ -205,20 +205,20 @@ describe("회원 전용 조회 경계", () => {
   });
 });
 
-describe("기존 전체 배열 소비자", () => {
+describe("회원 전용 전체 목록", () => {
   it.each([
     { name: "내 질문", read: getMyQuestions, expected: [...sharedIds, "mine-pending", "mine-rejected"] },
     { name: "좋아요 목록", read: getMyLikedQuestions, expected: [...sharedIds, "personality-liked"] },
   ])("$name은 아카이브 첫 페이지로 대체되지 않는다", async ({ read, expected }) => {
-    mocks.fetch.mockResolvedValueOnce(json(legacyQuestions()));
+    mocks.fetch.mockResolvedValueOnce(json({ success: true, data: legacyQuestions().filter((question) => expected.includes(question.id)), error: null }));
 
     const result = await read();
 
     expect(result.map(({ id }) => id)).toEqual(expected);
     expect(result.length).toBeGreaterThan(7);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
-    expect(fetchedUrl(0).pathname).toBe("/api/v1/questions");
-    expect(fetchedUrl(0).search).toBe("");
+    expect(fetchedUrl(0).pathname).toBe("/api/v1/members/me/questions");
+    expect(fetchedUrl(0).searchParams.get("liked")).toBe(read === getMyLikedQuestions ? "true" : "false");
     expect(mocks.demoQuestions).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 # 로그인
 
-백엔드: [user README](../../backend/user/README.md) · 주소 `/login`, `/auth/{kakao|google|github}/callback`
+백엔드: [user README](../../backend/user/README.md), [이메일 로그인](../../backend/user/local-login.md) · 주소 `/login`, `/auth/{kakao|google|github}/callback`
 
 ## 소셜 로그인 (#12 카카오, #46 구글·GitHub)
 

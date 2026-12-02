@@ -22,7 +22,7 @@ it.each([
 
 describe("요약", () => {
   it("평균을 반올림한다", () => expect(summarize([item("1", 84, 60, 105), item("2", 79, 57, 112)])).toEqual({ score: 82, gaze: 59, seconds: 109 }));
-  it("답변이 없으면 0이다", () => expect(summarize([])).toEqual({ score: 0, gaze: 0, seconds: 0 }));
+  it("답변이 없으면 점수는 0이고 측정값은 없다", () => expect(summarize([])).toEqual({ score: 0, gaze: null, seconds: null }));
   it("원래 질문에서 이어진 꼬리 질문을 찾는다", () => {
     const follow = { ...item("a-1", 70), parentId: "a" };
     expect(followUpOf([item("a", 84), follow, item("b", 80)], item("a", 84))).toBe(follow);
