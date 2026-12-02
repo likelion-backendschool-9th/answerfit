@@ -155,7 +155,7 @@ public class InterviewProgressPersistence implements InterviewStore {
     public AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript) {
         return transaction.execute(status -> {
             var session = lockOwned(memberId, sessionId);
-            if (session.getStatus() != SessionStatus.IN_PROGRESS) throw invalid("이미 끝난 면접이에요.");
+            if (session.getStatus() != SessionStatus.IN_PROGRESS) throw finished();
             var question = em.find(InterviewQuestion.class, questionId);
             if (question == null || !question.getSession().getId().equals(sessionId)) {
                 throw new CustomException(ErrorCode.FORBIDDEN);
@@ -209,7 +209,7 @@ public class InterviewProgressPersistence implements InterviewStore {
         transaction.executeWithoutResult(status -> {
             var session = lockOwned(memberId, sessionId);
             if (session.getStatus() == SessionStatus.ANALYZING) return;
-            if (session.getStatus() != SessionStatus.IN_PROGRESS) throw invalid("이미 끝난 면접이에요.");
+            if (session.getStatus() != SessionStatus.IN_PROGRESS) throw finished();
             // 연습 모드에서 고르지 않은 꼬리질문은 묻지 않은 질문이라 결과에 남기지 않는다.
             em.createQuery("""
                     delete from InterviewQuestion q where q.session.id = :id and q.mainQuestion is not null
@@ -262,6 +262,11 @@ public class InterviewProgressPersistence implements InterviewStore {
         return new Bank(question.getCategory() == null ? "" : question.getCategory().getName(),
                 question.getModelAnswer() == null ? "" : question.getModelAnswer(),
                 question.getKeywords().stream().map(QuestionKeyword::getKeyword).toList());
+    }
+
+    /** 입력 오류가 아니라 상태 충돌이다. 프론트가 결과 화면으로 보낼 수 있게 구분한다. */
+    private static CustomException finished() {
+        return new CustomException(ErrorCode.INTERVIEW_STATE_CONFLICT, "이미 끝난 면접이에요.");
     }
 
     private static CustomException invalid(String message) {
