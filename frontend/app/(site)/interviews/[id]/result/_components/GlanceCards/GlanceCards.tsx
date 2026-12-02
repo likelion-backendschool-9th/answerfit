@@ -27,8 +27,8 @@ export function GlanceCards({ items }: { items: ResultItem[] }) {
         <Card icon="message" label="답변 평균 점수" rating={rateScore(score)} value={score} unit="/ 100" note={`${items.length}개 문항 평균`}>
           <Bar percent={score} tone={rateScore(score).tone} />
         </Card>
-        <Card icon="eye" label="시선 처리 평균 점수" rating={rateScore(gaze)} value={gaze} unit="/ 100" note="정면을 본 시간 비율">
-          <Bar percent={gaze} tone={rateScore(gaze).tone} />
+        <Card icon="eye" label="시선 처리 평균 점수" rating={rateScore(gaze)} value={gaze ?? "–"} unit="/ 100" note="정면을 본 시간 비율">
+          <Bar percent={gaze ?? 0} tone={rateScore(gaze).tone} />
         </Card>
         <Card icon="clock" label="답변 평균 시간" rating={time} value={duration(seconds)} unit="/ 문항">
           <div className={styles.zones}>

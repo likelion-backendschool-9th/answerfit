@@ -21,6 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(
         name = "interview_questions",
         uniqueConstraints = @UniqueConstraint(name = "uk_interview_questions_session_seq", columnNames = {"session_id", "seq"})
@@ -82,6 +83,14 @@ public class InterviewQuestion {
 
     @Column(name = "competency_id")
     private Long competencyId;
+
+    // AI 턴 점검의 사전 검사 결과(VALID, EVASIVE 등). 최종 판정 요청에 다시 보낸다.
+    @Column(name = "answer_precheck", length = 20)
+    private String answerPrecheck;
+
+    // AI 응답 중 다음 요청에 다시 보낼 값. 키는 docs/backend/evaluation/README.md
+    @Column(name = "rubric_meta", columnDefinition = "text")
+    private String rubricMeta;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id", nullable = false)
@@ -151,10 +160,21 @@ public class InterviewQuestion {
         Assert.isTrue(gazeScore == null || (gazeScore >= 0 && gazeScore <= MAX_SCORE), "시선 점수는 0~100입니다.");
         this.answerText = answerText;
         this.audioKey = audioKey;
-        this.videoKey = videoKey;
+        if (videoKey != null) this.videoKey = videoKey;
         this.answerSeconds = answerSeconds;
         this.gazeScore = gazeScore;
         this.answeredAt = Instant.now();
+    }
+
+    // 면접 진행이 AI 응답을 받을 때마다 기록한다. 질문 생성 때는 precheck가 null이다.
+    public void recordAiMeta(String answerPrecheck, String rubricMeta) {
+        this.answerPrecheck = answerPrecheck;
+        this.rubricMeta = rubricMeta;
+    }
+
+    public void storeVideo(String key) {
+        Assert.hasText(key, "영상 키는 필수입니다.");
+        this.videoKey = key;
     }
 
     // 영상 삭제 배치가 호출한다.

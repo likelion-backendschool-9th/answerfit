@@ -98,3 +98,13 @@ describe("계정", () => {
     expect(passwordChangeErrors({ current: "a", next: "newpass12", confirm: "newpass13" })).toHaveProperty("confirm");
   });
 });
+
+
+it("복합 회차는 목록에서 한 번만 세고 분야별 점수는 각 섹션 점수를 쓴다", () => {
+  const record = make("mixed", "2026-11-10T00:00:00Z", { score: 70, sections: [
+    { type: "cs", score: 90, count: 3 }, { type: "personality", score: 50, count: 3 },
+  ] });
+  expect(searchRecords([record], { ...query, type: "personality" }).items).toHaveLength(1);
+  expect(typeStats([record], "personality", "month", now)).toEqual({ score: 50, count: 1, change: null });
+  expect(typeStats([record], "cs", "month", now)).toEqual({ score: 90, count: 1, change: null });
+});

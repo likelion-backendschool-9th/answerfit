@@ -140,3 +140,10 @@ describe("백엔드 오류 코드 → 안내 코드", () => {
     expect(socialErrorOf(code)).toBe(expected);
   });
 });
+
+
+it("소셜 연결은 시작한 회원을 state 쿠키에 묶고 잘못된 식별자는 거절한다", () => {
+  const saved = { state: STATE, next: "/my/settings", linkEmail: "local@example.test" };
+  expect(decodeSocialLoginCookie(encodeSocialLoginCookie(saved))).toEqual(saved);
+  expect(decodeSocialLoginCookie(JSON.stringify({ ...saved, linkEmail: 123 }))).toBeNull();
+});

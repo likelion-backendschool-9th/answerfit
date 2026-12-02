@@ -34,3 +34,9 @@
 - [ ] TODO: 서류와 서류 그룹의 관계. 기획문서와 `documents.user_id` 주석은 서류 하나를 여러 서류 그룹에서 재사용(N:M)한다고 하지만, DDL은 `documents.document_groups_id NOT NULL`이라 서류마다 그룹이 하나(N:1)다. 재사용이 필요하면 연결 테이블(예: `document_group_items`)을 두고 `document_groups_id`를 뺀다. 지금 엔티티는 DDL대로 N:1이다(`Document.documentGroup`).
 - [ ] `user_experiences`와 `document.entity.ActivityType`을 지울지. 새 `experiences`가 같은 일을 한다. `document` 패키지 작업 때 정한다.
 - [ ] `experiences.users_id`의 외래 키. `experience`는 `User` 엔티티를 참조하지 않으므로 JPA가 만드는 스키마에는 외래 키가 없다. 운영 DDL에서 건다.
+
+## 마이페이지 서류 관리 (#66)
+
+- `GET /api/v1/document-groups`는 본인의 그룹과 삭제하지 않은 서류를 반환한다. 기존 N:1 관계를 그대로 사용하며 N:M 전환은 하지 않는다.
+- `POST /api/v1/document-groups/{id}/name`으로 이름을 변경하고, `DELETE /api/v1/document-groups/{id}`로 그룹과 포함 서류를 soft delete한다. 변경·삭제는 본인 그룹만 가능하다. 이름은 화면과 같은 1~30자다.
+- 그룹 삭제는 면접 회차와 평가를 삭제하지 않는다. 파일 원본 저장과 신규 그룹 등록은 기존 화면에도 준비 중인 별도 기능이다.

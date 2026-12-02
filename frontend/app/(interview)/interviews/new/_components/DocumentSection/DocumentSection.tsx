@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Modal } from "@/components/ui/Modal/Modal";
+import { DocumentGroupForm } from "@/features/document/components/DocumentGroupForm/DocumentGroupForm";
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { keepDateOf, TYPE_LABEL } from "@/features/interview/setup";
@@ -11,7 +13,7 @@ import styles from "./DocumentSection.module.css";
 type Props = { setup: InterviewSetup; groups: DocumentGroup[]; today: string; onChange: (change: Partial<InterviewSetup>) => void };
 
 export function DocumentSection({ setup, groups, today, onChange }: Props) {
-  const [notice, setNotice] = useState("");
+  const [creating, setCreating] = useState(false);
   return (
     <div className={styles.panel}>
       <p className={styles.reason}>
@@ -40,17 +42,16 @@ export function DocumentSection({ setup, groups, today, onChange }: Props) {
               onSelect={() => onChange({ groupId: id, deleteAfter: keepDateOf(interviewDate, today) })}
             />
           ))}
-          <button type="button" className={styles.add} onClick={() => setNotice("새 서류 그룹 등록은 준비 중이에요.")}>
+          <button type="button" className={styles.add} onClick={() => setCreating(true)}>
             <span className={styles.addTitle}>
               <Icon name="plus" size={20} /> 새 서류 그룹 등록
             </span>
             <span className={styles.addDescription}>PDF 업로드 · 링크 · 텍스트 붙여넣기</span>
           </button>
-          <p className={styles.notice} role="status">
-            {notice}
-          </p>
+
         </div>
       </Section>
+      <Modal open={creating} title="새 서류 그룹 등록" onClose={() => setCreating(false)}><DocumentGroupForm onClose={() => setCreating(false)} /></Modal>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { MODE_SHORT, RECORD_LABEL, type InterviewRecord } from "@/features/interview/records";
+import { MODE_SHORT, recordTypeLabel, type InterviewRecord } from "@/features/interview/records";
 import type { ArchiveQuestion } from "@/features/question/types";
 import { cn } from "@/lib/cn";
 import styles from "./RecentLists.module.css";
@@ -13,13 +13,13 @@ export function RecentLists({ records, liked }: { records: InterviewRecord[]; li
         <Top id="recent-title" title="최근 본 모의 면접" href={PATHS.myInterviews} />
         {records.length === 0 && <p className={styles.empty}>아직 본 면접이 없어요.</p>}
         <ul>
-          {records.map(({ id, title, type, mode, count, score }) => (
+          {records.map(({ id, title, type, sections, mode, count, score }) => (
             <li key={id}>
               <Link href={PATHS.interviewResult(id)} className={styles.row}>
                 <span className={styles.text}>
                   <span className={styles.title}>{title}</span>
                   <span className={styles.meta}>
-                    {RECORD_LABEL[type]} · {MODE_SHORT[mode]} · {count}문항
+                    {recordTypeLabel({ type, sections })} · {MODE_SHORT[mode]} · {count}문항
                   </span>
                 </span>
                 <span className={cn(styles.score, score >= 80 && styles.good)}>{score}<span className={styles.unit}>점</span></span>

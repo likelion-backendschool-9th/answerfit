@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { saveRecording } from "./recordings";
+import { beginRecording, failRecording, saveRecording, uploadRecording } from "./recordings";
 
 type Options = { stream: MediaStream | null; interviewId: string; questionId: string; state: "recording" | "paused" | "stopped"; onSaved: (questionId: string) => void };
 
@@ -12,12 +12,16 @@ export function useRecorder({ stream, interviewId, questionId, state, onSaved }:
   useEffect(() => {
     const current = recorder.current;
     if (state === "recording" && stream && !current && typeof MediaRecorder !== "undefined") {
-      const created = new MediaRecorder(stream);
+      const created = new MediaRecorder(stream, { videoBitsPerSecond: 1500000, audioBitsPerSecond: 64000 });
+      beginRecording(interviewId, questionId);
+      created.onerror = () => failRecording(interviewId, questionId);
       const chunks: Blob[] = [];
       created.ondataavailable = ({ data }) => data.size > 0 && chunks.push(data);
       created.onstop = () => {
         saveRecording(interviewId, questionId, new Blob(chunks, { type: created.mimeType }));
         onSaved(questionId);
+        // 실패한 업로드는 종료 화면에서 재시도한다. 로컬 원본은 유지한다.
+        void uploadRecording(interviewId, questionId).catch(() => {});
       };
       created.start(1000);
       recorder.current = created;

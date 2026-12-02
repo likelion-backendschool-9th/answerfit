@@ -3,7 +3,7 @@ import { Icon } from "@/components/ui/Icon/Icon";
 import { FilterChips } from "@/components/ui/FilterChips/FilterChips";
 import { Pagination } from "@/components/ui/Pagination/Pagination";
 import { getRecords } from "@/features/interview/api";
-import { readRecordQuery, RECORD_SHORT, RECORD_TYPES, recordsHref, searchRecords } from "@/features/interview/records";
+import { hasRecordType, readRecordQuery, RECORD_SHORT, RECORD_TYPES, recordsHref, searchRecords } from "@/features/interview/records";
 import { todayInSeoul } from "@/features/interview/setup";
 import { requireMember } from "@/features/session/guard";
 import { PageHeading } from "../_components/PageHeading/PageHeading";
@@ -22,7 +22,7 @@ export default async function RecordsPage({ searchParams }: Props) {
   const { items, page, pages } = searchRecords(records, query);
   const chips = [
     { label: "전체", count: records.length, href: recordsHref(query, { type: null }), current: query.type === null },
-    ...RECORD_TYPES.map((type) => ({ label: RECORD_SHORT[type], count: records.filter((record) => record.type === type).length, href: recordsHref(query, { type }), current: query.type === type })),
+    ...RECORD_TYPES.map((type) => ({ label: RECORD_SHORT[type], count: records.filter((record) => hasRecordType(record, type)).length, href: recordsHref(query, { type }), current: query.type === type })),
   ];
   return (
     <>

@@ -36,7 +36,7 @@ class WithdrawServiceTest {
 
     @Test
     void 탈퇴한_회원을_저장하고_소셜_연결과_프로필_사진을_지운다() {
-        when(userPort.findActiveById(7L)).thenReturn(Optional.of(member("photo-key")));
+        when(userPort.findActiveByIdForUpdate(7L)).thenReturn(Optional.of(member("photo-key")));
 
         withdrawService.withdraw(7L);
 
@@ -50,7 +50,7 @@ class WithdrawServiceTest {
 
     @Test
     void 기본_사진이면_사진은_지우지_않는다() {
-        when(userPort.findActiveById(7L)).thenReturn(Optional.of(member(null)));
+        when(userPort.findActiveByIdForUpdate(7L)).thenReturn(Optional.of(member(null)));
 
         withdrawService.withdraw(7L);
 
@@ -59,7 +59,7 @@ class WithdrawServiceTest {
 
     @Test
     void 이미_탈퇴했거나_없는_회원이면_401() {
-        when(userPort.findActiveById(7L)).thenReturn(Optional.empty());
+        when(userPort.findActiveByIdForUpdate(7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> withdrawService.withdraw(7L))
                 .isInstanceOfSatisfying(CustomException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));

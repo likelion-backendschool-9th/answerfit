@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/Button/Button";
+import { Modal } from "@/components/ui/Modal/Modal";
+import { DocumentGroupForm } from "@/features/document/components/DocumentGroupForm/DocumentGroupForm";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
 import type { InterviewRecord } from "@/features/interview/records";
@@ -12,6 +15,7 @@ const SORTS = { latest: "최근 등록순", oldest: "오래된 등록순", name:
 type Sort = keyof typeof SORTS;
 
 export function DocumentList({ groups, records }: { groups: DocumentGroup[]; records: InterviewRecord[] }) {
+  const [creating, setCreating] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [sort, setSort] = useState<Sort>("latest");
   const [openId, setOpenId] = useState<string | null>(groups[0]?.id ?? null);
@@ -22,6 +26,7 @@ export function DocumentList({ groups, records }: { groups: DocumentGroup[]; rec
   return (
     <>
       <div className={styles.filters}>
+        <Button size="lg" onClick={() => setCreating(true)}>새 서류 그룹 등록</Button>
         <SearchField label="그룹 이름 검색" size="sm" className={styles.search} value={keyword} onChange={(event) => setKeyword(event.target.value)} />
         <SelectField label="정렬" options={SORTS} value={sort} onChange={(event) => setSort(event.target.value as Sort)} />
       </div>
@@ -33,6 +38,7 @@ export function DocumentList({ groups, records }: { groups: DocumentGroup[]; rec
           </li>
         ))}
       </ul>
+      <Modal open={creating} title="새 서류 그룹 등록" onClose={() => setCreating(false)}><DocumentGroupForm onClose={() => setCreating(false)} onCreated={setOpenId} /></Modal>
     </>
   );
 }

@@ -1,0 +1,61 @@
+package com.likelion.answerfit.interview.application.port.out;
+
+import java.util.List;
+
+import com.likelion.answerfit.interview.entity.CompanyType;
+import com.likelion.answerfit.interview.entity.InterviewType;
+
+import tools.jackson.databind.JsonNode;
+
+/** AI 서버의 질문 생성과 턴 점검 API. 요청 형식은 ai-server/docs/api-examples를 따른다. */
+public interface InterviewAi {
+
+    List<GeneratedQuestion> generateExperienceQuestions(QuestionSetInput input) throws AiFailure;
+
+    TurnOutcome checkTurn(TurnInput input) throws AiFailure;
+
+    /** 무음이면 빈 문자열이다. */
+    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+
+    record SourceDocument(long documentId, String docType, String text) {}
+
+    record Competency(long competencyId, String name, String description, String evidence) {}
+
+    record QuestionSetInput(String requestId, CompanyType companyType, int questionCount,
+                            List<SourceDocument> documents, List<Competency> competencies) {}
+
+    /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
+    record GeneratedQuestion(String text, String intent, String hint, Long competencyId, JsonNode meta) {}
+
+    record Turn(long questionId, boolean main, String text, String answerText) {}
+
+    /** CS 메인 질문의 문제은행 값 */
+    record Bank(String category, String modelAnswer, List<String> keywords) {}
+
+    /** mainMeta는 메인 질문의 rubric_meta, followUpMetas는 이미 낸 꼬리질문들의 rubric_meta다. */
+    record TurnInput(String requestId, InterviewType type, CompanyType companyType, Turn main, JsonNode mainMeta,
+                     Bank bank, Turn current, List<Turn> previous, List<JsonNode> followUpMetas) {}
+
+    /** currentMeta는 지금 답한 질문의 rubric_meta에 더할 값이다. */
+    record TurnOutcome(String precheck, JsonNode currentMeta, FollowUp followUp) {}
+
+    record FollowUp(String text, String intent, JsonNode meta) {}
+
+    final class AiFailure extends Exception {
+        private final boolean retryable;
+
+        public AiFailure(String message) {
+            this(message, false);
+        }
+
+        public AiFailure(String message, boolean retryable) {
+            super(message);
+            this.retryable = retryable;
+        }
+
+        /** 같은 요청을 다시 보내면 성공할 수 있는 오류(연결, 시간 초과, 5xx) */
+        public boolean retryable() {
+            return retryable;
+        }
+    }
+}

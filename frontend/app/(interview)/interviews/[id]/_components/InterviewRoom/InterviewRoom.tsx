@@ -6,7 +6,7 @@ import { PATHS } from "@/app/_lib/paths";
 import { Button } from "@/components/ui/Button/Button";
 import { finishInterviewAction, submitAnswerAction } from "@/features/interview/actions";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
-import { discardRecordings, recordingUrl } from "@/features/interview/recordings";
+import { discardRecordings, recordingUrl, uploadAnswerRecording, uploadRecordings } from "@/features/interview/recordings";
 import { initRoom, roomReducer, type Phase } from "@/features/interview/room";
 import { MODE_LABEL, TYPE_LABEL } from "@/features/interview/setup";
 import { speak } from "@/features/interview/speech";
@@ -52,6 +52,8 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
   }, [phase, paused, question]);
 
   const analyze = useEffectEvent(async (isCurrent: () => boolean) => {
+    // 업로드에 실패해도 답변은 보낸다. 녹화는 면접을 마치기 전에 다시 올린다
+    await uploadAnswerRecording(interview.id, question.id).catch(() => {});
     const result = await submitAnswerAction({ interviewId: interview.id, questionId: question.id, seconds: state.answerSeconds }).catch(() => ({
       ok: false as const,
       error: "분석하지 못했어요. 다시 시도해 주세요.",
@@ -69,18 +71,22 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
   }, [phase]);
 
   const [finishError, setFinishError] = useState<string>();
-  const finish = useEffectEvent(async () => {
+  async function finish() {
+    setFinishError(undefined);
+    try { await uploadRecordings(interview.id); }
+    catch (error) { setFinishError(error instanceof Error ? error.message : "영상 저장에 실패했어요."); return; }
     const result = await finishInterviewAction(interview.id).catch(() => ({ error: "면접을 마치지 못했어요." }));
     if (result) setFinishError(result.error);
-  });
+  }
+  const finishAutomatically = useEffectEvent(finish);
 
   useEffect(() => {
-    if (phase === "finished") startTransition(() => finish());
+    if (phase === "finished") startTransition(() => finishAutomatically());
   }, [phase]);
 
-  function quit() {
-    discardRecordings(interview.id);
-    router.replace(PATHS.home);
+  async function quit() {
+    try { await discardRecordings(interview.id); router.replace(PATHS.home); }
+    catch (error) { setFinishError(error instanceof Error ? error.message : "영상을 정리하지 못했어요."); }
   }
 
   const statusLabel = analyzing ? "답변 분석 중" : paused || phase === "choosing" ? "녹화 일시 중지" : phase === "answering" ? (stream ? "녹화 중" : "녹화 안 함") : "질문 듣는 중";
@@ -105,6 +111,7 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
       {finishError && (
         <div className={styles.failed} role="alert">
           <p>{finishError}</p>
+          {phase === "finished" && <Button variant="light" onClick={() => startTransition(() => finish())}>저장 다시 시도</Button>}
           <Button variant="light" onClick={quit}>
             홈으로 가기
           </Button>
