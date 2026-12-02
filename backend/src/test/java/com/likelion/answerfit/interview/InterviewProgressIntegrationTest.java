@@ -1,0 +1,390 @@
+package com.likelion.answerfit.interview;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.likelion.answerfit.auth.adapter.out.token.JwtTokenAdapter;
+import com.likelion.answerfit.document.entity.DocType;
+import com.likelion.answerfit.document.entity.Document;
+import com.likelion.answerfit.document.entity.DocumentCompetency;
+import com.likelion.answerfit.document.entity.DocumentGroup;
+import com.likelion.answerfit.interview.entity.InterviewQuestion;
+import com.likelion.answerfit.interview.entity.InterviewSession;
+import com.likelion.answerfit.interview.entity.SessionStatus;
+import com.likelion.answerfit.question.entity.Category;
+import com.likelion.answerfit.question.entity.Question;
+import com.likelion.answerfit.question.entity.QuestionMajor;
+import com.likelion.answerfit.user.application.port.in.SocialMemberUseCase;
+import com.likelion.answerfit.user.application.port.in.SocialSignupCommand;
+import com.likelion.answerfit.user.domain.model.Role;
+import com.likelion.answerfit.user.domain.model.SocialProvider;
+import com.sun.net.httpserver.HttpServer;
+
+import jakarta.persistence.EntityManager;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(properties = {"answerfit.question.seed-enabled=false", "answerfit.interview.ai.enabled=true",
+        "answerfit.interview.ai.token=test-token"})
+@AutoConfigureMockMvc
+class InterviewProgressIntegrationTest {
+
+    private static final String INTERVIEWS = "/api/v1/interviews";
+    private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
+    private static final AtomicReference<Function<Call, Reply>> REPLY = new AtomicReference<>();
+    private static final HttpServer AI = createProvider();
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Autowired private MockMvc mvc;
+    @Autowired private EntityManager em;
+    @Autowired private PlatformTransactionManager transactions;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private SocialMemberUseCase users;
+    @Autowired private JwtTokenAdapter tokens;
+    private TransactionTemplate tx;
+    private long member;
+
+    record Call(String path, String token, JsonNode body) {}
+
+    record Reply(int status, String body) {}
+
+    @DynamicPropertySource
+    static void provider(DynamicPropertyRegistry config) {
+        config.add("answerfit.interview.ai.url", () -> "http://127.0.0.1:" + AI.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void stopProvider() {
+        AI.stop(0);
+    }
+
+    @BeforeEach
+    void prepare() {
+        tx = new TransactionTemplate(transactions);
+        CALLS.clear();
+        REPLY.set(InterviewProgressIntegrationTest::reply);
+        member = member();
+    }
+
+    @Test
+    void CS_면접을_만들고_질문을_조회한다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+
+        call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("practice")).andExpect(jsonPath("$.data.type").value("cs"))
+                .andExpect(jsonPath("$.data.questions.length()").value(3))
+                .andExpect(jsonPath("$.data.questions[0].category").value("데이터베이스"))
+                .andExpect(jsonPath("$.data.questions[0].hint").value(""));
+        assertThat(CALLS).isEmpty();
+    }
+
+    @Test
+    void 지원하지_않는_설정은_만들지_않는다() throws Exception {
+        bank(3);
+        for (String body : List.of(
+                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"personality\",\"count\":3}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9}",
+                "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
+                "{\"company\":\"private\",\"mode\":\"fast\",\"type\":\"cs\",\"count\":3}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"experience\",\"count\":3}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\""
+                        + LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(51) + "\"}")) {
+            call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void 출제할_CS_질문이_모자라면_만들지_않는다() throws Exception {
+        jdbc.update("update questions set deleted_at = current_timestamp where major = 'CS'");
+        bank(2);
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}"), member)
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void CS_답변을_판정해_꼬리질문을_만들고_재전송에는_같은_꼬리질문을_돌려준다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long main = firstQuestion(id);
+
+        String followUp = answer(id, main, "{\"seconds\":42,\"transcript\":\"B+Tree로 정렬됩니다.\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.followUp.text").value("카디널리티는요?"))
+                .andExpect(jsonPath("$.data.followUp.category").value("데이터베이스"))
+                .andReturn().getResponse().getContentAsString();
+        String followUpId = JSON.readTree(followUp).at("/data/followUp/id").asString();
+        answer(id, main, "{\"seconds\":42,\"transcript\":\"B+Tree로 정렬됩니다.\"}")
+                .andExpect(jsonPath("$.data.followUp.id").value(followUpId));
+
+        assertThat(CALLS).hasSize(1);
+        JsonNode body = CALLS.getFirst().body();
+        assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/cs/turn-evaluations");
+        assertThat(CALLS.getFirst().token()).isEqualTo("test-token");
+        assertThat(body.at("/mainQuestion/modelAnswer").asString()).isEqualTo("B+Tree로 정렬해 찾습니다.");
+        assertThat(body.at("/mainQuestion/keywords/0").asString()).isEqualTo("B+Tree");
+        assertThat(body.at("/currentTurn/answerText").asString()).isEqualTo("B+Tree로 정렬됩니다.");
+        assertThat(body.path("supplementUsed").asBoolean()).isFalse();
+        var mainQuestion = question(main);
+        assertThat(mainQuestion.getAnswerSeconds()).isEqualTo((short) 42);
+        assertThat(mainQuestion.getAnswerPrecheck()).isEqualTo("VALID");
+        assertThat(JSON.readTree(mainQuestion.getRubricMeta()).path("similarity").asDouble()).isEqualTo(0.9);
+        assertThat(JSON.readTree(mainQuestion.getRubricMeta()).at("/judgment/offTopic").asBoolean()).isFalse();
+        var followUpQuestion = question(Long.parseLong(followUpId));
+        assertThat(followUpQuestion.getMainQuestion().getId()).isEqualTo(main);
+        assertThat(JSON.readTree(followUpQuestion.getRubricMeta()).path("followUpType").asString()).isEqualTo("SUPPLEMENT");
+
+        // 꼬리질문의 답은 판정해 저장하지만 다시 꼬리질문을 만들지 않는다.
+        answer(id, Long.parseLong(followUpId), "{\"seconds\":10,\"transcript\":\"범위를 못 좁힙니다.\"}")
+                .andExpect(jsonPath("$.data.followUp").isEmpty());
+        assertThat(CALLS.get(1).body().path("supplementUsed").asBoolean()).isTrue();
+        assertThat(CALLS.get(1).body().at("/previousTurns/0/questionId").asLong()).isEqualTo(main);
+    }
+
+    @Test
+    void 답변_텍스트가_없거나_AI가_실패해도_답을_기록하고_다음으로_넘어간다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        var questions = mainQuestions(id);
+
+        answer(id, questions.get(0), "{\"seconds\":30}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.followUp").isEmpty());
+        assertThat(CALLS).isEmpty();
+        REPLY.set(call -> new Reply(504, "{\"code\":\"LLM_TIMEOUT\"}"));
+        answer(id, questions.get(1), "{\"seconds\":30,\"transcript\":\"답입니다.\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.followUp").isEmpty());
+
+        assertThat(question(questions.get(0)).getAnsweredAt()).isNotNull();
+        assertThat(question(questions.get(1)).getAnswerText()).isEqualTo("답입니다.");
+        assertThat(question(questions.get(1)).getAnswerPrecheck()).isNull();
+    }
+
+    @Test
+    void 종료하면_묻지_않은_꼬리질문을_지우고_분석을_시작한다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        long main = firstQuestion(id);
+        answer(id, main, "{\"seconds\":20,\"transcript\":\"정렬됩니다.\"}").andExpect(jsonPath("$.data.followUp.id").exists());
+
+        call(post(INTERVIEWS + "/" + id + "/finish"), member).andExpect(status().isOk());
+        call(post(INTERVIEWS + "/" + id + "/finish"), member).andExpect(status().isOk());
+
+        assertThat(session(Long.parseLong(id)).getStatus()).isEqualTo(SessionStatus.ANALYZING);
+        assertThat(jdbc.queryForObject("select count(*) from interview_questions where session_id = ?", Long.class,
+                Long.parseLong(id))).isEqualTo(3);
+        answer(id, main, "{\"seconds\":1}").andExpect(status().isBadRequest());
+        call(get(INTERVIEWS + "/" + id), member).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 다른_회원의_면접은_보거나_답하거나_끝낼_수_없다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        long main = firstQuestion(id);
+        long other = member();
+
+        call(get(INTERVIEWS + "/" + id), other).andExpect(status().isNotFound());
+        call(post(INTERVIEWS + "/" + id + "/questions/" + main + "/answer").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"seconds\":1}"), other).andExpect(status().isForbidden());
+        call(post(INTERVIEWS + "/" + id + "/finish"), other).andExpect(status().isForbidden());
+        assertThat(question(main).getAnsweredAt()).isNull();
+    }
+
+    @Test
+    void 경험_면접은_서류와_직무역량으로_질문을_만들고_꼬리질문의_probeId를_기록한다() throws Exception {
+        long group = documents(member);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\""
+                + group + "\"}");
+
+        JsonNode generation = CALLS.getFirst().body();
+        assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/experience/question-sets");
+        assertThat(generation.path("questionCount").asInt()).isEqualTo(3);
+        assertThat(generation.at("/documents/0/text").asString()).contains("0.4초");
+        assertThat(generation.at("/competencies/0/name").asString()).isEqualTo("대용량 트래픽");
+        call(get(INTERVIEWS + "/" + id), member).andExpect(jsonPath("$.data.questions[0].category").value("경험 면접"))
+                .andExpect(jsonPath("$.data.questions[0].hint").value("지표를 말해 보세요."));
+        long main = firstQuestion(id);
+        assertThat(JSON.readTree(question(main).getRubricMeta()).at("/rubricMeta/targetUnitIds/0").asString()).isEqualTo("U2");
+
+        String response = answer(id, main, "{\"seconds\":50,\"transcript\":\"슬로우 쿼리를 봤습니다.\"}")
+                .andReturn().getResponse().getContentAsString();
+        long followUp = JSON.readTree(response).at("/data/followUp/id").asLong();
+
+        JsonNode turn = CALLS.get(1).body();
+        assertThat(CALLS.get(1).path()).isEqualTo("/internal/v1/experience/turn-checks");
+        assertThat(turn.at("/mainQuestion/rubricMeta/targetCriteriaIds/0").asString()).isEqualTo("U2-C1");
+        assertThat(JSON.readTree(question(followUp).getRubricMeta()).path("probeId").asString()).isEqualTo("U2-C4");
+        answer(id, followUp, "{\"seconds\":10,\"transcript\":\"테스트를 추가했습니다.\"}");
+        assertThat(CALLS.get(2).body().at("/askedProbeIds/0").asString()).isEqualTo("U2-C4");
+    }
+
+    @Test
+    void 남의_서류_그룹으로는_경험_면접을_만들_수_없다() throws Exception {
+        long group = documents(member());
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}"),
+                member).andExpect(status().isBadRequest());
+        assertThat(CALLS).isEmpty();
+    }
+
+    private String create(long memberId, String body) throws Exception {
+        String response = call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), memberId)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JSON.readTree(response).at("/data/id").asString();
+    }
+
+    private ResultActions answer(String id, long question, String body) throws Exception {
+        return call(post(INTERVIEWS + "/" + id + "/questions/" + question + "/answer")
+                .contentType(MediaType.APPLICATION_JSON).content(body), member);
+    }
+
+    private ResultActions call(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+            long memberId) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(memberId, Role.USER)));
+    }
+
+    private List<Long> mainQuestions(String id) throws Exception {
+        String response = call(get(INTERVIEWS + "/" + id), member).andReturn().getResponse().getContentAsString();
+        JsonNode questions = JSON.readTree(response).at("/data/questions");
+        return questions.valueStream().map(question -> Long.parseLong(question.path("id").asString())).toList();
+    }
+
+    private long firstQuestion(String id) throws Exception {
+        return mainQuestions(id).getFirst();
+    }
+
+    private long member() {
+        String label = UUID.randomUUID().toString();
+        return users.findOrSignUp(new SocialSignupCommand(SocialProvider.KAKAO, label, label + "@example.com", true,
+                "회원" + label.substring(0, 8).replace("-", ""))).id();
+    }
+
+    private void bank(int count) {
+        tx.executeWithoutResult(s -> {
+            var category = em.createQuery("select c from Category c where c.major = :major and c.name = '데이터베이스'",
+                    Category.class).setParameter("major", QuestionMajor.CS).getResultStream().findFirst().orElseGet(() -> {
+                        var created = Category.builder().major(QuestionMajor.CS).name("데이터베이스").build();
+                        em.persist(created);
+                        return created;
+                    });
+            for (int index = 0; index < count; index++) {
+                var question = Question.createByAdmin(QuestionMajor.CS, category, "인덱스 원리를 설명해 주세요. " + index,
+                        "B+Tree로 정렬해 찾습니다.", null, member);
+                em.persist(question);
+                em.flush();
+                jdbc.update("insert into question_keywords (question_id, keyword, sort_order) values (?, 'B+Tree', 0)",
+                        question.getId());
+            }
+            // 다른 테스트가 만든 질문은 출제하지 않는다.
+            jdbc.update("update questions set deleted_at = current_timestamp where major = 'CS' and category_id <> ?",
+                    category.getId());
+        });
+    }
+
+    private long documents(long owner) {
+        return tx.execute(s -> {
+            var group = DocumentGroup.builder().userId(owner).name("지원 서류").build();
+            em.persist(group);
+            em.persist(Document.createFromText(owner, group, DocType.COVER_LETTER, "자기소개서",
+                    "주문 조회 응답 시간을 3초에서 0.4초로 줄였습니다."));
+            var jd = Document.createFromText(owner, group, DocType.JOB_DESCRIPTION, "공고", "대용량 트래픽을 처리합니다.");
+            em.persist(jd);
+            em.persist(DocumentCompetency.builder().document(jd).name("대용량 트래픽").description("트래픽 처리")
+                    .evidence("대용량 트래픽을 처리합니다").sortOrder(0).build());
+            return group.getId();
+        });
+    }
+
+    private InterviewQuestion question(long id) {
+        return tx.execute(s -> {
+            var question = em.find(InterviewQuestion.class, id);
+            if (question.getMainQuestion() != null) question.getMainQuestion().getId();
+            return question;
+        });
+    }
+
+    private InterviewSession session(long id) {
+        return tx.execute(s -> em.find(InterviewSession.class, id));
+    }
+
+    private static Reply reply(Call call) {
+        String requestId = call.body().path("requestId").asString();
+        if (call.path().endsWith("/experience/question-sets")) {
+            String question = """
+                    {"order":%d,"text":"주문 조회가 느려진 원인을 어떻게 찾으셨나요? %d","targetUnitIds":["U2"],
+                     "targetCriteriaIds":["U2-C1","U2-C4"],"competencyId":null,"sourceDocumentId":1,
+                     "sourceQuote":"0.4초로 줄였습니다","experienceRef":"주문","claimType":"TECHNICAL",
+                     "intent":"원인 검증","hint":"지표를 말해 보세요."}""";
+            return new Reply(200, "{\"requestId\":\"%s\",\"questions\":[%s,%s,%s],\"warnings\":[],\"attempts\":1}"
+                    .formatted(requestId, question.formatted(1, 1), question.formatted(2, 2), question.formatted(3, 3)));
+        }
+        if (call.path().endsWith("/cs/turn-evaluations")) {
+            return new Reply(200, """
+                    {"requestId":"%s","precheck":"VALID","judgment":{"criteria":[],"keywords":null,"delivery":[],
+                     "misconceptions":[],"offTopic":false},"similarity":{"value":0.9,"model":"m"},"branch":"PARTIAL",
+                     "recommendedAction":"FOLLOW_UP","followUp":{"type":"SUPPLEMENT","text":"카디널리티는요?",
+                     "intent":"보완","targetCriteriaIds":["U1-C1"]},"warnings":[],"llm":null}""".formatted(requestId));
+        }
+        return new Reply(200, """
+                {"requestId":"%s","precheck":"VALID","observations":[],"missingCriteriaIds":["U2-C4"],
+                 "recommendedAction":"FOLLOW_UP","followUp":{"type":"PROBE","probeId":"U2-C4",
+                 "targetCriterionId":"U2-C4","text":"재발을 막으려고 한 일이 있나요?"},"llm":null}""".formatted(requestId));
+    }
+
+    private static HttpServer createProvider() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            var mapper = new ObjectMapper();
+            server.createContext("/", exchange -> {
+                var call = new Call(exchange.getRequestURI().getPath(),
+                        exchange.getRequestHeaders().getFirst("X-Internal-Token"),
+                        mapper.readTree(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+                CALLS.add(call);
+                Reply reply = REPLY.get().apply(call);
+                byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(reply.status(), bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            server.setExecutor(Executors.newFixedThreadPool(2));
+            server.start();
+            return server;
+        } catch (IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+}
