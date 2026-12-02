@@ -3,6 +3,7 @@ package com.likelion.answerfit.interview;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -261,6 +262,54 @@ class InterviewProgressIntegrationTest {
         assertThat(CALLS).isEmpty();
     }
 
+    @Test
+    void 질문_음성을_만들고_같은_문장은_저장한_음성을_다시_쓴다() throws Exception {
+        // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
+        jdbc.update("delete from question_speeches");
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long question = firstQuestion(id);
+        String text = question(question).getQuestionText();
+
+        byte[] first = call(get(INTERVIEWS + "/" + id + "/questions/" + question + "/speech"), member)
+                .andExpect(status().isOk()).andExpect(header().string("Content-Type", "audio/mpeg"))
+                .andReturn().getResponse().getContentAsByteArray();
+        byte[] second = call(get(INTERVIEWS + "/" + id + "/questions/" + question + "/speech"), member)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+
+        assertThat(new String(first, StandardCharsets.UTF_8)).isEqualTo("ID3-" + text);
+        assertThat(second).isEqualTo(first);
+        assertThat(CALLS).hasSize(1);
+        assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/speech-syntheses");
+        assertThat(CALLS.getFirst().body().path("voice").asString()).isEqualTo("ko-KR-InJoonNeural");
+    }
+
+    @Test
+    void 질문_음성은_본인의_진행_중인_면접만_받고_실패한_음성은_저장하지_않는다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long question = firstQuestion(id);
+        String speech = INTERVIEWS + "/" + id + "/questions/" + question + "/speech";
+        jdbc.update("delete from question_speeches");
+
+        call(get(speech), member()).andExpect(status().isForbidden());
+        REPLY.set(call -> new Reply(503, "{\"code\":\"TTS_FAILED\"}"));
+        call(get(speech), member).andExpect(status().isBadGateway());
+        REPLY.set(InterviewProgressIntegrationTest::reply);
+        call(get(speech), member).andExpect(status().isOk());
+        assertThat(CALLS).hasSize(2);
+
+        call(post(INTERVIEWS + "/" + id + "/finish"), member).andExpect(status().isOk());
+        call(get(speech), member).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 면접_준비_화면의_미리_듣기_음성을_받는다() throws Exception {
+        byte[] audio = call(get(INTERVIEWS + "/speech-sample"), member).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(audio, StandardCharsets.UTF_8)).isEqualTo("ID3-안녕하세요. 면접관 목소리가 잘 들리나요?");
+    }
+
     private String create(long memberId, String body) throws Exception {
         String response = call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), memberId)
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -343,6 +392,7 @@ class InterviewProgressIntegrationTest {
 
     private static Reply reply(Call call) {
         String requestId = call.body().path("requestId").asString();
+        if (call.path().endsWith("/speech-syntheses")) return new Reply(200, "ID3-" + call.body().path("text").asString());
         if (call.path().endsWith("/experience/question-sets")) {
             String question = """
                     {"order":%d,"text":"주문 조회가 느려진 원인을 어떻게 찾으셨나요? %d","targetUnitIds":["U2"],
