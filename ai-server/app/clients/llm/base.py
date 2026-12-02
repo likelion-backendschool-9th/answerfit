@@ -45,6 +45,11 @@ def schema_violation(reason: str) -> AppError:
     return AppError(ErrorCode.LLM_SCHEMA_VIOLATION, reason, retryable=True)
 
 
+def truncated_output() -> AppError:
+    """출력 토큰 한도에서 잘렸다. 같은 한도로 다시 부르면 또 잘리므로 재시도하지 않는다."""
+    return AppError(ErrorCode.LLM_SCHEMA_VIOLATION, "LLM 출력이 토큰 한도에서 잘렸다")
+
+
 def parse_json_object(text: str | None) -> dict[str, Any]:
     try:
         data = json.loads(text or "")

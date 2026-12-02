@@ -79,12 +79,15 @@ def pick_bank(
     excluded_ids: Collection[int],
     seed: int,
 ) -> list[BankCandidate]:
-    """가중치가 큰 단위부터 한 바퀴에 하나씩 고른다. 모자라면 제외 목록을 무시한다."""
-    allowed = [item for item in candidates if item.bank_question_id not in excluded_ids]
-    for pool in (allowed, candidates):
-        if len(pool) >= count:
-            return _round_robin(pool, count, units, seed)
-    raise AppError(ErrorCode.QUESTION_GENERATION_FAILED, f"인성 문제은행 질문이 부족하다({len(candidates)}/{count})")
+    """가중치가 큰 단위부터 한 바퀴에 하나씩 고른다. 안 본 질문을 먼저 다 쓰고, 모자란 만큼만 본 질문에서 채운다."""
+    if len(candidates) < count:
+        raise AppError(
+            ErrorCode.QUESTION_GENERATION_FAILED, f"인성 문제은행 질문이 부족하다({len(candidates)}/{count})"
+        )
+    unseen = [item for item in candidates if item.bank_question_id not in excluded_ids]
+    seen = [item for item in candidates if item.bank_question_id in excluded_ids]
+    picked = _round_robin(unseen, min(count, len(unseen)), units, seed)
+    return picked + _round_robin(seen, count - len(picked), units, seed)
 
 
 def _round_robin(pool: Sequence[BankCandidate], count: int, units: Sequence[Unit], seed: int) -> list[BankCandidate]:

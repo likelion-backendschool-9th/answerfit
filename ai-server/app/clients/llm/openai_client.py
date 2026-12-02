@@ -15,6 +15,7 @@ from app.clients.llm.base import (
     schema_violation,
     status_error,
     timeout_error,
+    truncated_output,
 )
 from app.core.providers import ModelSpec
 from app.domain.schema_builder import StrictSchema
@@ -56,6 +57,8 @@ class OpenAIClient:
         if not response.choices or response.usage is None:
             raise invalid_response_error()
         choice = response.choices[0]
+        if choice.finish_reason == "length":
+            raise truncated_output()
         if choice.message.refusal or choice.finish_reason != "stop":
             raise schema_violation(f"LLM 출력이 완성되지 않았다({choice.finish_reason})")
         return LLMResult(

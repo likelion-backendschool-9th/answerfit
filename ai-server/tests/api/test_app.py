@@ -7,6 +7,7 @@ from app.api.v1 import router as v1
 from app.core.errors import AppError, ErrorCode
 from app.main import create_app
 from app.schemas.base import CamelModel
+from app.services.llm_runner import LLMRunner
 from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, make_settings
 
 HEADERS = {"X-Internal-Token": INTERNAL_TOKEN}
@@ -105,3 +106,9 @@ def test_non_finite_numbers_are_rejected(value: str) -> None:
 
     with pytest.raises(ValidationError):
         Vector.model_validate_json(f'{{"values": [{value}]}}')
+
+
+def test_llm_runner_is_shared_on_app_state() -> None:
+    # 서류 분석(#107)처럼 라우터가 앱 상태의 runner를 직접 쓴다.
+    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    assert isinstance(app.state.llm_runner, LLMRunner)
