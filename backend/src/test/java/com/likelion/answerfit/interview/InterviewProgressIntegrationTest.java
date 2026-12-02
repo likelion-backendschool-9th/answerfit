@@ -69,9 +69,9 @@ class InterviewProgressIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private EntityManager em;
+    @Autowired private com.likelion.answerfit.experience.application.port.in.ExperienceUseCase experiences;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private com.likelion.answerfit.experience.application.port.in.ExperienceUseCase experiences;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
     private TransactionTemplate tx;
