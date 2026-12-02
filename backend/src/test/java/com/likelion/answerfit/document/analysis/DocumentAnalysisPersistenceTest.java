@@ -12,10 +12,11 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import static org.assertj.core.api.Assertions.*;
 @DataJpaTest
-@Import(DocumentAnalysisPersistenceAdapter.class)
+@Import({DocumentAnalysisPersistenceAdapter.class, com.likelion.answerfit.document.adapter.out.persistence.DocumentGroupPersistenceAdapter.class})
 class DocumentAnalysisPersistenceTest {
     @Autowired EntityManager em;
     @Autowired DocumentAnalysisPort data;
+    @Autowired com.likelion.answerfit.document.application.port.out.DocumentGroupPort groups;
     private DocumentGroup group() {
         var group=DocumentGroup.builder().userId(1L).name("분석").build(); em.persist(group);
         em.persist(Document.createFromText(1L,group,DocType.JOB_DESCRIPTION,"JD","Java 개발")); em.flush(); return group;
@@ -52,5 +53,18 @@ class DocumentAnalysisPersistenceTest {
         assertThatThrownBy(() -> data.claim(1,group.getId(),now.plusSeconds(179))).isInstanceOf(CustomException.class);
         var retry=data.claim(1,group.getId(),now.plusSeconds(180)).getFirst();
         assertThat(retry.token()).isNotEqualTo(first.token()); assertThat(data.start(first,now.plusSeconds(181))).isFalse();
+    }
+    @Test void 목록은_실제_분석시작시각을_반환하고_만료작업을_처리중으로_표시하지않는다() {
+        var group = group();
+        Instant expired = Instant.now().minusSeconds(181);
+        data.claim(1, group.getId(), expired);
+        var stale = groups.list(1).getFirst();
+        assertThat(stale.analysisStartedAt()).isEqualTo(expired);
+        assertThat(stale.analyzing()).isFalse();
+        Instant retry = Instant.now();
+        data.claim(1, group.getId(), retry);
+        var active = groups.list(1).getFirst();
+        assertThat(active.analysisStartedAt()).isEqualTo(retry);
+        assertThat(active.analyzing()).isTrue();
     }
 }
