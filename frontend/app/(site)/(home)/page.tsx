@@ -12,7 +12,7 @@ export default function HomePage() {
   return (
     <>
       <SnapScroll />
-      <TopBar current={PATHS.home} />
+      <TopBar current={PATHS.home} showLogout />
       <div data-snap-sections>
         <HomeHero />
         <RoomsSection />

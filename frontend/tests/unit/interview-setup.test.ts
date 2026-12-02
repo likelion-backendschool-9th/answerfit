@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { initialSetup, isDate, longDateLabel, setupError, todayInSeoul } from "@/features/interview/setup";
+import { initialSetup, isDate, keepDateOf, longDateLabel, setupError, todayInSeoul } from "@/features/interview/setup";
 import { monthDays, shiftMonth } from "@/lib/calendar";
 import type { DocumentGroup, InterviewSetup } from "@/features/interview/types";
 
 const group = (id: string, error: string | null = null): DocumentGroup => ({ id, name: id, shortName: id, description: "", interviewDate: null, error, createdOn: "2026-11-01", files: [] });
 const groups = [group("good"), group("bad", "스캔 실패")];
-const setup: InterviewSetup = { mode: "practice", type: "experience", count: 5, groupId: "good", deleteAfter: "2026-12-10" };
+const setup: InterviewSetup = { company: "private", mode: "practice", type: "experience", count: 5, groupId: "good", deleteAfter: "2026-12-10" };
 const check = (change: Partial<InterviewSetup>) => setupError({ ...setup, ...change }, groups, "2026-11-25");
 
 describe("setupError", () => {
@@ -18,6 +18,14 @@ describe("setupError", () => {
   it("오늘은 되고 어제는 막는다", () => {
     expect(check({ deleteAfter: "2026-11-25" })).toBeUndefined();
     expect(check({ deleteAfter: "2026-11-24" })).toBeDefined();
+  });
+  it("50일째까지 되고 51일째는 막는다", () => {
+    expect(check({ deleteAfter: "2027-01-14" })).toBeUndefined();
+    expect(check({ deleteAfter: "2027-01-15" })).toBeDefined();
+  });
+  it("기업 구분을 고르지 않으면 막는다", () => {
+    expect(check({ company: null })).toBeDefined();
+    expect(check({ company: "toString" as InterviewSetup["company"] })).toBeDefined();
   });
   it("정해지지 않은 유형과 방식을 막는다", () => {
     expect(check({ type: "group" as InterviewSetup["type"] })).toBeDefined();
@@ -59,17 +67,25 @@ it("오늘은 한국 시간으로 계산한다", () => {
   expect(todayInSeoul(new Date("2026-11-24T15:30:00Z"))).toBe("2026-11-25");
 });
 
+it("면접일이 오늘부터 50일 안일 때만 보관 날짜로 쓴다", () => {
+  expect(keepDateOf(null, "2026-11-25")).toBeNull();
+  expect(keepDateOf("2026-11-24", "2026-11-25")).toBeNull();
+  expect(keepDateOf("2026-11-25", "2026-11-25")).toBe("2026-11-25");
+  expect(keepDateOf("2027-01-14", "2026-11-25")).toBe("2027-01-14");
+  expect(keepDateOf("2027-01-15", "2026-11-25")).toBeNull();
+});
+
 describe("initialSetup", () => {
   const list = [group("bad", "스캔 실패"), { ...group("a"), interviewDate: "2026-12-10" }, { ...group("b"), interviewDate: "2026-11-01" }];
   it("값이 없으면 쓸 수 있는 첫 그룹과 기본값", () => {
-    expect(initialSetup(list, {}, "2026-11-25")).toEqual({ mode: "practice", type: "experience", count: 5, groupId: "a", deleteAfter: "2026-12-10" });
+    expect(initialSetup(list, {}, "2026-11-25")).toEqual({ company: null, mode: "practice", type: "experience", count: 5, groupId: "a", deleteAfter: "2026-12-10" });
   });
   it("인성·PT 면접도 주소로 고를 수 있다", () => {
     expect(initialSetup(list, { type: "personality" }, "2026-11-25").type).toBe("personality");
     expect(initialSetup(list, { type: "pt" }, "2026-11-25").type).toBe("pt");
   });
   it("주소의 값을 따르고 지난 면접일은 비운다", () => {
-    expect(initialSetup(list, { group: "b", mode: "real", type: "cs", count: "3" }, "2026-11-25")).toEqual({ mode: "real", type: "cs", count: 3, groupId: "b", deleteAfter: null });
+    expect(initialSetup(list, { group: "b", company: "public", mode: "real", type: "cs", count: "3" }, "2026-11-25")).toEqual({ company: "public", mode: "real", type: "cs", count: 3, groupId: "b", deleteAfter: null });
   });
   it("잘못된 값과 실패한 그룹은 무시한다", () => {
     expect(initialSetup(list, { group: "bad", mode: "x", type: "toString", count: "99" }, "2026-11-25")).toMatchObject({ mode: "practice", type: "experience", count: 5, groupId: "a" });

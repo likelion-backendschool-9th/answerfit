@@ -39,6 +39,8 @@ export type LikedAnswer = { id: string; interviewId: string; text: string; date:
 export type QuestionCategoryOption = { id: string; name: string };
 export type QuestionInput = { categoryId: string; text: string };
 export type ReportInput = { questionId: string; reason: string; detail: string };
+/** 키워드 → 관련 CS 질문 */
+export type RelatedQuestions = Record<string, { id: string; category: string; text: string }[]>;
 export type SimilarQuestion = { id: string; text: string };
 export type SimilarResult = { question: SimilarQuestion | null; error?: string };
 export type QuestionLikeResult = { likeCount: number; isLiked: boolean };

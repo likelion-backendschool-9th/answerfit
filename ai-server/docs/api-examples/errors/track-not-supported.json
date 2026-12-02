@@ -1,0 +1,68 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/section-scores",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PUBLIC",
+    "interviewType": "CS",
+    "rubricVersion": "private-v4-2026-12-01/private-cs-v4-2026-12-01",
+    "threads": [
+      {
+        "mainQuestionId": 201,
+        "status": "DONE",
+        "zeroReason": null,
+        "units": [
+          {
+            "unitId": "U1",
+            "points": 70.0
+          },
+          {
+            "unitId": "U2",
+            "points": 85.0
+          },
+          {
+            "unitId": "U3",
+            "points": 77.5
+          },
+          {
+            "unitId": "U4",
+            "points": null
+          }
+        ],
+        "basicScore": 70.0,
+        "totalScore": 75.25
+      },
+      {
+        "mainQuestionId": 202,
+        "status": "DONE",
+        "zeroReason": "EVASIVE",
+        "units": [
+          {
+            "unitId": "U1",
+            "points": 0.0
+          },
+          {
+            "unitId": "U2",
+            "points": 0.0
+          },
+          {
+            "unitId": "U3",
+            "points": 0.0
+          },
+          {
+            "unitId": "U4",
+            "points": 0.0
+          }
+        ],
+        "basicScore": 0.0,
+        "totalScore": 0.0
+      }
+    ]
+  },
+  "status": 422,
+  "response": {
+    "code": "TRACK_NOT_SUPPORTED",
+    "message": "지원하지 않는 면접이다: CS/PUBLIC",
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
+  }
+}

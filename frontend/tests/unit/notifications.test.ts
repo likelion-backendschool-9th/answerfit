@@ -1,13 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as stream } from "@/app/api/notifications/stream/route";
 import { getNotificationInbox, markNotificationRead } from "@/features/notification/api";
 import { newestFirst, notificationHref, notificationTime } from "@/features/notification/rules";
 import type { Notification } from "@/features/notification/types";
 
 const mocks = vi.hoisted(() => ({
-  member: vi.fn(), mode: vi.fn(), records: new Map<string, unknown>(),
+  member: vi.fn(), mode: vi.fn(), token: vi.fn(), records: new Map<string, unknown>(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/session/guard", () => ({ requireMember: mocks.member }));
+vi.mock("@/features/session/session", () => ({ getAccessToken: mocks.token }));
 vi.mock("@/demo/mode", () => ({ getDataMode: mocks.mode }));
 vi.mock("@/demo/store", () => ({
   readStore: async (key: string, fallback: unknown) => mocks.records.get(key) ?? fallback,
@@ -19,6 +21,13 @@ beforeEach(() => {
   mocks.records.clear();
   mocks.member.mockResolvedValue({ email: "jiwoo@answerfit.kr", nickname: "지우", role: "member" });
   mocks.mode.mockResolvedValue("mock");
+  mocks.token.mockResolvedValue("member-token");
+  vi.stubEnv("BACKEND_URL", undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("알림 목록과 읽음 처리", () => {
@@ -59,6 +68,57 @@ describe("알림 목록과 읽음 처리", () => {
     await expect(getNotificationInbox()).resolves.toMatchObject({ items: [], error: expect.any(String) });
     await expect(markNotificationRead("notification-1")).resolves.toMatchObject({ ok: false });
     expect(mocks.records.size).toBe(0);
+  });
+
+  it("서버 커서와 목록 밖 미읽음 개수, 읽음 서버 시각을 전달한다", async () => {
+    mocks.mode.mockResolvedValue("api");
+    vi.stubEnv("BACKEND_URL", "https://backend.example");
+    const page = { items: [], unreadCount: 27, nextCursor: "second" };
+    const receipt = { readAt: "2026-11-30T12:00:00Z", unreadCount: 26 };
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ success: true, data: page }))
+      .mockResolvedValueOnce(Response.json({ success: true, data: receipt }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(getNotificationInbox("first+")).resolves.toEqual(page);
+    await expect(markNotificationRead("40")).resolves.toEqual({ ok: true, ...receipt });
+    expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.example/api/v1/notifications?cursor=first%2B");
+    expect(fetcher.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer member-token");
+    expect(String(fetcher.mock.calls[1][0])).toBe("https://backend.example/api/v1/notifications/40/read");
+    expect(fetcher.mock.calls[1][1].method).toBe("PATCH");
+  });
+});
+
+describe("알림 스트림 프록시", () => {
+  it("쿠키의 토큰을 요청에만 쓰고 SSE와 취소 신호를 전달한다", async () => {
+    mocks.mode.mockResolvedValue("api");
+    vi.stubEnv("BACKEND_URL", "https://backend.example");
+    const request = new Request("https://answerfit.example/api/notifications/stream");
+    const fetcher = vi.fn().mockResolvedValue(new Response("event: ready\ndata:\n\n", {
+      headers: { "content-type": "text/event-stream" },
+    }));
+    vi.stubGlobal("fetch", fetcher);
+
+    const response = await stream(request);
+    expect(await response.text()).toBe("event: ready\ndata:\n\n");
+    expect(response.headers.get("Authorization")).toBeNull();
+    expect(response.headers.get("X-Accel-Buffering")).toBe("no");
+    const [url, options] = fetcher.mock.calls[0];
+    expect(String(url)).toBe("https://backend.example/api/v1/notifications/stream");
+    expect(options.headers.Authorization).toBe("Bearer member-token");
+    expect(options.signal).toBe(request.signal);
+    expect(options.redirect).toBe("error");
+  });
+
+  it("인증 거절은 연결을 끝내고 일시 장애는 재연결시킨다", async () => {
+    mocks.mode.mockResolvedValue("api");
+    vi.stubEnv("BACKEND_URL", "https://backend.example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 })));
+    const url = "https://answerfit.example/api/notifications/stream";
+    expect((await stream(new Request(url))).status).toBe(204);
+    const retry = await stream(new Request(url));
+    expect(retry.status).toBe(200);
+    expect(await retry.text()).toBe("retry: 5000\n\n");
   });
 });
 

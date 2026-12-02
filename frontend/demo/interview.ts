@@ -69,6 +69,7 @@ const open = ({ id, category, text, hint }: Question): Question => ({ id, catego
 /** 마지막 면접 하나만 쿠키에 남긴다 */
 type Saved = {
   id: string;
+  company: InterviewSetup["company"];
   mode: InterviewSetup["mode"];
   type: InterviewSetup["type"];
   count: number;
@@ -87,6 +88,7 @@ async function read(id: string): Promise<Saved | null> {
     if (!saved || saved.id !== id || !saved.type || !(saved.type in QUESTIONS)) return null;
     return {
       id,
+      company: saved.company ?? null,
       mode: saved.mode === "real" ? "real" : "practice",
       type: saved.type,
       count: Number(saved.count) || 0,
@@ -106,9 +108,9 @@ async function write(saved: Saved) {
   (await cookies()).set(COOKIE, JSON.stringify(saved), { path: "/", sameSite: "lax", httpOnly: true });
 }
 
-export async function createDemoInterview({ mode, type, count, groupId, deleteAfter }: InterviewSetup) {
+export async function createDemoInterview({ company, mode, type, count, groupId, deleteAfter }: InterviewSetup) {
   const id = `demo-${Date.now().toString(36)}`;
-  await write({ id, mode, type, count, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
+  await write({ id, company, mode, type, count, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
   return id;
 }
 
@@ -161,6 +163,7 @@ function toResult(saved: Saved, names: Map<string, string>): InterviewResult {
   return {
     id: saved.id,
     title: saved.title ?? defaultTitle(saved.startedAt),
+    company: saved.company,
     mode: saved.mode,
     type: saved.type,
     groupId: saved.groupId,

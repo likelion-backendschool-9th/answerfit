@@ -163,5 +163,13 @@ describe("승인 대기·신고 목록", () => {
     expect(partialListNotice(100, 100)).toBeNull();
     expect(partialListNotice(3, 3)).toBeNull();
     expect(partialListNotice(100, 101)).toBe("전체 101건 중 최근 100건만 보여요.");
+describe("하루 면접 한도", () => {
+  it("비우면 기본값, 0~20회만 받는다", () => {
+    expect(readDailyLimit(" ")).toEqual({ value: null });
+    expect(readDailyLimit("0")).toEqual({ value: 0 });
+    expect(readDailyLimit("20")).toEqual({ value: 20 });
+    expect(readDailyLimit("21")).toHaveProperty("error");
+    expect(readDailyLimit("-1")).toHaveProperty("error");
+    expect(readDailyLimit("2.5")).toHaveProperty("error");
   });
 });

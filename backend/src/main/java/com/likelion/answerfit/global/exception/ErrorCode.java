@@ -36,6 +36,9 @@ public enum ErrorCode {
     WITHDRAWN(ErrorDomain.BUSINESS, "111", HttpStatus.FORBIDDEN, "탈퇴한 계정이에요."),
     PASSWORD_MISMATCH(ErrorDomain.BUSINESS, "112", HttpStatus.BAD_REQUEST, "현재 비밀번호가 맞지 않아요."),
     PASSWORD_NOT_SET(ErrorDomain.BUSINESS, "113", HttpStatus.CONFLICT, "소셜 로그인으로 가입한 계정은 비밀번호가 없어요."),
+    CANNOT_SUSPEND_SELF(ErrorDomain.BUSINESS, "114", HttpStatus.CONFLICT, "자기 자신은 이용 정지할 수 없어요."),
+    ALREADY_SUSPENDED(ErrorDomain.BUSINESS, "115", HttpStatus.CONFLICT, "이미 이용 정지된 회원이에요."),
+    NOT_SUSPENDED(ErrorDomain.BUSINESS, "116", HttpStatus.CONFLICT, "이용 정지된 회원이 아니에요."),
 
     // 2xx: 관리자 문제은행
     ADMIN_QUESTION_NOT_FOUND(ErrorDomain.BUSINESS, "301", HttpStatus.NOT_FOUND, "질문을 찾을 수 없습니다."),
@@ -52,6 +55,13 @@ public enum ErrorCode {
 
     // 4xx: 공지사항
     NOTICE_NOT_FOUND(ErrorDomain.BUSINESS, "401", HttpStatus.NOT_FOUND, "공지를 찾을 수 없어요."),
+
+    // 5xx: 인앱 알림
+    NOTIFICATION_NOT_FOUND(ErrorDomain.BUSINESS, "501", HttpStatus.NOT_FOUND, "알림을 찾을 수 없어요."),
+    NOTIFICATION_STREAM_BUSY(ErrorDomain.BUSINESS, "502", HttpStatus.SERVICE_UNAVAILABLE, "알림 연결이 많아요. 잠시 뒤 다시 시도해 주세요."),
+
+    // 6xx: 면접 진행·평가
+    INTERVIEW_STATE_CONFLICT(ErrorDomain.BUSINESS, "601", HttpStatus.CONFLICT, "면접 상태가 바뀌었어요. 다시 확인해 주세요."),
 
     // ===== INFRA: 외부 연동 =====
     // 1xx: 소셜 로그인 제공자(카카오·구글·GitHub). detail에 제공자 이름을 넣은 문장을 쓴다
