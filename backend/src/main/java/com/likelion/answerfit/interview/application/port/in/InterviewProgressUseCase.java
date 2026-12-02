@@ -19,6 +19,12 @@ public interface InterviewProgressUseCase {
 
     void finish(long memberId, long sessionId);
 
+    /** 질문을 읽은 MP3. 같은 문장은 저장해 둔 음성을 쓴다. */
+    byte[] speech(long memberId, long sessionId, long questionId);
+
+    /** 면접 준비 화면에서 목소리를 미리 듣는 문장 */
+    byte[] sampleSpeech(long memberId);
+
     /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
     record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter) {}
 

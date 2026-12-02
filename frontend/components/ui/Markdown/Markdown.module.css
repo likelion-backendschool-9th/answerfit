@@ -1,0 +1,82 @@
+/* Markdown이 만든 요소는 클래스를 붙일 수 없어 이 상자 아래의 태그로 꾸민다. */
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown :where(p, ul, ol, pre, blockquote, table) {
+  margin-top: var(--space-4);
+}
+
+.markdown :where(h1, h2, h3, h4) {
+  margin-top: var(--space-6);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.markdown :where(ul, ol) {
+  padding-left: var(--space-6);
+}
+
+.markdown ul {
+  list-style: disc;
+}
+
+.markdown ol {
+  list-style: decimal;
+}
+
+.markdown li + li {
+  margin-top: var(--space-1);
+}
+
+.markdown strong {
+  font-weight: 600;
+}
+
+.markdown a {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.markdown code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.markdown pre {
+  overflow-x: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown blockquote {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.markdown :where(th, td) {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.markdown th {
+  background: var(--color-surface-subtle);
+  font-weight: 500;
+}

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
@@ -43,6 +44,8 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Question {
+
+    private static final Set<String> RUBRIC_UNITS = Set.of("U1", "U2", "U3", "U4");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -103,6 +106,9 @@ public class Question {
 
     @Column(name = "input_revision", nullable = false)
     private long inputRevision;
+
+    @Column(name = "rubric_unit_id", length = 10)
+    private String rubricUnitId;
 
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
@@ -208,6 +214,13 @@ public class Question {
         }
         revision++;
         inputRevision++;
+    }
+
+    // 인성 면접이 질문을 고를 때 쓰는 평가 기준 능력단위(U1 협업, U2 오너십, U3 학습, U4 실패 대응). null이면 출제하지 않는다.
+    public void assignRubricUnit(String unitId) {
+        Assert.state(major == QuestionMajor.PERSONALITY, "인성 질문에만 능력단위를 지정할 수 있습니다.");
+        Assert.isTrue(unitId == null || RUBRIC_UNITS.contains(unitId), "능력단위는 U1~U4입니다.");
+        this.rubricUnitId = unitId;
     }
 
     public void restoreByAdmin() {

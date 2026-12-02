@@ -80,8 +80,8 @@ def _problem(answer: str, keywords: Sequence[str]) -> str | None:
         return "답안이 비어 있음"
     if len(answer) > _MAX_ANSWER_CHARS:
         return f"답안이 {_MAX_ANSWER_CHARS}자를 넘음"
-    # 화면이 첫 문단을 요약 상자에 글자 그대로 보여 준다.
-    if answer.startswith(("#", "- ", "* ", "```", "|", "**")):
+    # 화면이 첫 문단을 요약 상자에 보여 주므로 제목·목록·코드·표로 시작하면 안 된다.
+    if answer.startswith(("#", "- ", "* ", "```", "|")):
         return "첫 문단이 요약 문장이 아님"
     if not keywords:
         return f"{_MAX_KEYWORD_CHARS}자 이내의 키워드가 없음"

@@ -12,7 +12,15 @@ public interface InterviewAi {
 
     List<GeneratedQuestion> generateExperienceQuestions(QuestionSetInput input) throws AiFailure;
 
+    List<PlannedQuestion> planPersonalityQuestions(PersonalitySetInput input) throws AiFailure;
+
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
+
+    /** 무음이면 빈 문자열이다. */
+    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+
+    /** 문장을 읽은 MP3 */
+    byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
 
     record SourceDocument(long documentId, String docType, String text) {}
 
@@ -23,6 +31,15 @@ public interface InterviewAi {
 
     /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
     record GeneratedQuestion(String text, String intent, String hint, Long competencyId, JsonNode meta) {}
+
+    record BankCandidate(long bankQuestionId, String unitId, String text, String hint) {}
+
+    /** excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다. */
+    record PersonalitySetInput(String requestId, CompanyType companyType, int questionCount, List<BankCandidate> candidates,
+                               List<Long> excludedBankQuestionIds) {}
+
+    /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
+    record PlannedQuestion(long bankQuestionId, String text, String hint, String intent, JsonNode meta) {}
 
     record Turn(long questionId, boolean main, String text, String answerText) {}
 
@@ -39,8 +56,20 @@ public interface InterviewAi {
     record FollowUp(String text, String intent, JsonNode meta) {}
 
     final class AiFailure extends Exception {
+        private final boolean retryable;
+
         public AiFailure(String message) {
+            this(message, false);
+        }
+
+        public AiFailure(String message, boolean retryable) {
             super(message);
+            this.retryable = retryable;
+        }
+
+        /** 같은 요청을 다시 보내면 성공할 수 있는 오류(연결, 시간 초과, 5xx) */
+        public boolean retryable() {
+            return retryable;
         }
     }
 }

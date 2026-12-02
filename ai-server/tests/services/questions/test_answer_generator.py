@@ -78,7 +78,7 @@ def test_length_counts_code_points_like_spring() -> None:
         output(" \n"),
         output("# 제목\n\n본문"),
         output("- 목록"),
-        output("**굵게** 시작"),
+        output("```\ncode\n```\n\n본문"),
         output(keywords=[]),
         output(keywords=["가" * 21, " "]),
     ],
@@ -87,6 +87,12 @@ def test_unusable_output_is_regenerated_once(bad: dict[str, Any]) -> None:
     llm = make_llm(bad, output())
     assert post(llm).json()["answer"] == ANSWER
     assert "앞선 출력은 쓸 수 없었습니다" in llm.prompts[1][1]
+
+
+def test_markdown_body_and_bold_summary_are_kept() -> None:
+    # 화면이 Markdown을 그리므로(#35) 요약의 굵게와 본문의 목록·코드를 그대로 둔다.
+    answer = "**인덱스**는 정렬된 구조로 조회를 빠르게 합니다.\n\n- B+Tree\n- `O(log N)`"
+    assert post(make_llm(output(answer))).json()["answer"] == answer
 
 
 def test_still_unusable_is_502_so_spring_retries() -> None:

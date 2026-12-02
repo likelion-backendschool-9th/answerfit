@@ -3,11 +3,13 @@ package com.likelion.answerfit.mypage.adapter.out.persistence;
 import com.likelion.answerfit.document.entity.DocumentGroup;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
+import com.likelion.answerfit.mypage.adapter.out.persistence.projection.ArchiveQuestionRow;
 import com.likelion.answerfit.mypage.application.port.out.MyPagePort;
 import com.likelion.answerfit.mypage.domain.model.MyPageData.ArchiveQuestion;
 import com.likelion.answerfit.mypage.domain.model.MyPageData.InterviewRecord;
 import com.likelion.answerfit.mypage.domain.model.MyPageData.LikedAnswer;
 import com.likelion.answerfit.mypage.domain.model.MyPageData.Section;
+import com.likelion.answerfit.question.entity.QuestionStatus;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -56,7 +58,7 @@ order by s.startedAt desc, s.id desc, i.sectionOrder
                         : em
                                 .createQuery(
                                         "select g from DocumentGroup g where g.userId = :member and"
-                                            + " g.id in :ids",
+                                                + " g.id in :ids",
                                         DocumentGroup.class)
                                 .setParameter("member", memberId)
                                 .setParameter("ids", groupIds)
@@ -116,44 +118,50 @@ order by s.startedAt desc, s.id desc, i.sectionOrder
     public List<ArchiveQuestion> questions(long memberId, boolean liked) {
         String condition =
                 liked
-                        ? "q.status ="
-                              + " com.likelion.answerfit.question.entity.QuestionStatus.APPROVED"
-                              + " and exists (select l.id from QuestionLike l where l.question = q"
-                              + " and l.id.userId = :member)"
-                        : "q.authorId = :member and q.status <>"
-                              + " com.likelion.answerfit.question.entity.QuestionStatus.HIDDEN";
+                        ? "q.status = :status and exists (select l.id from QuestionLike l where"
+                                + " l.question = q and l.id.userId = :member)"
+                        : "q.authorId = :member and q.status <> :status";
         return em
                 .createQuery(
                         """
-select q.id, q.major, c.name, q.content,
+select new com.likelion.answerfit.mypage.adapter.out.persistence.projection.ArchiveQuestionRow(
+    q.id, q.major, c.name, q.content,
     (select count(l) from QuestionLike l where l.question = q),
     (select count(l) from QuestionLike l where l.question = q and l.id.userId = :member),
     q.authorId, q.status,
     (select count(r) from QuestionReport r where r.question = q and r.reporterId = :member),
-    q.createdAt, q.reviewedAt
+    q.createdAt, q.reviewedAt, c.id)
 from Question q left join q.category c where
 """
                                 + condition
                                 + " order by q.createdAt desc, q.id desc",
-                        Object[].class)
+                        ArchiveQuestionRow.class)
                 .setParameter("member", memberId)
+                .setParameter("status", liked ? QuestionStatus.APPROVED : QuestionStatus.HIDDEN)
                 .getResultList()
                 .stream()
                 .map(
                         row ->
                                 new ArchiveQuestion(
-                                        row[0].toString(),
-                                        lower(row[1]),
-                                        row[2] == null ? "인성" : (String) row[2],
-                                        (String) row[3],
-                                        ((Number) row[4]).longValue(),
-                                        ((Number) row[5]).longValue() > 0,
-                                        Long.valueOf(memberId).equals(row[6]),
-                                        lower(row[7]),
-                                        ((Number) row[8]).longValue() > 0,
-                                        date((Instant) row[9]),
-                                        row[10] == null ? null : date((Instant) row[10]),
-                                        null))
+                                        row.id().toString(),
+                                        lower(row.major()),
+                                        row.categoryName() == null ? "인성" : row.categoryName(),
+                                        row.content(),
+                                        row.likes(),
+                                        row.memberLikes() > 0,
+                                        Long.valueOf(memberId).equals(row.authorId()),
+                                        lower(row.status()),
+                                        row.memberReports() > 0,
+                                        date(row.createdAt()),
+                                        row.reviewedAt() == null
+                                                        || row.status() != QuestionStatus.APPROVED
+                                                ? null
+                                                : date(row.reviewedAt()),
+                                        null,
+                                        row.categoryId() == null
+                                                ? null
+                                                : row.categoryId().toString(),
+                                        row.reviewedAt() == null ? null : date(row.reviewedAt())))
                 .toList();
     }
 

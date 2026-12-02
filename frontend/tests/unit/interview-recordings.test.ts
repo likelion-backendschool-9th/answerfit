@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { beginRecording, saveRecording, recordingUrl, uploadRecording, uploadRecordings, discardRecordings } from "@/features/interview/recordings";
+import { beginRecording, saveRecording, recordingUrl, uploadAnswerRecording, uploadRecording, uploadRecordings, discardRecordings } from "@/features/interview/recordings";
 const fetcher = vi.fn<typeof fetch>();
 beforeEach(() => { vi.stubGlobal("fetch", fetcher); fetcher.mockReset(); fetcher.mockResolvedValue(new Response(null, { status: 204 })); });
 afterEach(() => vi.unstubAllGlobals());
@@ -15,6 +15,29 @@ it("녹화 종료를 기다린 뒤 저장하며 중복 업로드를 막는다", 
   await finished; await uploadRecordings("wait");
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0][1]?.method).toBe("PUT");
+});
+it("답변을 보내기 전에 그 문항의 녹화가 끝나 올라갈 때까지 기다린다", async () => {
+  beginRecording("answer", "q");
+  let done = false;
+  const waiting = uploadAnswerRecording("answer", "q").then(() => { done = true; });
+  await Promise.resolve();
+  expect(done).toBe(false);
+  saveRecording("answer", "q", new Blob(["video"], { type: "video/webm" }));
+  await waiting;
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await uploadAnswerRecording("answer", "other");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it("답변 녹화는 한 번 더 올려 보고, 그래도 실패하면 알린다", async () => {
+  saveRecording("flaky", "q", new Blob(["video"], { type: "video/webm" }));
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await uploadAnswerRecording("flaky", "q");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+
+  saveRecording("down", "q", new Blob(["video"], { type: "video/webm" }));
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await expect(uploadAnswerRecording("down", "q")).rejects.toThrow("영상을 저장하지 못했어요");
+  expect(fetcher).toHaveBeenCalledTimes(4);
 });
 it("실패한 업로드는 로컬 원본을 남기고 재시도한다", async () => {
   saveRecording("retry", "q", new Blob(["video"], { type: "video/webm" }));
