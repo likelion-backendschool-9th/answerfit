@@ -3,7 +3,11 @@
   "path": "/internal/v1/transcriptions/upload",
   "query": {
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
-    "locale": "ko-KR"
+    "locale": "ko-KR",
+    "phraseHints": [
+      "B+Tree",
+      "카디널리티"
+    ]
   },
   "contentType": "video/webm;codecs=vp8,opus",
   "body": "<녹음 파일 바이너리>",
@@ -12,6 +16,6 @@
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
     "text": "인덱스는 B+Tree로 정렬되어 조회가 빠릅니다.",
     "durationSec": 74.2,
-    "phraseHintsApplied": false
+    "phraseHintsApplied": true
   }
 }
