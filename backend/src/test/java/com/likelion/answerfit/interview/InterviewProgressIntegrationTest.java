@@ -71,6 +71,7 @@ class InterviewProgressIntegrationTest {
     @Autowired private EntityManager em;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase progress;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
     private TransactionTemplate tx;
@@ -348,6 +349,9 @@ class InterviewProgressIntegrationTest {
             }
             return ids;
         });
+    }
+
+    @Test
     void 질문_음성을_만들고_같은_문장은_저장한_음성을_다시_쓴다() throws Exception {
         // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
         jdbc.update("delete from question_speeches");
@@ -408,6 +412,46 @@ class InterviewProgressIntegrationTest {
 
         assertThat(CALLS).hasSize(2);
         assertThat(jdbc.queryForObject("select count(*) from question_speeches", Integer.class)).isZero();
+    }
+
+    @Test
+    void 고른_목소리와_속도로_질문을_읽고_미리_듣기도_같다() throws Exception {
+        jdbc.update("delete from question_speeches");
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,"
+                + "\"voice\":\"female\",\"speed\":\"slow\"}");
+        long question = firstQuestion(id);
+
+        call(get(INTERVIEWS + "/" + id + "/questions/" + question + "/speech"), member).andExpect(status().isOk());
+        call(get(INTERVIEWS + "/speech-sample?voice=female&speed=slow"), member).andExpect(status().isOk());
+        call(get(INTERVIEWS + "/speech-sample"), member).andExpect(status().isOk());
+
+        assertThat(CALLS).extracting(call -> call.body().path("voice").asString() + " " + call.body().path("rate").asInt())
+                .containsExactly("ko-KR-SunHiNeural -15", "ko-KR-SunHiNeural -15", "ko-KR-InJoonNeural 0");
+    }
+
+    @Test
+    void 정해_두지_않은_목소리와_속도는_거절한다() throws Exception {
+        bank(3);
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"voice\":\"child\"}"), member)
+                .andExpect(status().isBadRequest());
+        call(get(INTERVIEWS + "/speech-sample?speed=turbo"), member).andExpect(status().isBadRequest());
+        assertThat(CALLS).isEmpty();
+    }
+
+    @Test
+    void 만든_지_30일이_지난_질문_음성만_지운다() {
+        jdbc.update("delete from question_speeches");
+        tx.executeWithoutResult(s -> {
+            em.persist(new com.likelion.answerfit.interview.entity.QuestionSpeech("old", "ko-KR-InJoonNeural", new byte[] {1}));
+            em.persist(new com.likelion.answerfit.interview.entity.QuestionSpeech("new", "ko-KR-InJoonNeural", new byte[] {1}));
+        });
+        jdbc.update("update question_speeches set created_at = ? where speech_key = 'old'",
+                java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofDays(31))));
+
+        assertThat(progress.cleanSpeeches()).isEqualTo(1);
+        assertThat(jdbc.queryForList("select speech_key from question_speeches", String.class)).containsExactly("new");
     }
 
     @Test
