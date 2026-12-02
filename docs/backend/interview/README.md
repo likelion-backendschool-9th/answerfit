@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | [#88](https://github.com/likelion-backendschool-9th/answerfit/issues/88) | 면접 생성과 질문·꼬리질문 진행 | [progress.md](progress.md) |
 | [#89](https://github.com/likelion-backendschool-9th/answerfit/issues/89) | 답변 녹화를 글자로 바꾸기 | [stt.md](stt.md) |
+| [#48](https://github.com/likelion-backendschool-9th/answerfit/issues/48) | 면접 질문 음성 | [tts.md](tts.md) |
 
 ## 정한 것
 
