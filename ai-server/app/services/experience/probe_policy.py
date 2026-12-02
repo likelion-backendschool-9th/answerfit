@@ -11,6 +11,11 @@ from app.rubrics.rules import HYPOTHETICAL_PROBE
 _UNIT_PRIORITY = ("U2", "U1", "U4", "U3", "U5")
 
 
+def unit_priority(unit_id: str) -> int:
+    """순서표에 없는 능력단위(평가 기준에 새로 생긴 단위)는 맨 뒤에 둔다."""
+    return _UNIT_PRIORITY.index(unit_id) if unit_id in _UNIT_PRIORITY else len(_UNIT_PRIORITY)
+
+
 @dataclass(frozen=True)
 class ProbeConfig:
     """templates에는 확정된 문장만 있다. criterion_priority는 먼저 물을 준거 순서다."""
@@ -38,7 +43,7 @@ class Decision:
 
 
 def probe_config(bundle: RubricBundle, max_per_main: int, max_stt_retries: int) -> ProbeConfig:
-    units = sorted(bundle.task.job_competencies, key=lambda unit: _UNIT_PRIORITY.index(unit.unit_id))
+    units = sorted(bundle.task.job_competencies, key=lambda unit: unit_priority(unit.unit_id))
     return ProbeConfig(
         max_per_main=max_per_main,
         max_stt_retries=max_stt_retries,
