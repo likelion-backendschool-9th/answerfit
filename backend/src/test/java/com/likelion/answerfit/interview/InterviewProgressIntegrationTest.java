@@ -57,6 +57,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"answerfit.question.seed-enabled=false", "answerfit.interview.ai.enabled=true",
+        "answerfit.ai-token.alert-enabled=false",
         "answerfit.interview.ai.token=test-token"})
 @AutoConfigureMockMvc
 class InterviewProgressIntegrationTest {
@@ -348,6 +349,9 @@ class InterviewProgressIntegrationTest {
             }
             return ids;
         });
+    }
+
+    @Test
     void 질문_음성을_만들고_같은_문장은_저장한_음성을_다시_쓴다() throws Exception {
         // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
         jdbc.update("delete from question_speeches");
