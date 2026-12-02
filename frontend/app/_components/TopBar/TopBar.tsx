@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { getSession } from "@/features/session/session";
+import { getSessionOrNull } from "@/features/session/session";
 import { BrandLogo } from "../BrandLogo/BrandLogo";
 import { LoginLink } from "../LoginLink/LoginLink";
 import { Notifications } from "../Notifications/Notifications";
@@ -45,7 +45,7 @@ export function TopBar({ current }: { current: string }) {
 /** 비회원은 로그인·회원가입, 회원은 알림·내 정보 아이콘을 본다 */
 async function Account() {
   // 세션을 못 불러오면 비회원으로 보여 준다. 오류는 화면이 알린다
-  const session = await getSession().catch(() => null);
+  const session = await getSessionOrNull();
   if (!session) {
     return (
       <>

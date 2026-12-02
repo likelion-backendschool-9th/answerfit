@@ -13,6 +13,7 @@ import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.application.port.in.SocialSignupCommand;
 import com.likelion.answerfit.user.application.port.out.SocialAccountPort;
 import com.likelion.answerfit.user.application.port.out.UserPort;
+import com.likelion.answerfit.user.domain.model.KoreanDate;
 import com.likelion.answerfit.user.domain.model.Nickname;
 import com.likelion.answerfit.user.domain.model.SocialAccount;
 import com.likelion.answerfit.user.domain.model.User;
@@ -43,13 +44,18 @@ public class SocialMemberWriter {
         this.nicknameNumber = nicknameNumber;
     }
 
-    /** 같은 계정·닉네임으로 동시에 가입하면 DuplicateUserException. 찾거나 가입시킨 회원의 마지막 로그인 시각을 남긴다 */
+    /**
+     * 같은 계정·닉네임으로 동시에 가입하면 DuplicateUserException. 찾거나 가입시킨 회원의 마지막 로그인 시각을 남긴다.
+     * 정지된 회원은 로그인이 거절되므로 남기지 않는다
+     */
     public User findOrSignUp(SocialSignupCommand command) {
         User user = socialAccountPort.findByProviderAndProviderUserId(command.provider(), command.providerUserId())
                 .map(account -> userPort.findActiveById(account.getUserId())
                         .orElseThrow(() -> new CustomException(ErrorCode.WITHDRAWN)))
                 .orElseGet(() -> signUp(command));
-        userPort.recordLogin(user.getId(), Instant.now());
+        if (!user.isSuspendedOn(KoreanDate.today())) {
+            userPort.recordLogin(user.getId(), Instant.now());
+        }
         return user;
     }
 

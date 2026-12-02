@@ -2,6 +2,7 @@ package com.likelion.answerfit.user.application.service;
 
 import java.time.Instant;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import com.likelion.answerfit.user.domain.model.User;
 import lombok.RequiredArgsConstructor;
 
 /** 운영 배포 전 삭제 (#69). docs/backend/user/dev-admin-login.md */
+@ConditionalOnProperty(name = "answerfit.dev-admin.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -33,8 +35,11 @@ public class DevAdminService implements DevAdminUseCase {
             // 누군가 같은 이메일로 가입한 일반 회원을 관리자로 올리지 않는다
             throw new CustomException(ErrorCode.EMAIL_ALREADY_REGISTERED);
         }
-        userPort.recordLogin(admin.getId(), Instant.now());
-        return MemberView.from(admin);
+        MemberView member = MemberView.from(admin);
+        if (!member.isSuspended()) {
+            userPort.recordLogin(member.id(), Instant.now());
+        }
+        return member;
     }
 
     /** "관리자"를 다른 회원이 쓰고 있으면 뒤에 숫자를 붙인다 */

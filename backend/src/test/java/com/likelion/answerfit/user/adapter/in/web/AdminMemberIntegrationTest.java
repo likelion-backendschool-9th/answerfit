@@ -194,6 +194,18 @@ class AdminMemberIntegrationTest {
                 .andExpect(jsonPath("$.data.seenToday").value(1));
     }
 
+    @Test
+    void 정지된_회원의_로그인_시도는_오늘_로그인에_세지_않는다() throws Exception {
+        suspend(local, KoreanDate.today().plusDays(7).toString(), "광고 반복 등록").andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"jiwoo@example.com\",\"password\":\"password1\"}"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/admin/members/summary").header("Authorization", bearer(admin)))
+                .andExpect(jsonPath("$.data.seenToday").value(0));
+    }
+
     /** 회차 하나에 섹션 sections개를 만든다. 섹션마다 같은 회원이 연결된다 */
     private void interview(User member, String status, Instant startedAt, boolean deleted, int sections) {
         var keys = new org.springframework.jdbc.support.GeneratedKeyHolder();

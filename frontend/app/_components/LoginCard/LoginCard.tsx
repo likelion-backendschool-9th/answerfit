@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/app/_components/BrandLogo/BrandLogo";
 import { PATHS } from "@/app/_lib/paths";
-import { socialLoginNotice } from "@/features/auth/api";
+import { isDevAdminLoginEnabled, socialLoginNotice } from "@/features/auth/api";
 import { safeNextPath } from "@/lib/next-path";
 import { DevAdminLogin } from "../DevAdminLogin/DevAdminLogin";
 import { LoginForm } from "../LoginForm/LoginForm";
@@ -68,7 +68,7 @@ async function Forms({ searchParams }: { searchParams: SearchParams }) {
       <p className={styles.divider}>또는 소셜 계정으로</p>
       <SocialButtons next={next} notice={notice} />
       {/* 운영 배포 전 삭제 (#69) */}
-      <DevAdminLogin />
+      {isDevAdminLoginEnabled() && <DevAdminLogin />}
     </>
   );
 }

@@ -15,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 /**
  * 다른 도메인의 테이블에서 회원 활동 수를 센다. 읽기만 한다.
  * 질문은 questions.author_id, 면접은 회차(interview_sessions)의 섹션(interview)에 있는 users_id로 센다.
- * 한 회차에 섹션이 여럿이어도 회차 하나를 면접 1회로 본다. 취소했거나 지운 회차는 세지 않는다
+ * 한 회차에 섹션이 여럿이어도 회차 하나를 면접 1회로 본다. 취소했거나 지운 회차는 세지 않는다.
+ * TODO: question·interview 도메인에 회원별 수를 주는 in 포트가 생기면 그쪽으로 옮긴다.
+ *  지금은 그쪽 스키마가 바뀌어도 컴파일 오류 없이 여기만 깨지므로, 테이블을 바꿀 때 AdminMemberIntegrationTest를 같이 돌린다
  */
 @Component
 @RequiredArgsConstructor
