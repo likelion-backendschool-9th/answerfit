@@ -12,6 +12,7 @@ import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 import com.likelion.answerfit.user.application.port.out.MemberActivityPort;
 import com.likelion.answerfit.user.application.port.out.UserPort;
+import com.likelion.answerfit.user.application.port.out.UserPort.DailyLimitSetting;
 import com.likelion.answerfit.user.domain.model.KoreanDate;
 
 /** docs/backend/user/daily-limit.md */
@@ -38,8 +39,9 @@ public class UsageService implements UsageUseCase {
 
     @Override
     public UsageView getUsage(Long userId) {
-        userPort.findActiveById(userId).orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
-        int limit = limits.effective(userPort.findDailyInterviewLimit(userId).orElse(null));
+        DailyLimitSetting setting = userPort.findActiveDailyLimit(userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+        int limit = limits.effective(setting.custom());
         Instant todayStart = KoreanDate.today(clock).atStartOfDay(KoreanDate.ZONE).toInstant();
         long used = activityPort.countInterviewsSince(userId, todayStart);
         return new UsageView(limit, used, Math.max(0, limit - used));
