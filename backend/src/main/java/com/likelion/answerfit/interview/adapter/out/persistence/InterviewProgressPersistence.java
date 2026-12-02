@@ -166,7 +166,7 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private InterviewSession start(long memberId, Setup setup, Long groupId) {
         var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                .interviewDate(setup.deleteAfter()).build();
+                .interviewDate(setup.deleteAfter()).ttsVoice(setup.voice()).ttsSpeed(setup.speed()).build();
         em.persist(session);
         em.persist(Interview.builder().session(session).usersId(memberId).sectionOrder((short) 1)
                 .interviewType(setup.type()).questionCount((short) setup.count()).documentGroupId(groupId).build());
@@ -204,7 +204,9 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK);
+            var session = question.getSession();
+            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK,
+                    session.getTtsVoice(), session.getTtsSpeed());
         });
     }
 
@@ -223,6 +225,12 @@ public class InterviewProgressPersistence implements InterviewStore {
         } catch (DataIntegrityViolationException savedByAnotherRequest) {
             // 같은 문장을 동시에 처음 들으면 한쪽만 저장된다. 음성은 같으므로 그대로 둔다.
         }
+    }
+
+    @Override
+    public int deleteSpeechesBefore(java.time.Instant before) {
+        return transaction.execute(status -> em.createQuery("delete from QuestionSpeech s where s.createdAt < :before")
+                .setParameter("before", before).executeUpdate());
     }
 
     @Override

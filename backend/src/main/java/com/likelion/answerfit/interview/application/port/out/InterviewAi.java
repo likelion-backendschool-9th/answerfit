@@ -20,7 +20,8 @@ public interface InterviewAi {
     String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
 
     /** 문장을 읽은 MP3 */
-    byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
+    /** rate는 말하는 속도를 백분율로 바꾼 값이다(0이 보통). */
+    byte[] synthesize(String requestId, String text, String voice, int rate) throws AiFailure;
 
     record SourceDocument(long documentId, String docType, String text) {}
 

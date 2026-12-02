@@ -22,11 +22,16 @@ public interface InterviewProgressUseCase {
     /** 질문을 읽은 MP3. 같은 문장은 저장해 둔 음성을 쓴다. */
     byte[] speech(long memberId, long sessionId, long questionId);
 
-    /** 면접 준비 화면에서 목소리를 미리 듣는 문장 */
-    byte[] sampleSpeech(long memberId);
+    /** 면접 준비 화면에서 고른 목소리·속도로 미리 듣는 문장 */
+    byte[] sampleSpeech(long memberId, String voice, String speed);
+
+    /** 오래된 질문 음성을 지운다(#135). 지운 개수 */
+    int cleanSpeeches();
 
     /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
-    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter) {}
+    /** voice는 male·female, speed는 slow·normal·fast다. 질문을 읽는 면접관 목소리다(#134). */
+    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter,
+                 String voice, String speed) {}
 
     record QuestionView(long id, String category, String text, String hint) {}
 

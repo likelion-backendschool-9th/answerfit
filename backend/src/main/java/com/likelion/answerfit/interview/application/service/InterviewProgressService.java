@@ -32,6 +32,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private static final int KEEP_MAX_DAYS = 50;
     private static final int MAX_ANSWER_SECONDS = Short.MAX_VALUE;
     private static final int MAX_TRANSCRIPT_LENGTH = 10_000;
+    // 여성 목소리. 남성(기본)은 설정 answerfit.interview.tts-voice다. AI 서버 AZURE_TTS_VOICES에 둘 다 있어야 한다.
+    private static final String FEMALE_VOICE = "ko-KR-SunHiNeural";
+    private static final java.util.Set<String> VOICES = java.util.Set.of("male", "female");
+    /** 말하는 속도를 Azure prosody rate 백분율로 바꾼다 */
+    private static final java.util.Map<String, Integer> RATES = java.util.Map.of("slow", -15, "normal", 0, "fast", 15);
+    private static final java.time.Duration SPEECH_KEEP = java.time.Duration.ofDays(30);
     // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
     private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
     // 프론트 면접 준비 화면(CheckStep)의 미리 듣기 문장과 같다.
@@ -88,6 +94,9 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         LocalDate keep = setup.deleteAfter();
         if (keep != null && (keep.isBefore(today) || keep.isAfter(today.plusDays(KEEP_MAX_DAYS)))) {
             throw invalid("영상 보관 날짜는 오늘부터 " + KEEP_MAX_DAYS + "일 안으로 골라 주세요.");
+        }
+        if (!VOICES.contains(setup.voice()) || !RATES.containsKey(setup.speed())) {
+            throw invalid("면접관 목소리와 말하는 속도를 골라 주세요.");
         }
     }
 
@@ -150,18 +159,31 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     public byte[] speech(long memberId, long sessionId, long questionId) {
         checkMember(memberId);
         var question = store.questionText(memberId, sessionId, questionId);
-        return synthesize(question.text(), question.shared());
+        return synthesize(question.text(), question.shared(), question.voice(), question.speed());
     }
 
     @Override
-    public byte[] sampleSpeech(long memberId) {
+    public byte[] sampleSpeech(long memberId, String voiceKey, String speed) {
         checkMember(memberId);
-        return synthesize(SAMPLE_TEXT, true);
+        if (!VOICES.contains(voiceKey) || !RATES.containsKey(speed)) throw invalid("목소리와 속도를 다시 골라 주세요.");
+        return synthesize(SAMPLE_TEXT, true, voiceKey, speed);
     }
 
-    /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. shared인 문장만 음성을 저장해 다시 쓴다. */
-    private byte[] synthesize(String text, boolean shared) {
-        String key = speechKey(voice, text);
+    @Override
+    public int cleanSpeeches() {
+        // 문제은행 문장은 거의 바뀌지 않아 한 달마다 새로 만들어도 비용이 작다.
+        return store.deleteSpeechesBefore(clock.instant().minus(SPEECH_KEEP));
+    }
+
+    /**
+     * 실패하면 프론트가 브라우저 음성으로 대신 읽는다. shared인 문장만 음성을 저장해 다시 쓴다.
+     * voiceKey·speed가 없으면(예전 회차) 남성·보통이다.
+     */
+    private byte[] synthesize(String text, boolean shared, String voiceKey, String speed) {
+        String name = "female".equals(voiceKey) ? FEMALE_VOICE : voice;
+        int rate = RATES.getOrDefault(speed == null ? "normal" : speed, 0);
+        // 보통 속도는 예전 키를 그대로 써 저장해 둔 음성을 다시 쓴다.
+        String key = speechKey(rate == 0 ? name : name + "@" + rate, text);
         if (shared) {
             var saved = store.speech(key);
             if (saved.isPresent()) return saved.get();
@@ -171,8 +193,8 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "질문 음성이 아직 설정되지 않았어요.");
         }
         try {
-            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice);
-            if (shared) store.saveSpeech(key, voice, audio);
+            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, name, rate);
+            if (shared) store.saveSpeech(key, name, audio);
             return audio;
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());

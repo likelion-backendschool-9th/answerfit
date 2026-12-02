@@ -38,12 +38,16 @@ public interface InterviewStore {
      */
     QuestionText questionText(long memberId, long sessionId, long questionId);
 
-    record QuestionText(String text, boolean shared) {}
+    /** voice·speed는 회차에서 고른 면접관 목소리와 속도다. 고르지 않은 예전 회차는 null이다 */
+    record QuestionText(String text, boolean shared, String voice, String speed) {}
 
     Optional<byte[]> speech(String speechKey);
 
     /** 다른 요청이 같은 음성을 먼저 저장했으면 그대로 둔다. */
     void saveSpeech(String speechKey, String voice, byte[] audio);
+
+    /** before보다 먼저 만든 질문 음성을 지운다. 지운 개수 */
+    int deleteSpeechesBefore(java.time.Instant before);
 
     /** 아직 답하지 않은 본인 문항에 저장된 녹화 키. 답했거나 녹화가 없으면 비어 있다. */
     Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId);

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,7 +43,9 @@ public class InterviewProgressController {
     private final InterviewProgressUseCase interviews;
 
     /** 값은 프론트 형식(소문자)이다. */
-    public record SetupRequest(String company, String mode, String type, Integer count, String groupId, LocalDate deleteAfter) {}
+    /** voice·speed를 보내지 않으면 남성·보통이다. */
+    public record SetupRequest(String company, String mode, String type, Integer count, String groupId, LocalDate deleteAfter,
+                               String voice, String speed) {}
 
     public record AnswerRequest(Integer seconds, String transcript) {}
 
@@ -63,7 +66,8 @@ public class InterviewProgressController {
     public ApiResponse<Created> create(@AuthenticationPrincipal Jwt jwt, @RequestBody SetupRequest request) {
         var setup = new Setup(parse(CompanyType.class, request.company()), parse(RunMode.class, request.mode()),
                 parse(InterviewType.class, request.type()), request.count() == null ? 0 : request.count(),
-                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter());
+                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter(),
+                request.voice() == null ? "male" : request.voice(), request.speed() == null ? "normal" : request.speed());
         return ApiResponse.ok(new Created(String.valueOf(interviews.create(member(jwt), setup))));
     }
 
@@ -90,8 +94,9 @@ public class InterviewProgressController {
     }
 
     @GetMapping("/speech-sample")
-    public ResponseEntity<byte[]> sampleSpeech(@AuthenticationPrincipal Jwt jwt) {
-        return audio(interviews.sampleSpeech(member(jwt)));
+    public ResponseEntity<byte[]> sampleSpeech(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "male") String voice, @RequestParam(defaultValue = "normal") String speed) {
+        return audio(interviews.sampleSpeech(member(jwt), voice, speed));
     }
 
     private static ResponseEntity<byte[]> audio(byte[] audio) {

@@ -181,8 +181,9 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public byte[] synthesize(String requestId, String text, String voice) throws AiFailure {
-        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice);
+    public byte[] synthesize(String requestId, String text, String voice, int rate) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice)
+                .put("rate", rate);
         try {
             byte[] audio = turns.post().uri(URI.create(base + "/internal/v1/speech-syntheses"))
                     .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))

@@ -86,8 +86,16 @@ public class InterviewSession {
     @Column(name = "interview_date")
     private LocalDate interviewDate;
 
+    /** 질문을 읽는 면접관 목소리(male·female)와 속도(slow·normal·fast). 없으면 남성·보통이다(#134) */
+    @Column(name = "tts_voice", length = 10)
+    private String ttsVoice;
+
+    @Column(name = "tts_speed", length = 10)
+    private String ttsSpeed;
+
     @Builder
-    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate) {
+    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate,
+            String ttsVoice, String ttsSpeed) {
         Assert.notNull(runMode, "진행 모드는 필수입니다.");
         Assert.notNull(companyType, "기업 유형은 필수입니다.");
         this.startedAt = Instant.now();
@@ -97,6 +105,8 @@ public class InterviewSession {
         this.status = SessionStatus.IN_PROGRESS;
         this.interviewDate = interviewDate;
         this.videoExpiresAt = calculateVideoExpiresAt(interviewDate);
+        this.ttsVoice = ttsVoice;
+        this.ttsSpeed = ttsSpeed;
     }
 
     public void changeTitle(String title) {
@@ -159,7 +169,8 @@ public class InterviewSession {
     }
 
     // 실제 면접일 다음 날 0시(KST)
-    // shortcut: 면접일이 없으면 NULL(보관 기간 미정). 기본 보관 기간이 정해지면 여기서 채운다.
+    // 면접 준비 화면이 보관 날짜를 꼭 고르게 한다(#133). 날짜가 없는 회차(예전 회차, API 직접 호출)는 NULL이고,
+    // 영상을 올릴 때 ensureVideoExpiry의 기본 기한을 쓴다.
     private static Instant calculateVideoExpiresAt(LocalDate interviewDate) {
         if (interviewDate == null) {
             return null;
