@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     cs_draft_max_chars: int = Field(default=100, gt=0)
     # 임베딩이 늦어도 턴 응답을 붙잡지 않게 하는 시간
     cs_similarity_timeout_s: float = Field(default=8, gt=0)
+    # 대기와 재시도를 포함한 역량 추출 전체 시간. Spring은 125초를 기다린다.
+    competency_timeout_s: float = Field(default=120, gt=0)
 
     @property
     def tts_voice_names(self) -> frozenset[str]:
