@@ -18,6 +18,7 @@ class TtsService:
         self._timeout_s = timeout_s
 
     async def synthesize(self, request: SpeechSynthesisRequest) -> bytes:
+        self._azure.require_configured()
         if request.voice not in self._voices:
             raise AppError(ErrorCode.INVALID_INPUT, "허용하지 않은 음성이다")
         try:

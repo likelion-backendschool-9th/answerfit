@@ -26,9 +26,14 @@ class AzureSpeechClient:
 
     def __init__(self, http_client: httpx2.AsyncClient, key: str, region: str) -> None:
         self._http = http_client
+        self._configured = bool(key and region)
         self._auth = {"Ocp-Apim-Subscription-Key": key}
         self._stt_url = f"https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe"
         self._tts_url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
+
+    def require_configured(self) -> None:
+        if not self._configured:
+            raise AppError(ErrorCode.SPEECH_NOT_CONFIGURED, "Azure Speech 키와 리전이 설정되지 않았다")
 
     async def transcribe(
         self, audio: bytes, content_type: str, locale: str, phrase_hints: Sequence[str]

@@ -9,6 +9,7 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.clients.audio_fetcher import AudioFetcher
 from app.clients.azure_speech import AzureSpeechClient
@@ -171,3 +172,69 @@ def test_embedding_limits() -> None:
 def test_embedding_failures(response: httpx2.Response) -> None:
     result = post(make_client(lambda _: response), "embeddings", EMBED)
     assert (result.status_code, result.json()["code"]) == (502, "EMBEDDING_FAILED")
+
+
+UPLOAD = f"transcriptions/upload?requestId={REQUEST_ID}&locale=ko-KR"
+
+
+def upload(client: TestClient, audio: bytes, content_type: str = "video/webm;codecs=vp8,opus", path: str = UPLOAD):
+    headers = {"X-Internal-Token": INTERNAL_TOKEN, "Content-Type": content_type}
+    return client.post(f"/internal/v1/{path}", content=audio, headers=headers)
+
+
+def test_transcription_from_uploaded_audio(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    response = upload(make_client(), b"AUDIO")
+    assert response.status_code == 200
+    assert response.json() == {
+        "requestId": REQUEST_ID,
+        "text": "답변 원문",
+        "durationSec": 1.5,
+        "phraseHintsApplied": False,
+    }
+    assert "답변 원문" not in caplog.text
+
+
+def test_uploaded_audio_limits() -> None:
+    client = make_client()
+    client.app.state.settings = client.app.state.settings.model_copy(update={"audio_max_bytes": 4})  # pyright: ignore[reportAttributeAccessIssue]
+    too_large = upload(client, b"AUDIO")
+    assert (too_large.status_code, too_large.json()["code"]) == (400, "INVALID_INPUT")
+    assert too_large.json()["requestId"] == REQUEST_ID
+    for response in (
+        upload(make_client(), b"AUDIO", "text/html"),
+        upload(make_client(), b""),
+        upload(make_client(), b"AUDIO", path="transcriptions/upload?locale=ko-KR"),
+    ):
+        assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
+
+
+def test_uploaded_audio_needs_internal_token() -> None:
+    response = make_client().post(
+        f"/internal/v1/{UPLOAD}", content=b"AUDIO", headers={"X-Internal-Token": "wrong", "Content-Type": "audio/webm"}
+    )
+    assert response.status_code == 401
+
+
+def test_speech_without_azure_settings_is_503() -> None:
+    settings = make_settings().model_copy(update={"azure_speech_key": SecretStr(""), "azure_speech_region": ""})
+    client = TestClient(create_app(settings, TASK_MODELS, EMBEDDING))
+    for response in (
+        client.post("/internal/v1/transcriptions", json=STT, headers={"X-Internal-Token": INTERNAL_TOKEN}),
+        client.post("/internal/v1/speech-syntheses", json=TTS, headers={"X-Internal-Token": INTERNAL_TOKEN}),
+        upload(client, b"AUDIO"),
+    ):
+        assert (response.status_code, response.json()["code"]) == (503, "SPEECH_NOT_CONFIGURED")
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("speech-syntheses", {**TTS, "text": "가" * 1001}),
+        ("transcriptions", {**STT, "phraseHints": ["가" * 51]}),
+        ("transcriptions", {**STT, "phraseHints": ["가"] * 101}),
+        ("embeddings", {**EMBED, "texts": ["가" * 6001]}),
+    ],
+)
+def test_input_limits_are_400(path: str, body: dict[str, Any]) -> None:
+    assert post(make_client(), path, body).status_code == 400
