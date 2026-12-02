@@ -23,7 +23,7 @@ class TtsService:
             raise AppError(ErrorCode.INVALID_INPUT, "허용하지 않은 음성이다")
         try:
             async with asyncio.timeout(self._timeout_s):
-                audio = await self._azure.synthesize(request.text, request.voice)
+                audio = await self._azure.synthesize(request.text, request.voice, request.rate)
         except TimeoutError as exc:
             raise AppError(ErrorCode.TTS_FAILED, "TTS 시간이 초과되었다") from exc
         logger.info("tts_done requestId=%s bytes=%d", request.request_id, len(audio))

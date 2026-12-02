@@ -56,12 +56,13 @@ class AzureSpeechClient:
         except (ValueError, KeyError, TypeError) as exc:
             raise AppError(ErrorCode.STT_FAILED, "Azure STT 응답을 읽지 못했다") from exc
 
-    async def synthesize(self, text: str, voice: str) -> bytes:
-        """voice는 "ko-KR-SunHiNeural"처럼 언어로 시작한다."""
+    async def synthesize(self, text: str, voice: str, rate: int = 0) -> bytes:
+        """voice는 "ko-KR-SunHiNeural"처럼 언어로 시작한다. rate는 말하는 속도 백분율(0이 보통)이다."""
         lang = "-".join(voice.split("-")[:2])
+        spoken = escape(text) if rate == 0 else f'<prosody rate="{rate:+d}%">{escape(text)}</prosody>'
         ssml = (
             f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang={quoteattr(lang)}>'
-            f"<voice name={quoteattr(voice)}>{escape(text)}</voice></speak>"
+            f"<voice name={quoteattr(voice)}>{spoken}</voice></speak>"
         )
         response = await self._post(
             ErrorCode.TTS_FAILED,

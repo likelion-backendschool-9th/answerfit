@@ -27,3 +27,5 @@ class SpeechSynthesisRequest(RequestIdModel):
     # 질문 한 개를 읽는다. 길면 Azure가 거절해 502가 되므로 400으로 먼저 막는다.
     text: str = Field(min_length=1, max_length=1000)
     voice: str = Field(min_length=1)
+    # 말하는 속도. 보통(0)에서 늘리거나 줄이는 백분율이다.
+    rate: int = Field(default=0, ge=-30, le=30)
