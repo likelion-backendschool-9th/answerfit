@@ -164,7 +164,7 @@ class AnswerEvaluationIntegrationTest {
 
     @Test
     void CS_스레드는_문제은행_값과_턴_판정을_보내고_키워드를_메인에만_저장한다() {
-        var ids = cs();
+        var ids = cs(true);
 
         drain();
 
@@ -180,6 +180,53 @@ class AnswerEvaluationIntegrationTest {
         assertThat(evaluation(ids.main()).getMissingKeywords()).containsExactly("카디널리티");
         assertThat(evaluation(ids.followUp()).getMatchedKeywords()).isEmpty();
         assertThat(evaluation(ids.main()).getInterviewerTip()).isEqualTo("면접관 팁");
+    }
+
+    @Test
+    void CS_턴_판정이_빠진_답변은_다시_판정해_저장하고_스레드_판정에_쓴다() {
+        REPLY.set(call -> {
+            if (call.path().endsWith("/turn-evaluations")) return new Reply(200, """
+                    {"requestId":"%s","precheck":"VALID","judgment":{"criteria":[],"keywords":null,"delivery":[],
+                     "misconceptions":[],"offTopic":true},"similarity":{"value":0.4},"branch":"PARTIAL",
+                     "recommendedAction":"NEXT_MAIN","followUp":null,"warnings":[],"llm":null}
+                    """.formatted(call.body().path("requestId").asString()));
+            return call.path().endsWith("/section-scores") ? new Reply(200, section(75.25)) : thread(call, 80.0, 82.0);
+        });
+        var ids = cs(false);
+
+        drain();
+
+        JsonNode judge = CALLS.getFirst().body();
+        assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/cs/turn-evaluations");
+        assertThat(judge.at("/currentTurn/questionId").asLong()).isEqualTo(ids.followUp());
+        assertThat(judge.at("/previousTurns/0/questionId").asLong()).isEqualTo(ids.main());
+        assertThat(judge.at("/followUpCount").asInt()).isEqualTo(1);
+        assertThat(judge.at("/supplementUsed").asBoolean()).isTrue();
+        assertThat(judge.at("/mainQuestion/keywords/0").asString()).isEqualTo("B+Tree");
+        JsonNode feedback = CALLS.get(1).body();
+        assertThat(CALLS.get(1).path()).isEqualTo("/internal/v1/cs/thread-feedbacks");
+        assertThat(feedback.at("/thread/turns/1/judgment/offTopic").asBoolean()).isTrue();
+        assertThat(feedback.at("/thread/turns/1/similarity").asDouble()).isEqualTo(0.4);
+        assertThat(feedback.at("/thread/turns/1/followUpType").asString()).isEqualTo("SUPPLEMENT");
+        String stored = tx.execute(s -> em.find(InterviewQuestion.class, ids.followUp()).getRubricMeta());
+        assertThat(stored).contains("\"offTopic\":true").contains("SUPPLEMENT");
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
+    }
+
+    @Test
+    void CS_턴_다시_판정도_실패하면_그_질문만_평가하지_않고_회차는_완료한다() {
+        REPLY.set(call -> call.path().endsWith("/turn-evaluations") ? new Reply(400, "{\"code\":\"INVALID_INPUT\"}")
+                : call.path().endsWith("/section-scores") ? new Reply(200, section(75.25)) : thread(call, 80.0, 82.0));
+        var ids = cs(false);
+
+        drain();
+
+        assertThat(CALLS).extracting(Call::path).doesNotContain("/internal/v1/cs/thread-feedbacks");
+        assertThat(evaluation(ids.main()).getStatus()).isEqualTo(EvaluationStatus.DONE);
+        assertThat(evaluation(ids.main()).getTotalScore()).isNull();
+        assertThat(evaluation(ids.main()).getOverallComment()).contains("판정을 받지 못해");
+        assertThat(evaluation(ids.followUp()).getOverallComment()).contains("판정을 받지 못해");
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
     }
 
     @Test
@@ -317,7 +364,10 @@ class AnswerEvaluationIntegrationTest {
         });
     }
 
-    private Ids cs() {
+    private static final String JUDGMENT = "\"judgment\":{\"criteria\":[],\"keywords\":null,\"delivery\":[],"
+            + "\"misconceptions\":[],\"offTopic\":false}";
+
+    private Ids cs(boolean followUpJudged) {
         return tx.execute(s -> {
             var category = Category.builder().major(QuestionMajor.CS).name(UUID.randomUUID().toString().substring(0, 20)).build();
             em.persist(category);
@@ -335,9 +385,9 @@ class AnswerEvaluationIntegrationTest {
             var followUp = InterviewQuestion.createFollowUp(main, (short) 2, "카디널리티가 낮으면 어떤가요?", null, null);
             main.recordAnswer("B+Tree로 정렬됩니다.", null, null, (short) 60, (short) 70);
             followUp.recordAnswer("효과가 작습니다.", null, null, (short) 30, null);
-            main.recordAiMeta("VALID", "{\"judgment\":{\"criteria\":[],\"keywords\":null,\"delivery\":[],"
-                    + "\"misconceptions\":[],\"offTopic\":false},\"similarity\":0.9}");
-            followUp.recordAiMeta("VALID", "{\"followUpType\":\"SUPPLEMENT\"}");
+            main.recordAiMeta("VALID", "{" + JUDGMENT + ",\"similarity\":0.9}");
+            followUp.recordAiMeta("VALID", followUpJudged ? "{\"followUpType\":\"SUPPLEMENT\"," + JUDGMENT + "}"
+                    : "{\"followUpType\":\"SUPPLEMENT\"}");
             em.persist(main);
             em.persist(followUp);
             session.startAnalyzing();
