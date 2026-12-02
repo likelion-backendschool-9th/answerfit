@@ -17,13 +17,15 @@ import styles from "./ReportPanel.module.css";
  */
 export function ReportPanel({ report: { id, code, text, status, reportCount, reasons, entries } }: { report: ReportedQuestion }) {
   const waiting = entries.filter(({ pending }) => pending);
-  const [chosen, setChosen] = useState<string[]>(waiting.map((entry) => entry.id));
+  const [checked, setChecked] = useState<string[]>(waiting.map((entry) => entry.id));
+  // 조치한 뒤 다시 불러오면 처리된 신고는 고른 것에서 빠진다
+  const chosen = checked.filter((entryId) => waiting.some((entry) => entry.id === entryId));
   const [reason, setReason] = useState("");
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
-  const toggle = (entryId: string) => setChosen(chosen.includes(entryId) ? chosen.filter((one) => one !== entryId) : [...chosen, entryId]);
+  const toggle = (entryId: string) => setChecked(chosen.includes(entryId) ? chosen.filter((one) => one !== entryId) : [...chosen, entryId]);
 
   /** 먼저 입력을 검사한다. 통과하지 못하면 문구만 보이고 요청은 보내지 않는다 */
   function check() {
