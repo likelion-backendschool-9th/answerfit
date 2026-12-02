@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { demoSuspensionMessage } from "@/demo/members";
 import { addDemoMember, demoSocialMember, findDemoMember, isDemoEmailTaken, isDemoNicknameTaken } from "@/demo/auth";
 import { getDataMode, isSwitchable } from "@/demo/mode";
+import { DEMO_ADMIN } from "@/demo/session";
 import { safeNextPath } from "@/lib/next-path";
 import { endSession, startSession } from "@/features/session/session";
 import { ApiError, ApiNotConnectedError, callBackend } from "@/lib/backend-http";
@@ -132,6 +133,17 @@ export async function signup({ email, password, nickname, photo, consents }: Sig
   if (photo) form.set("photo", photo);
   await callBackend<null>("/api/v1/auth/signup", { method: "POST", body: form });
   return false;
+}
+
+/** 운영 배포 전 삭제 (#69): DEV_ADMIN_LOGIN=true일 때만 버튼을 보이고 로그인시킨다. 기본은 꺼짐 */
+export const isDevAdminLoginEnabled = () => process.env.DEV_ADMIN_LOGIN === "true";
+
+/** 운영 배포 전 삭제 (#69): 누르면 시연 관리자로 로그인한다. 목업은 목업의 관리자로 로그인한다 */
+export async function loginAsDevAdmin() {
+  if (!isDevAdminLoginEnabled()) throw new ApiError(404, "NOT_FOUND", "임시 관리자 로그인이 꺼져 있어요.");
+  if ((await getDataMode()) === "mock") return startSession({ demo: DEMO_ADMIN }, false);
+  const { accessToken } = await callBackend<TokenResponse>("/api/v1/auth/dev/admin", { method: "POST" });
+  await startSession({ accessToken }, false);
 }
 
 /** 이 브라우저의 세션만 지운다. 서버 토큰을 무효로 만드는 API는 미확정 */
