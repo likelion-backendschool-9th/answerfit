@@ -9,7 +9,7 @@ import { CameraStage } from "@/features/interview/components/CameraStage/CameraS
 import { discardRecordings, recordingUrl, uploadAnswerRecording, uploadRecordings } from "@/features/interview/recordings";
 import { initRoom, roomReducer, type Phase } from "@/features/interview/room";
 import { MODE_LABEL, TYPE_LABEL } from "@/features/interview/setup";
-import { speak } from "@/features/interview/speech";
+import { questionSpeechUrl, speak } from "@/features/interview/speech";
 import type { Interview } from "@/features/interview/types";
 import { useCamera } from "@/features/interview/useCamera";
 import { useMicLevels } from "@/features/interview/useMicLevels";
@@ -48,8 +48,8 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
   // 질문을 읽고, 다 읽으면 바로 녹음을 시작한다. 멈췄다가 이어 하면 처음부터 다시 읽는다
   useEffect(() => {
     if (phase !== "listening" || paused) return;
-    return speak(question.text, () => dispatch({ type: "startAnswer" }));
-  }, [phase, paused, question]);
+    return speak(question.text, () => dispatch({ type: "startAnswer" }), questionSpeechUrl(interview.id, question.id));
+  }, [phase, paused, question, interview.id]);
 
   const analyze = useEffectEvent(async (isCurrent: () => boolean) => {
     // 서버가 올린 녹화로 답을 글자로 바꾸므로, 올리지 못하면 답을 보내지 않고 다시 시도하게 한다

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
-import { speak } from "@/features/interview/speech";
+import { SAMPLE_SPEECH_URL, speak } from "@/features/interview/speech";
 import { useCamera, type CameraStatus } from "@/features/interview/useCamera";
 import { useMicLevels } from "@/features/interview/useMicLevels";
 import { cn } from "@/lib/cn";
@@ -52,7 +52,7 @@ export function CheckStep({ gazeReady, onReadyChange }: Props) {
   function listen() {
     stopSpeaking.current?.();
     setSpeaking(true);
-    stopSpeaking.current = speak(SAMPLE, () => setSpeaking(false));
+    stopSpeaking.current = speak(SAMPLE, () => setSpeaking(false), SAMPLE_SPEECH_URL);
   }
 
   const blocked = status === "denied" || status === "missing";
