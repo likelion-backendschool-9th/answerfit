@@ -171,3 +171,45 @@ def test_embedding_limits() -> None:
 def test_embedding_failures(response: httpx2.Response) -> None:
     result = post(make_client(lambda _: response), "embeddings", EMBED)
     assert (result.status_code, result.json()["code"]) == (502, "EMBEDDING_FAILED")
+
+
+UPLOAD = f"transcriptions/upload?requestId={REQUEST_ID}&locale=ko-KR"
+
+
+def upload(client: TestClient, audio: bytes, content_type: str = "video/webm;codecs=vp8,opus", path: str = UPLOAD):
+    headers = {"X-Internal-Token": INTERNAL_TOKEN, "Content-Type": content_type}
+    return client.post(f"/internal/v1/{path}", content=audio, headers=headers)
+
+
+def test_transcription_from_uploaded_audio(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    response = upload(make_client(), b"AUDIO")
+    assert response.status_code == 200
+    assert response.json() == {
+        "requestId": REQUEST_ID,
+        "text": "답변 원문",
+        "durationSec": 1.5,
+        "phraseHintsApplied": False,
+    }
+    assert "답변 원문" not in caplog.text
+
+
+def test_uploaded_audio_limits() -> None:
+    client = make_client()
+    client.app.state.settings = client.app.state.settings.model_copy(update={"audio_max_bytes": 4})  # pyright: ignore[reportAttributeAccessIssue]
+    too_large = upload(client, b"AUDIO")
+    assert (too_large.status_code, too_large.json()["code"]) == (400, "INVALID_INPUT")
+    assert too_large.json()["requestId"] == REQUEST_ID
+    for response in (
+        upload(make_client(), b"AUDIO", "text/html"),
+        upload(make_client(), b""),
+        upload(make_client(), b"AUDIO", path="transcriptions/upload?locale=ko-KR"),
+    ):
+        assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
+
+
+def test_uploaded_audio_needs_internal_token() -> None:
+    response = make_client().post(
+        f"/internal/v1/{UPLOAD}", content=b"AUDIO", headers={"X-Internal-Token": "wrong", "Content-Type": "audio/webm"}
+    )
+    assert response.status_code == 401
