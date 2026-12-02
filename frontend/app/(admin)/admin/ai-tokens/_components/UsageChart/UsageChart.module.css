@@ -1,0 +1,142 @@
+/* 계열 색은 검증한 범주 팔레트의 1·2번(파랑·주황)이다. 주황은 흰 바탕 대비가 3:1 아래라 표 보기를 함께 둔다. */
+.chart {
+  --series-1: #257de0;
+  --series-2: #f47230;
+
+  margin-top: var(--space-4);
+}
+
+.legend {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-xs);
+}
+
+.series1 {
+  background: var(--series-1);
+  fill: var(--series-1);
+}
+
+.series2 {
+  background: var(--series-2);
+  fill: var(--series-2);
+}
+
+.plot {
+  position: relative;
+  margin-top: var(--space-3);
+}
+
+.plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.baseline {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.hit {
+  fill: transparent;
+}
+
+.group:hover .hit,
+.group:focus-visible .hit {
+  fill: var(--color-surface-subtle);
+}
+
+.group:focus-visible {
+  outline: none;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  min-width: 9rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.when {
+  color: var(--color-text-muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row strong {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.table {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.table summary {
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.table table {
+  width: 100%;
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.empty {
+  margin-top: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
