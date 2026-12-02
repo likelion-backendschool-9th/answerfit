@@ -36,6 +36,7 @@ public class InterviewResultPersistenceAdapter implements InterviewResultPort {
         if (session.getStatus() == SessionStatus.CANCELLED) return Optional.empty();
         if (session.getStatus() == SessionStatus.IN_PROGRESS) return Optional.of(new InterviewResultView("inProgress", null));
         if (session.getStatus() == SessionStatus.ANALYZING) return Optional.of(new InterviewResultView("analyzing", null));
+        if (session.getStatus() == SessionStatus.ANALYSIS_FAILED) return Optional.of(new InterviewResultView("failed", null));
         var questions = em.createQuery("select q from InterviewQuestion q left join fetch q.mainQuestion where q.session.id = :id order by q.seq", InterviewQuestion.class)
             .setParameter("id", id).getResultList();
         var evaluations = em.createQuery("select e from AnswerEvaluation e join fetch e.question q where q.session.id = :id", AnswerEvaluation.class)
@@ -62,7 +63,7 @@ public class InterviewResultPersistenceAdapter implements InterviewResultPort {
             e.getMissingKeywords().forEach(keyword -> checks.putIfAbsent(keyword, false));
             return new Item(q.getId().toString(), label, parent == null ? null : parent.toString(),
                 switch (q.getInterviewType()) { case CS -> "CS 면접"; case EXPERIENCE -> "경험 면접"; case PERSONALITY -> "인성 면접"; case PT -> "PT 면접"; },
-                q.getQuestionText(), q.getQuestionText(), e.getTotalScore(), e.getAccuracyScore(), text(e.getOverallComment()),
+                q.getQuestionText(), q.getQuestionText(), score(e.getTotalScore()), score(e.getAccuracyScore()), text(e.getOverallComment()),
                 q.getGazeScore() == null ? null : q.getGazeScore().intValue(), text(e.getNonverbalComment()),
                 q.getAnswerSeconds() == null ? null : q.getAnswerSeconds().intValue(), text(e.getOverallComment()),
                 checks.entrySet().stream().map(k -> new KeywordCheck(k.getKey(), k.getValue())).toList(), e.getStudyKeywords(),
@@ -83,13 +84,15 @@ public class InterviewResultPersistenceAdapter implements InterviewResultPort {
             .setParameter("id", id).setParameter("status", EvaluationStatus.DONE).getSingleResult();
         int percent = total == 0 ? 0 : (int) (done * 100 / total);
         if (session.get().getStatus() != SessionStatus.COMPLETED) percent = Math.min(percent, 99);
-        return Optional.of(new Progress(percent, Math.toIntExact(total)));
+        return Optional.of(new Progress(percent, Math.toIntExact(total), session.get().getStatus() == SessionStatus.ANALYSIS_FAILED));
     }
     public boolean rename(long memberId, long id, String title) {
         var session = owned(memberId, id, true);
         if (session.isEmpty()) return false;
         session.get().changeTitle(title); return true;
     }
+    /** 평가할 수 없었던 답변은 점수가 없다. 0점으로 바꾸지 않는다. */
+    private static Integer score(Short value) { return value == null ? null : value.intValue(); }
     private static String text(String value) { return value == null ? "" : value; }
     private static String lower(Object value) { return value.toString().toLowerCase(Locale.ROOT); }
 }
