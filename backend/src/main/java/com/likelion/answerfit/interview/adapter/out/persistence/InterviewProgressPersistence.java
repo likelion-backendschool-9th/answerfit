@@ -159,7 +159,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             if (question == null || !question.getSession().getId().equals(sessionId)) {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
-            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw invalid("이미 끝난 면접이에요.");
+            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
             return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
         });
     }
