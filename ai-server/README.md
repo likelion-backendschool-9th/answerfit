@@ -37,3 +37,14 @@ uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run 
 ```
 
 테스트는 네트워크를 쓰지 않는다.
+
+## 판정 검증
+
+사람이 판정한 정답지로 LLM 판정의 일치도를 잰다. CSV 형식은 `scripts/validate.py` 맨 위에 있다.
+
+```bash
+uv run python -m scripts.validate validation/정답지.csv         # 형식과 호출 수만 확인
+uv run python -m scripts.validate validation/정답지.csv --run   # 실제 LLM 호출(비용 발생)
+```
+
+정답지에는 지원자 답변이 들어 있으므로 git에 올라가지 않는 `validation/` 폴더에 둔다.
