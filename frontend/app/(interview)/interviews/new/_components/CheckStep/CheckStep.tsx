@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
 import { speak } from "@/features/interview/speech";
-import { useCamera } from "@/features/interview/useCamera";
+import { useCamera, type CameraStatus } from "@/features/interview/useCamera";
 import { useMicLevels } from "@/features/interview/useMicLevels";
 import { cn } from "@/lib/cn";
 import { Section } from "../Section/Section";
@@ -16,6 +16,14 @@ const CELLS = 20;
 /** 이보다 크면 소리가 들어온 것으로 본다 */
 const HEARD = 0.04;
 const SAMPLE = "안녕하세요. 면접관 목소리가 잘 들리나요?";
+
+/** 카메라 화면이 없을 때의 안내 */
+const NO_CAMERA: Record<CameraStatus, string> = {
+  pending: "브라우저가 물어보면 카메라와 마이크 사용을 허용해 주세요.",
+  ready: "",
+  denied: "카메라와 마이크 사용을 허용해 주세요. 주소창의 권한 설정에서 바꿀 수 있어요.",
+  missing: "카메라나 마이크를 찾지 못했어요. 연결을 확인해 주세요.",
+};
 
 type Tone = "ok" | "warn" | "pending" | "bad";
 type Check = { name: string; description: string; tone: Tone };
@@ -66,16 +74,18 @@ export function CheckStep({ gazeReady, onReadyChange }: Props) {
   return (
     <Section title="시작 전에 카메라와 마이크를 확인할게요" description="영상은 분석에만 쓰이고, 시선 분석은 브라우저 안에서 처리돼요.">
       <div className={styles.layout}>
-        {blocked ? (
-          <div className={styles.noCamera} role="alert">
+        {!stream ? (
+          <div className={styles.noCamera} role={blocked ? "alert" : "status"}>
             <span className={styles.noCameraIcon}>
               <Icon name="cameraOff" size={28} />
             </span>
-            <p className={styles.noCameraTitle}>카메라가 인식되지 않아요</p>
-            <p className={styles.noCameraText}>{status === "denied" ? "카메라와 마이크 사용을 허용해 주세요. 주소창의 권한 설정에서 바꿀 수 있어요." : "카메라나 마이크를 찾지 못했어요. 연결을 확인해 주세요."}</p>
-            <Button variant="outline" className={styles.retry} onClick={retry}>
-              다시 확인
-            </Button>
+            <p className={styles.noCameraTitle}>{blocked ? "카메라가 인식되지 않아요" : "카메라를 확인하고 있어요"}</p>
+            <p className={styles.noCameraText}>{NO_CAMERA[status]}</p>
+            {blocked && (
+              <Button variant="outline" className={styles.retry} onClick={retry}>
+                다시 확인
+              </Button>
+            )}
           </div>
         ) : (
           <CameraStage stream={stream} className={styles.stage}>

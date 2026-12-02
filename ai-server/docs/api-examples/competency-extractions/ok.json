@@ -1,0 +1,57 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/competency-extractions",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "documents": [
+      {
+        "documentId": 12,
+        "docType": "JOB_DESCRIPTION",
+        "text": "일 1천만 건 이상의 트래픽을 처리하는 백엔드를 만듭니다. 우리는 고객에서 출발합니다."
+      }
+    ],
+    "maxJobSkills": 8,
+    "maxCoreValues": 5
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "jobSkills": [
+      {
+        "name": "대용량 트래픽 처리",
+        "description": "공고에 적힌 내용",
+        "sourceDocumentId": 12,
+        "sourceQuote": "일 1천만 건 이상의 트래픽을 처리하는 백엔드를 만듭니다",
+        "sortOrder": 1
+      }
+    ],
+    "coreValues": [
+      {
+        "name": "고객 집착",
+        "description": "공고에 적힌 내용",
+        "sourceDocumentId": 12,
+        "sourceQuote": "우리는 고객에서 출발합니다",
+        "sortOrder": 1
+      }
+    ],
+    "dropped": [
+      {
+        "kind": "JOB_SKILL",
+        "name": "Kubernetes 운영",
+        "reason": "QUOTE_NOT_FOUND"
+      }
+    ],
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "competency_extraction",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-personality-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}

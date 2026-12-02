@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addQuestion, getQuestionCategories, getSimilarityCandidates, likeQuestion, removeQuestion, reportQuestion, updateQuestion } from "@/features/question/api";
+import { addQuestion, getQuestionCategories, getRelatedQuestions, getSimilarityCandidates, likeQuestion, removeQuestion, reportQuestion, updateQuestion } from "@/features/question/api";
 import type { ArchiveQuestion } from "@/features/question/types";
 import { ApiError } from "@/lib/backend-http";
 
@@ -128,6 +128,17 @@ describe("분류와 후보 검색", () => {
     await expect(getSimilarityCandidates("x".repeat(200))).resolves.toEqual([]);
     expect(Object.fromEntries(request().url.searchParams)).toEqual({ major: "CS", keyword: "x".repeat(100), sort: "LATEST", page: "1", pageSize: "20" });
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+  it("놓친 키워드마다 CS 질문을 3개까지 찾고, 없거나 실패한 키워드는 뺀다", async () => {
+    const item = { id: "7", major: "CS", category: { id: "1", name: "네트워크" }, content: "TCP를 설명해 주세요.", status: "APPROVED", likeCount: 0, isLiked: false, isMine: false, isReported: false };
+    mocks.fetch.mockImplementation(async (url) => {
+      const keyword = new URL(String(url)).searchParams.get("keyword");
+      if (keyword === "실패") return json({ code: "INVALID_REQUEST", message: "실패" }, 400);
+      return json({ items: keyword === "TCP" ? [item] : [], totalCount: 0, page: 1, totalPages: 1, pageSize: 3, majorCounts: { CS: 0, PERSONALITY: 0 } });
+    });
+    await expect(getRelatedQuestions(["TCP", "TCP", "없음", "실패", " "])).resolves.toEqual({ TCP: [{ id: "7", category: "네트워크", text: "TCP를 설명해 주세요." }] });
+    expect(mocks.fetch).toHaveBeenCalledTimes(3);
+    expect(Object.fromEntries(request().url.searchParams)).toEqual({ major: "CS", keyword: "TCP", sort: "LATEST", page: "1", pageSize: "3" });
   });
   it("의미 있는 핵심어가 없으면 전체 아카이브를 다운로드하지 않는다", async () => {
     await expect(getSimilarityCandidates("설명해 주세요.")).resolves.toEqual([]);

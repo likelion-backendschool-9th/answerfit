@@ -20,7 +20,7 @@ export function VideoPlayer({ interviewId, item }: { interviewId: string; item: 
 
   function toggle() {
     const element = video.current;
-    if (!element) return setNotice("영상이 이 탭에 없어요. 영상 저장은 아직 준비 중이에요.");
+    if (!element) return;
     if (element.paused) void element.play().catch(() => setNotice("영상을 재생하지 못했어요."));
     else element.pause();
   }
@@ -42,9 +42,11 @@ export function VideoPlayer({ interviewId, item }: { interviewId: string; item: 
         ) : (
           <CameraStage stream={null} className={styles.stage} />
         )}
-        <button type="button" className={playing ? styles.surface : styles.play} aria-label={playing ? "영상 멈추기" : "영상 재생"} onClick={toggle}>
-          {!playing && <Icon name="play" />}
-        </button>
+        {url && (
+          <button type="button" className={playing ? styles.surface : styles.play} aria-label={playing ? "영상 멈추기" : "영상 재생"} onClick={toggle}>
+            {!playing && <Icon name="play" />}
+          </button>
+        )}
         {notice && (
           <p className={styles.notice} role="status">
             {notice}

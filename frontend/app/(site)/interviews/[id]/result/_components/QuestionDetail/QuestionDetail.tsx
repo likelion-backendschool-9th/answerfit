@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon/Icon";
 import { LikeHeart } from "@/components/ui/LikeHeart/LikeHeart";
 import { followUpOf, itemNumber, type ResultItem } from "@/features/interview/result";
 import { likeAnswerAction } from "@/features/question/actions";
+import type { RelatedQuestions } from "@/features/question/types";
 import { FeedbackCard } from "../FeedbackCard/FeedbackCard";
 import { ScoreCard } from "../ScoreCard/ScoreCard";
 import { SectionLabel } from "../SectionLabel/SectionLabel";
@@ -14,9 +15,9 @@ import styles from "./QuestionDetail.module.css";
 /** 뒤 번호로 가면 왼쪽으로, 앞 번호로 가면 오른쪽으로 넘긴다. 애니메이션은 globals.css의 result-next·result-previous */
 const SLIDE = { "result-next": "result-next", "result-previous": "result-previous", default: "none" };
 
-type Props = { interviewId: string; items: ResultItem[]; item: ResultItem; liked: boolean; onSelect: (id: string) => void };
+type Props = { interviewId: string; items: ResultItem[]; item: ResultItem; liked: boolean; related: RelatedQuestions; onSelect: (id: string) => void };
 
-export function QuestionDetail({ interviewId, items, item, liked: initialLiked, onSelect }: Props) {
+export function QuestionDetail({ interviewId, items, item, liked: initialLiked, related, onSelect }: Props) {
   const [liked, setLiked] = useState(initialLiked);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -68,7 +69,7 @@ export function QuestionDetail({ interviewId, items, item, liked: initialLiked, 
               <p className={styles.transcript}>{item.transcript}</p>
               <p className={styles.answerNote}>음성 인식 결과 · 일부 단어가 다를 수 있어요</p>
             </section>
-            <FeedbackCard item={item} />
+            <FeedbackCard item={item} related={related} />
             {followUp && (
               <button type="button" className={styles.followUp} onClick={() => onSelect(followUp.id)}>
                 <span className={styles.followIcon}>

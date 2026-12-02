@@ -1,4 +1,4 @@
-import type { InterviewMode, RecordType } from "./types";
+import type { CompanyType, InterviewMode, RecordType } from "./types";
 
 export type KeywordCheck = { keyword: string; said: boolean };
 
@@ -31,6 +31,8 @@ export type ResultItem = {
 export type InterviewResult = {
   id: string;
   title: string;
+  /** 기업 구분이 없던 때의 면접은 null */
+  company: CompanyType | null;
   mode: InterviewMode;
   type: RecordType;
   groupId: string | null;
