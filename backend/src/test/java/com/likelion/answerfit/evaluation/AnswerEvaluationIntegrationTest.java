@@ -223,12 +223,28 @@ class AnswerEvaluationIntegrationTest {
 
         mvc.perform(retry(ids.session(), otherMember)).andExpect(status().isForbidden());
         mvc.perform(retry(ids.session(), member)).andExpect(status().isAccepted());
-        mvc.perform(retry(ids.session(), member)).andExpect(status().isBadRequest());
+        mvc.perform(retry(ids.session(), member)).andExpect(status().isConflict());
 
         assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.ANALYZING);
         assertThat(evaluation(ids.main()).getStatus()).isEqualTo(EvaluationStatus.PENDING);
         assertThat(evaluation(ids.main()).getAttempts()).isZero();
         REPLY.set(call -> call.path().endsWith("/section-scores") ? new Reply(200, section(75.25)) : thread(call, 80.0, 82.0));
+        drain();
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
+    }
+
+    @Test
+    void 섹션_점수가_일시_오류면_이번_주기를_끝내고_다음에_다시_한다() {
+        var ids = experience(true);
+        REPLY.set(call -> call.path().endsWith("/section-scores") ? new Reply(503, "{}") : thread(call, 80.0, 82.0));
+
+        assertThat(evaluations.runOnce()).isTrue();
+        assertThat(evaluations.runOnce()).isFalse();
+        assertThat(evaluations.runOnce()).isFalse();
+
+        assertThat(CALLS.stream().filter(call -> call.path().endsWith("/section-scores")).count()).isEqualTo(2);
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.ANALYZING);
+        REPLY.set(call -> new Reply(200, section(75.25)));
         drain();
         assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
     }
