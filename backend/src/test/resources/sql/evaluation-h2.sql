@@ -6,3 +6,8 @@ create table if not exists answer_evaluations (
                 llm_model varchar(50), prompt_version varchar(30), error_message varchar(500),
                 evaluated_at timestamp with time zone, created_at timestamp with time zone not null,
                 updated_at timestamp with time zone not null);
+alter table answer_evaluations add column if not exists rubric_version varchar(100);
+alter table answer_evaluations add column if not exists thread_result text;
+alter table answer_evaluations add column if not exists attempts smallint default 0 not null;
+alter table answer_evaluations add column if not exists available_at timestamp with time zone default current_timestamp not null;
+alter table answer_evaluations add column if not exists lease_token varchar(36);

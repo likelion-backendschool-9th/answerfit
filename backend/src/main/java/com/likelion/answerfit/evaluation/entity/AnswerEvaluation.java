@@ -88,6 +88,23 @@ public class AnswerEvaluation {
     @Column(name = "error_message", length = 500)
     private String errorMessage;
 
+    // 아래는 메인 질문 행에만 채운다. 섹션 점수를 다시 계산할 때 AI 판정 응답 전체가 필요하다.
+    @Column(name = "rubric_version", length = 100)
+    private String rubricVersion;
+
+    @Column(name = "thread_result", columnDefinition = "text")
+    private String threadResult;
+
+    // 평가 작업 상태. 작업 저장소가 SQL로 바꾼다.
+    @Column(name = "attempts", nullable = false)
+    private short attempts;
+
+    @Column(name = "available_at", nullable = false)
+    private Instant availableAt;
+
+    @Column(name = "lease_token", length = 36)
+    private String leaseToken;
+
     @Column(name = "evaluated_at")
     private Instant evaluatedAt;
 
@@ -103,6 +120,7 @@ public class AnswerEvaluation {
         Assert.notNull(question, "질문은 필수입니다.");
         this.question = question;
         this.status = EvaluationStatus.PENDING;
+        this.availableAt = Instant.now();
     }
 
     // FAILED에서 다시 시작하면 재시도
@@ -113,8 +131,8 @@ public class AnswerEvaluation {
         this.errorMessage = null;
     }
 
-    // 평가 결과는 한 번만 기록한다.
-    public void complete(short accuracyScore, short nonverbalScore, short totalScore,
+    // 평가 결과는 한 번만 기록한다. 평가할 수 없었거나 측정하지 않은 점수는 null이다.
+    public void complete(Short accuracyScore, Short nonverbalScore, Short totalScore,
                          String overallComment, List<String> studyKeywords, String interviewerTip,
                          String nonverbalComment, List<String> missingKeywords, List<String> matchedKeywords,
                          String llmModel, String promptVersion) {
@@ -135,11 +153,19 @@ public class AnswerEvaluation {
         this.llmModel = llmModel;
         this.promptVersion = promptVersion;
         this.evaluatedAt = Instant.now();
+        this.leaseToken = null;
+    }
+
+    public void recordThreadResult(String rubricVersion, String threadResult) {
+        Assert.state(status == EvaluationStatus.DONE, "평가를 마친 답변만 판정 결과를 기록할 수 있습니다.");
+        this.rubricVersion = rubricVersion;
+        this.threadResult = threadResult;
     }
 
     public void fail(String errorMessage) {
         Assert.state(status == EvaluationStatus.RUNNING, "평가 중인 답변만 실패로 바꿀 수 있습니다.");
         this.status = EvaluationStatus.FAILED;
+        this.leaseToken = null;
         this.errorMessage = errorMessage != null && errorMessage.length() > MAX_ERROR_LENGTH
                 ? errorMessage.substring(0, MAX_ERROR_LENGTH)
                 : errorMessage;
@@ -157,8 +183,8 @@ public class AnswerEvaluation {
         return Collections.unmodifiableList(matchedKeywords);
     }
 
-    private static void validateScore(short score, String name) {
-        Assert.isTrue(score >= 0 && score <= MAX_SCORE, name + "는 0~100입니다.");
+    private static void validateScore(Short score, String name) {
+        Assert.isTrue(score == null || (score >= 0 && score <= MAX_SCORE), name + "는 0~100입니다.");
     }
 
     private static List<String> copyOf(List<String> values) {

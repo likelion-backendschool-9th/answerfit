@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:learning;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Sql("/sql/evaluation-h2.sql")
+@Sql("/sql/answer-evaluation-h2.sql")
 @Import(LearningPersistenceAdapter.class)
 class LearningPersistenceTest {
     @Autowired EntityManager em;

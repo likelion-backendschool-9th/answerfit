@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { countReasons, reportHref, shortReason } from "@/features/admin/rules";
+import { reportHref, shortReason } from "@/features/admin/rules";
 import type { ReportedQuestion } from "@/features/admin/types";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ReportStatusBadge } from "../ReportStatusBadge/ReportStatusBadge";
@@ -23,7 +23,7 @@ export function ReportTable({ reports, current }: { reports: ReportedQuestion[];
           </tr>
         </thead>
         <tbody>
-          {reports.map(({ id, code, text, status, entries }) => (
+          {reports.map(({ id, code, text, status, reportCount, latestAt, reasons }) => (
             <tr key={id} className={id === current ? styles.selected : undefined}>
               <td className={styles.code}>{code}</td>
               <td>
@@ -31,9 +31,9 @@ export function ReportTable({ reports, current }: { reports: ReportedQuestion[];
                   {text}
                 </Link>
               </td>
-              <td>{shortReason(countReasons(entries)[0]?.reason ?? "")}</td>
-              <td className={entries.length >= MANY ? styles.many : styles.number}>{entries.length}</td>
-              <td className={styles.muted}>{todayInSeoul(new Date(entries[0].at)).slice(5).replace("-", ".")}</td>
+              <td>{shortReason(reasons[0]?.reason ?? "")}</td>
+              <td className={reportCount >= MANY ? styles.many : styles.number}>{reportCount}</td>
+              <td className={styles.muted}>{todayInSeoul(new Date(latestAt)).slice(5).replace("-", ".")}</td>
               <td>
                 <ReportStatusBadge status={status} />
               </td>

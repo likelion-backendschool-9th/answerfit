@@ -1,0 +1,132 @@
+package com.likelion.answerfit.interview.adapter.out.ai;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import com.likelion.answerfit.interview.application.port.out.InterviewAi;
+import com.likelion.answerfit.interview.entity.InterviewType;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+public final class HttpInterviewAi implements InterviewAi {
+
+    private final String base;
+    private final JsonMapper json;
+    // AI 서버는 질문 생성을 60초, 턴 점검을 8초 안에 끝낸다.
+    private final RestClient generation;
+    private final RestClient turns;
+
+    public HttpInterviewAi(URI base, String token, JsonMapper json) {
+        String scheme = base.getScheme();
+        if (base.getHost() == null || base.getUserInfo() != null || base.getFragment() != null
+                || (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme))) {
+            throw new IllegalArgumentException("AI 서버 주소는 HTTP(S) URL이어야 합니다.");
+        }
+        this.base = base.toString().replaceAll("/+$", "");
+        this.json = json;
+        this.generation = client(token, Duration.ofSeconds(65));
+        this.turns = client(token, Duration.ofSeconds(12));
+    }
+
+    private static RestClient client(String token, Duration readTimeout) {
+        var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
+        var factory = new JdkClientHttpRequestFactory(transport);
+        factory.setReadTimeout(readTimeout);
+        return RestClient.builder().requestFactory(factory)
+                .defaultHeaders(headers -> { if (!token.isBlank()) headers.set("X-Internal-Token", token); }).build();
+    }
+
+    @Override
+    public List<GeneratedQuestion> generateExperienceQuestions(QuestionSetInput input) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
+                .put("companyType", input.companyType().name()).put("questionCount", input.questionCount());
+        ArrayNode documents = body.putArray("documents");
+        input.documents().forEach(document -> documents.addObject().put("documentId", document.documentId())
+                .put("docType", document.docType()).put("text", document.text()));
+        ArrayNode competencies = body.putArray("competencies");
+        input.competencies().forEach(competency -> competencies.addObject()
+                .put("competencyId", competency.competencyId()).put("name", competency.name())
+                .put("description", competency.description()).put("evidence", competency.evidence()));
+        // shortcut: 경험 정리(experiences)는 보내지 않는다. 질문 품질을 높이려면 경험 도메인을 함께 보낸다.
+        JsonNode response = post(generation, "/experience/question-sets", body, "면접 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        List<GeneratedQuestion> questions = new ArrayList<>();
+        for (JsonNode question : response.path("questions")) {
+            ObjectNode meta = json.createObjectNode();
+            meta.putObject("rubricMeta").set("targetUnitIds", question.path("targetUnitIds"));
+            ((ObjectNode) meta.get("rubricMeta")).set("targetCriteriaIds", question.path("targetCriteriaIds"));
+            JsonNode competency = question.path("competencyId");
+            questions.add(new GeneratedQuestion(question.path("text").asString(), question.path("intent").asString(null),
+                    question.path("hint").asString(null), competency.isNumber() ? competency.asLong() : null, meta));
+        }
+        if (questions.isEmpty()) throw new AiFailure("면접 질문을 만들지 못했어요. 서류 내용을 확인해 주세요.");
+        return questions;
+    }
+
+    @Override
+    public TurnOutcome checkTurn(TurnInput input) throws AiFailure {
+        boolean cs = input.type() == InterviewType.CS;
+        ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
+                .put("companyType", input.companyType().name()).put("followUpCount", input.followUpMetas().size())
+                .put("sttRetryCount", 0);
+        ObjectNode main = body.putObject("mainQuestion").put("questionId", input.main().questionId());
+        if (cs) {
+            main.put("text", input.main().text()).put("category", input.bank().category())
+                    .put("modelAnswer", input.bank().modelAnswer());
+            input.bank().keywords().forEach(main.putArray("keywords")::add);
+            body.put("supplementUsed", input.followUpMetas().stream()
+                    .anyMatch(meta -> "SUPPLEMENT".equals(meta.path("followUpType").asString(null))));
+        } else {
+            main.set("rubricMeta", input.mainMeta().get("rubricMeta"));
+            ArrayNode asked = body.putArray("askedProbeIds");
+            input.followUpMetas().forEach(meta -> { if (meta.hasNonNull("probeId")) asked.add(meta.get("probeId").asString()); });
+        }
+        turn(body.putObject("currentTurn"), input.current());
+        ArrayNode previous = body.putArray("previousTurns");
+        input.previous().forEach(turn -> turn(previous.addObject(), turn));
+
+        JsonNode response = post(turns, cs ? "/cs/turn-evaluations" : "/experience/turn-checks", body, "답변을 점검하지 못했어요.");
+        ObjectNode currentMeta = json.createObjectNode();
+        if (cs) {
+            currentMeta.set("judgment", response.get("judgment"));
+            currentMeta.set("similarity", response.path("similarity").get("value"));
+        }
+        JsonNode followUp = response.path("followUp");
+        FollowUp next = null;
+        if ("FOLLOW_UP".equals(response.path("recommendedAction").asString(null)) && followUp.isObject()) {
+            ObjectNode meta = json.createObjectNode();
+            if (cs) meta.set("followUpType", followUp.get("type"));
+            else meta.set("probeId", followUp.get("probeId"));
+            next = new FollowUp(followUp.path("text").asString(), followUp.path("intent").asString(null), meta);
+        }
+        return new TurnOutcome(response.path("precheck").asString(null), currentMeta, next);
+    }
+
+    private static void turn(ObjectNode node, Turn turn) {
+        node.put("questionId", turn.questionId()).put("kind", turn.main() ? "MAIN" : "FOLLOW_UP")
+                .put("text", turn.text()).put("answerText", turn.answerText());
+    }
+
+    private JsonNode post(RestClient client, String path, ObjectNode body, String message) throws AiFailure {
+        try {
+            String response = client.post().uri(URI.create(base + "/internal/v1" + path))
+                    .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))
+                    .retrieve().body(String.class);
+            return json.readTree(response);
+        } catch (RestClientException | JacksonException failure) {
+            // 응답 본문과 예외 메시지에 서류·답변 원문이 섞일 수 있어 정해 둔 문장만 쓴다.
+            throw new AiFailure(message);
+        }
+    }
+}

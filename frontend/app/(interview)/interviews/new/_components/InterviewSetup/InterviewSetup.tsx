@@ -6,13 +6,15 @@ import { StepBar } from "@/components/ui/StepBar/StepBar";
 import { startInterviewAction } from "@/features/interview/actions";
 import { needsDocuments, setupError } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup as Setup } from "@/features/interview/types";
+import type { Usage } from "@/features/member/types";
 import { CheckStep } from "../CheckStep/CheckStep";
 import { InfoStep } from "../InfoStep/InfoStep";
 import styles from "./InterviewSetup.module.css";
 
-type Props = { initial: Setup; groups: DocumentGroup[]; gazeReady: boolean; today: string };
+type Props = { initial: Setup; groups: DocumentGroup[]; gazeReady: boolean; today: string; usage: Usage };
 
-export function InterviewSetup({ initial, groups, gazeReady, today }: Props) {
+export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Props) {
+  const used = usage.remainingToday <= 0;
   const [step, setStep] = useState<1 | 2>(1);
   const [setup, setSetup] = useState(initial);
   const [error, setError] = useState<string>();
@@ -57,6 +59,9 @@ export function InterviewSetup({ initial, groups, gazeReady, today }: Props) {
         모의 면접 준비
       </h1>
       <p className={styles.description}>두 단계만 확인하면 바로 시작해요.</p>
+      <p className={used ? styles.usageOut : styles.usage} role="status">
+        {used ? `오늘은 면접을 더 볼 수 없어요. 하루 ${usage.dailyLimit}회까지 볼 수 있고, 00:00에 다시 열려요.` : `오늘 남은 면접 ${usage.remainingToday}회 (하루 ${usage.dailyLimit}회)`}
+      </p>
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />
       </div>
@@ -74,7 +79,7 @@ export function InterviewSetup({ initial, groups, gazeReady, today }: Props) {
             <Button variant="outline" className={styles.secondary} onClick={goBack} disabled={pending}>
               이전 단계
             </Button>
-            <Button className={styles.primary} onClick={start} disabled={pending || !devicesReady}>
+            <Button className={styles.primary} onClick={start} disabled={pending || !devicesReady || used}>
               {pending ? "준비 중" : "면접 시작하기"}
             </Button>
           </>

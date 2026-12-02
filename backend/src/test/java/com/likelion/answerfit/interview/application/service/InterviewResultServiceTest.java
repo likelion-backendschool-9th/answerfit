@@ -12,7 +12,7 @@ class InterviewResultServiceTest {
     @Test void 제목의_빈값과_40자_경계를_검사한다() {
         var results = mock(InterviewResultPort.class);
         var members = mock(MemberUseCase.class);
-        when(members.getMe(1L)).thenReturn(new MemberView(1L, "a@example.test", "회원", Role.USER, UserStatus.ACTIVE, null, null));
+        when(members.getMe(1L)).thenReturn(new MemberView(1L, "a@example.test", "회원", Role.USER, UserStatus.ACTIVE, null, null, null));
         var service = new InterviewResultService(results, members);
         for (String invalid : new String[]{null, "   ", "가".repeat(41)})
             assertThatThrownBy(() -> service.rename(1, 2, invalid)).isInstanceOf(CustomException.class);

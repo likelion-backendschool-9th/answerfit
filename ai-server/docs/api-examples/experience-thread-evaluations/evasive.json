@@ -1,0 +1,74 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/experience/thread-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "hasJobDescription": true,
+    "thread": {
+      "mainQuestionId": 101,
+      "intent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U2"
+        ],
+        "targetCriteriaIds": [
+          "U2-C1",
+          "U2-C2",
+          "U2-C3",
+          "U2-C4"
+        ]
+      },
+      "turns": [
+        {
+          "questionId": 101,
+          "kind": "MAIN",
+          "text": "주문 조회가 느려진 원인을 어떻게 찾으셨나요?",
+          "answerText": "잘 모르겠습니다",
+          "precheck": "EVASIVE",
+          "probeId": null
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "mainQuestionId": 101,
+    "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+    "status": "DONE",
+    "criteria": [],
+    "delivery": [],
+    "scores": {
+      "units": [
+        {
+          "unitId": "U2",
+          "ratio": null,
+          "level": null,
+          "points": 0.0,
+          "measuredCriteria": 0,
+          "totalCriteria": 5
+        }
+      ],
+      "jobScore": 0.0,
+      "basicScore": 0.0,
+      "totalScore": 0.0,
+      "partial": false,
+      "zeroReason": "EVASIVE"
+    },
+    "feedback": {
+      "summary": "이 질문은 문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인을 보여 줄 기회였습니다.",
+      "strengths": [],
+      "improvements": [
+        "바로 떠오르지 않으면 관련해서 해 본 일이나 아는 개념부터 말하고 이어 가 보세요."
+      ],
+      "questionIntent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+      "betterAnswerDirection": "작은 경험이라도 당시 상황과 본인이 한 일, 결과를 순서대로 말해 보세요.",
+      "studyKeywords": [],
+      "notVerified": []
+    },
+    "blindViolations": [],
+    "warnings": [],
+    "llm": null
+  }
+}

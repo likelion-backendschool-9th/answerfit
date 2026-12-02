@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ScoreCard } from "@/app/(site)/interviews/[id]/result/_components/ScoreCard/ScoreCard";
 import { describe, expect, it } from "vitest";
 import { analysisAt } from "@/features/interview/analysis";
 import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, rateScore, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
@@ -22,7 +25,7 @@ it.each([
 
 describe("요약", () => {
   it("평균을 반올림한다", () => expect(summarize([item("1", 84, 60, 105), item("2", 79, 57, 112)])).toEqual({ score: 82, gaze: 59, seconds: 109 }));
-  it("답변이 없으면 점수는 0이고 측정값은 없다", () => expect(summarize([])).toEqual({ score: 0, gaze: null, seconds: null }));
+  it("답변이 없으면 점수와 측정값은 없다", () => expect(summarize([])).toEqual({ score: null, gaze: null, seconds: null }));
   it("원래 질문에서 이어진 꼬리 질문을 찾는다", () => {
     const follow = { ...item("a-1", 70), parentId: "a" };
     expect(followUpOf([item("a", 84), follow, item("b", 80)], item("a", 84))).toBe(follow);
@@ -73,4 +76,17 @@ describe("analysisAt", () => {
     expect(analysisAt(-5, 3)).toMatchObject({ percent: 0, commented: 0 });
     expect(analysisAt(140, 3)).toMatchObject({ percent: 100, commented: 3, done: true });
   });
+});
+
+it("평가 없는 점수를 0점으로 평균내지 않는다", () => {
+  const failed = { ...item("failed", 0), score: null, accuracy: null };
+  expect(summarize([item("done", 80), failed]).score).toBe(80);
+  expect(summarize([failed]).score).toBeNull();
+});
+
+it("실패한 평가는 0점 대신 평가하지 못함으로 표시한다", () => {
+  const failed: ResultItem = { id: "failed", label: "Q1", parentId: null, category: "CS 면접", title: "질문", text: "질문", score: null, accuracy: null, accuracyNote: "평가하지 못했어요.", gaze: null, gazeNote: "", seconds: null, comment: "평가하지 못했어요.", keywordChecks: [], keywords: [], tip: "", transcript: "답변" };
+  const html = renderToStaticMarkup(createElement(ScoreCard, { item: failed }));
+  expect(html).toContain("평가하지 못함");
+  expect(html).not.toContain("100점 중 0점");
 });

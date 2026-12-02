@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/embeddings",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "texts": [
+      "B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용이 늘고 카디널리티가 낮으면 효과가 작습니다."
+    ],
+    "purpose": "MODEL_ANSWER"
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "model": "<임베딩 모델 ID>",
+    "dimension": 2,
+    "vectors": [
+      [
+        0.6,
+        0.8
+      ]
+    ]
+  }
+}

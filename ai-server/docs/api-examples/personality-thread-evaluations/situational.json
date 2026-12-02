@@ -1,0 +1,150 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/personality/thread-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "coreValues": [
+      "고객 집착"
+    ],
+    "thread": {
+      "mainQuestionId": 401,
+      "intent": "협업과 갈등 조정: 의견 차이가 있을 때 상대 입장을 파악하고 근거를 바탕으로 합의를 이끄는 능력이다.",
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U1"
+        ],
+        "targetCriteriaIds": [
+          "U1-C1",
+          "U1-C2",
+          "U1-C3"
+        ]
+      },
+      "turns": [
+        {
+          "questionId": 401,
+          "kind": "MAIN",
+          "text": "팀원과 의견이 달랐던 경험을 말씀해 주세요.",
+          "answerText": "그런 경험이 없습니다",
+          "precheck": "NO_EXPERIENCE",
+          "probeId": null
+        },
+        {
+          "questionId": 402,
+          "kind": "FOLLOW_UP",
+          "text": "비슷한 경험이 없다면, 그런 상황에서 어떻게 하실지 말씀해 주세요.",
+          "answerText": "상대가 걱정하는 점을 먼저 듣고 기준을 정해 비교하겠습니다.",
+          "precheck": "VALID",
+          "probeId": "SITUATIONAL"
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "mainQuestionId": 401,
+    "rubricVersion": "private-v4-2026-12-01/private-personality-v4-2026-12-01",
+    "status": "DONE",
+    "criteria": [
+      {
+        "criterionId": "U1-C1",
+        "unitId": "U1",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "HYPOTHETICAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "가정해서 답함"
+      },
+      {
+        "criterionId": "U1-C2",
+        "unitId": "U1",
+        "observed": "mostly",
+        "originalObserved": "full",
+        "basis": "HYPOTHETICAL",
+        "evidence": "상대가 걱정하는 점을 먼저 듣고",
+        "evidenceFlag": null,
+        "reasoning": "가정해서 답함"
+      },
+      {
+        "criterionId": "U1-C3",
+        "unitId": "U1",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "HYPOTHETICAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "가정해서 답함"
+      }
+    ],
+    "delivery": [
+      {
+        "name": "두괄식 응답",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "name": "구조화",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "name": "용어 정확성",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      }
+    ],
+    "scores": {
+      "units": [
+        {
+          "unitId": "U1",
+          "ratio": 0.7,
+          "level": "우수",
+          "points": 85.0,
+          "measuredCriteria": 1,
+          "totalCriteria": 3
+        }
+      ],
+      "jobScore": 85.0,
+      "basicScore": 70.0,
+      "totalScore": 82.75,
+      "partial": false,
+      "zeroReason": null
+    },
+    "feedback": {
+      "summary": "상대의 이유를 먼저 확인하겠다고 답했습니다.",
+      "strengths": [
+        "상대 입장을 고려했습니다."
+      ],
+      "improvements": [
+        "실제 경험을 떠올려 말해 보세요."
+      ],
+      "questionIntent": "의견 차이를 조정하는 행동을 확인하는 질문입니다.",
+      "betterAnswerDirection": "작은 경험이라도 상황과 행동, 결과를 말해 보세요.",
+      "studyKeywords": [],
+      "notVerified": [
+        "가정형으로 답한 부분은 실제 경험보다 낮게 반영됩니다."
+      ]
+    },
+    "blindViolations": [],
+    "warnings": [],
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "personality_thread_evaluation",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-personality-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}
