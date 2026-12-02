@@ -30,6 +30,7 @@ class LLMTask(StrEnum):
     THREAD_EVALUATION = "thread_evaluation"
     CS_FEEDBACK = "cs_feedback"
     EXPERIENCE_FIT = "experience_fit"
+    QUESTION_ANSWER = "question_answer"
 
 
 Effort = Literal["none", "low", "medium", "high"]
@@ -71,6 +72,7 @@ TASK_MODELS: Mapping[LLMTask, ModelSpec] = {
     LLMTask.THREAD_EVALUATION: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "medium", 12000, 80),
     LLMTask.CS_FEEDBACK: ModelSpec(LLMProvider.ANTHROPIC, _HAIKU, "medium", 5000, 45),
     LLMTask.EXPERIENCE_FIT: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "medium", 6000, 60),
+    LLMTask.QUESTION_ANSWER: ModelSpec(LLMProvider.OPENAI, _GPT, "low", 5000, 27),
 }
 EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "text-embedding-3-small")
 

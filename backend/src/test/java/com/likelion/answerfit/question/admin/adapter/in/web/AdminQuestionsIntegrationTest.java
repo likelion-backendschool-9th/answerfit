@@ -364,7 +364,7 @@ class AdminQuestionsIntegrationTest {
                 try (exchange) {
                     PROVIDER_REQUEST.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                     PROVIDER_KEY.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
-                    if (!"Bearer test-token".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                    if (!"test-token".equals(exchange.getRequestHeaders().getFirst("X-Internal-Token"))) {
                         exchange.sendResponseHeaders(401, -1);
                         return;
                     }

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
+    # Spring이 30초에 끊으므로 그 전에 끝낸다.
+    question_answer_timeout_s: float = Field(default=28, gt=0)
+
     # 비우면 서버는 뜨고 STT·TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
     azure_speech_key: SecretStr = SecretStr("")
     azure_speech_region: str = Field(default="", pattern=r"^[a-z0-9]*$")
