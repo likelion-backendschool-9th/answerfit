@@ -15,7 +15,8 @@ class EmbeddingPurpose(StrEnum):
 
 
 class EmbeddingRequest(RequestIdModel):
-    texts: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1, max_length=100)
+    # 모델 입력 한도(8191토큰)를 넘으면 제공자 400이 502로 바뀌어 재시도되므로 글자 수로 먼저 막는다.
+    texts: list[Annotated[str, Field(min_length=1, max_length=6000)]] = Field(min_length=1, max_length=100)
     purpose: EmbeddingPurpose
 
 
