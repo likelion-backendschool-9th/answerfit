@@ -18,10 +18,10 @@ export async function getProfile(): Promise<Profile> {
   return profile;
 }
 
-/** 목업은 기본 한도(3회)에 오늘 본 면접이 없는 것으로 보인다 */
+/** 목업은 기본 한도(계정당 3회)에 본 면접이 없는 것으로 보인다 */
 export async function getUsage(): Promise<Usage> {
   await requireMember();
-  if (await inMock()) return { dailyLimit: 3, usedToday: 0, remainingToday: 3 };
+  if (await inMock()) return { interviewLimit: 3, used: 0, remaining: 3 };
   return call<Usage>("/api/v1/members/me/usage");
 }
 
