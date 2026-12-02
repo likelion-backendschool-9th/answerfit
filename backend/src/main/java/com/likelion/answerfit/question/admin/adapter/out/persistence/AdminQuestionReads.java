@@ -199,13 +199,14 @@ public class AdminQuestionReads implements AdminQuestionReadPort {
                 status, answer == null ? null : AnswerStatus.valueOf(answer), rs.getLong("like_count"),
                 instant(rs, "reviewed_at"), instant(rs, "created_at"), instant(rs, "updated_at"),
                 new Capabilities(bank, true, source == Source.USER && major == Major.CS && status == Status.PENDING,
-                        status == Status.HIDDEN, bank && !"PENDING".equals(answer)));
+                        status == Status.HIDDEN, bank && !"PENDING".equals(answer)), rs.getString("rubric_unit_id"));
     }
 
     private static QuestionItem withKeywords(QuestionItem row, List<String> keywords) {
         return new QuestionItem(row.id(), row.code(), row.revision(), row.inputRevision(), row.major(), row.category(),
                 row.content(), row.modelAnswer(), row.hint(), List.copyOf(keywords), row.source(), row.author(), row.status(),
-                row.modelAnswerStatus(), row.likeCount(), row.reviewedAt(), row.createdAt(), row.updatedAt(), row.capabilities());
+                row.modelAnswerStatus(), row.likeCount(), row.reviewedAt(), row.createdAt(), row.updatedAt(), row.capabilities(),
+                row.rubricUnitId());
     }
 
     private long count(String sql, Map<String, Object> params) {

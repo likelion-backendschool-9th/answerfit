@@ -19,6 +19,7 @@ public interface AdminQuestionStore {
     Snapshot create(Major major, Long categoryId, Fields fields, long adminId);
     Snapshot update(long id, Long categoryId, Fields fields);
     Snapshot restore(long id);
+    void assignRubricUnit(long id, String unitId);
     Snapshot delete(long id);
     Snapshot hide(long id);
     Snapshot startGeneration(long id, Long approvingAdminId);

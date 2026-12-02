@@ -14,6 +14,7 @@ public interface AdminQuestionCommands {
     Rejected reject(AdminQuestionActor actor, long id, long expectedRevision, String reason);
     GenerationStarted approve(AdminQuestionActor actor, long id, long expectedRevision);
     Regenerated regenerate(AdminQuestionActor actor, long id);
+    UnitAssigned assignRubricUnit(AdminQuestionActor actor, long id, String unitId);
     Handled handleReports(AdminQuestionActor actor, long reportId, AdminReportAction action, List<Long> reportIds, String reason);
 
     record Create(Major major, Long categoryId, String content, String modelAnswer, String hint, List<String> keywords) {}
@@ -29,6 +30,7 @@ public interface AdminQuestionCommands {
     record Edited(String id, String revision, String inputRevision, Status status, AnswerStatus modelAnswerStatus) {}
     record Restored(String id, String revision, Status status) {}
     record Deleted(String id, boolean deleted) {}
+    record UnitAssigned(String id, String rubricUnitId) {}
     record Rejected(String id, String revision, Status status, String moderationId) {}
     record GenerationStarted(String id, String revision, Status status, AnswerStatus modelAnswerStatus, String generationId) {}
     record Regenerated(String id, String revision, String generationId, AnswerStatus modelAnswerStatus) {}
