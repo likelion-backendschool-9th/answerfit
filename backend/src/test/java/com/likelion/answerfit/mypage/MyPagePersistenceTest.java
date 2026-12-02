@@ -146,4 +146,25 @@ class MyPagePersistenceTest {
         assertThat(results.rename(1, session.getId(), "새 제목")).isTrue();
         assertThat(results.get(1, session.getId()).orElseThrow().result().title()).isEqualTo("새 제목");
     }
+
+    @Test
+    void 분석_실패와_평가할_수_없었던_점수를_구분해_돌려준다() {
+        var failed = session(1, false);
+        em.persist(InterviewQuestion.createGenerated(failed, InterviewType.CS, (short)1, "메인 질문", "의도", "힌트", null));
+        failed.startAnalyzing(); failed.failAnalysis();
+        em.flush();
+        assertThat(results.get(1, failed.getId()).orElseThrow().state()).isEqualTo("failed");
+        assertThat(results.progress(1, failed.getId()).orElseThrow().failed()).isTrue();
+
+        var done = session(1, true);
+        var main = InterviewQuestion.createGenerated(done, InterviewType.CS, (short)1, "메인 질문", "의도", "힌트", null);
+        em.persist(main);
+        var evaluation = new AnswerEvaluation(main); em.persist(evaluation); evaluation.start();
+        evaluation.complete(null, null, null, "평가할 수 없었어요", List.of(), null, null, List.of(), List.of(), null, null);
+        em.flush(); em.clear();
+        var item = results.get(1, done.getId()).orElseThrow().result().items().getFirst();
+        assertThat(item.score()).isNull();
+        assertThat(item.accuracy()).isNull();
+        assertThat(results.progress(1, done.getId()).orElseThrow().failed()).isFalse();
+    }
 }
