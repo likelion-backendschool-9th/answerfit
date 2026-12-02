@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { TYPE_LABEL } from "@/features/interview/setup";
+import { keepDateOf, TYPE_LABEL } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup } from "@/features/interview/types";
 import { Section } from "../Section/Section";
 import styles from "./DocumentSection.module.css";
 
-type Props = { setup: InterviewSetup; groups: DocumentGroup[]; onChange: (change: Partial<InterviewSetup>) => void };
+type Props = { setup: InterviewSetup; groups: DocumentGroup[]; today: string; onChange: (change: Partial<InterviewSetup>) => void };
 
-export function DocumentSection({ setup, groups, onChange }: Props) {
+export function DocumentSection({ setup, groups, today, onChange }: Props) {
   const [notice, setNotice] = useState("");
   return (
     <div className={styles.panel}>
@@ -37,7 +37,7 @@ export function DocumentSection({ setup, groups, onChange }: Props) {
               description={error ? `오류 · ${error}` : description}
               state={error ? "error" : undefined}
               checked={setup.groupId === id}
-              onSelect={() => onChange({ groupId: id, deleteAfter: interviewDate })}
+              onSelect={() => onChange({ groupId: id, deleteAfter: keepDateOf(interviewDate, today) })}
             />
           ))}
           <button type="button" className={styles.add} onClick={() => setNotice("새 서류 그룹 등록은 준비 중이에요.")}>

@@ -54,13 +54,14 @@ public class AdminQuestionPersistence implements AdminQuestionStore {
     @Override
     public Optional<Snapshot> lockQuestionIncludingDeleted(long id) {
         return jdbc.query("""
-                select id, major, source, status, deleted_at, revision, input_revision
+                select id, major, source, status, deleted_at, revision, input_revision, author_id
                 from questions where id = :id for update
                 """, Map.of("id", id), (rs, row) -> {
             Timestamp deleted = rs.getTimestamp("deleted_at");
             return new Snapshot(id, Major.valueOf(rs.getString("major")), null, null,
                     Source.valueOf(rs.getString("source")), Status.valueOf(rs.getString("status")),
-                    null, rs.getLong("revision"), rs.getLong("input_revision"), deleted == null ? null : deleted.toInstant());
+                    null, rs.getLong("revision"), rs.getLong("input_revision"), deleted == null ? null : deleted.toInstant(),
+                    rs.getObject("author_id", Long.class));
         }).stream().findFirst();
     }
 
@@ -143,21 +144,22 @@ public class AdminQuestionPersistence implements AdminQuestionStore {
         var params = Map.of("ids", ids, "question", questionId);
         // 유효하지 않은 타 질문의 신고는 잠그지 않아 질문 간 잠금 역전을 피한다.
         var others = jdbc.query("""
-                select id, question_id, status from question_reports
+                select id, question_id, status, reporter_id from question_reports
                 where id in (:ids) and question_id <> :question
                 """, params, AdminQuestionPersistence::report);
         if (!others.isEmpty()) {
-            return jdbc.query("select id, question_id, status from question_reports where id in (:ids)",
+            return jdbc.query("select id, question_id, status, reporter_id from question_reports where id in (:ids)",
                     params, AdminQuestionPersistence::report);
         }
         return jdbc.query("""
-                select id, question_id, status from question_reports
+                select id, question_id, status, reporter_id from question_reports
                 where id in (:ids) and question_id = :question order by id for update
                 """, params, AdminQuestionPersistence::report);
     }
 
     private static Report report(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
-        return new Report(rs.getLong("id"), rs.getLong("question_id"), "PENDING".equals(rs.getString("status")));
+        return new Report(rs.getLong("id"), rs.getLong("question_id"), "PENDING".equals(rs.getString("status")),
+                rs.getLong("reporter_id"));
     }
 
     @Override
@@ -193,6 +195,6 @@ public class AdminQuestionPersistence implements AdminQuestionStore {
                         question.getKeywords().stream().map(QuestionKeyword::getKeyword).toList()),
                 Source.valueOf(question.getSource().name()), Status.valueOf(question.getStatus().name()),
                 answer == null ? null : AnswerStatus.valueOf(answer.name()),
-                question.getRevision(), question.getInputRevision(), question.getDeletedAt());
+                question.getRevision(), question.getInputRevision(), question.getDeletedAt(), question.getAuthorId());
     }
 }

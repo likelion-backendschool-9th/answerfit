@@ -1,0 +1,14 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/speech-syntheses",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+    "voice": "ko-KR-SunHiNeural"
+  },
+  "status": 200,
+  "response": {
+    "contentType": "audio/mpeg",
+    "body": "<mp3 바이너리>"
+  }
+}

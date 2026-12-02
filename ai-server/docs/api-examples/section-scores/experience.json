@@ -1,0 +1,74 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/section-scores",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "interviewType": "EXPERIENCE",
+    "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+    "threads": [
+      {
+        "mainQuestionId": 101,
+        "status": "DONE",
+        "zeroReason": null,
+        "units": [
+          {
+            "unitId": "U2",
+            "points": 92.5
+          }
+        ],
+        "basicScore": 70.0,
+        "totalScore": 89.13
+      },
+      {
+        "mainQuestionId": 102,
+        "status": "DONE",
+        "zeroReason": "EVASIVE",
+        "units": [
+          {
+            "unitId": "U2",
+            "points": 0.0
+          }
+        ],
+        "basicScore": 0.0,
+        "totalScore": 0.0
+      },
+      {
+        "mainQuestionId": 103,
+        "status": "NOT_ASSESSABLE",
+        "zeroReason": null,
+        "units": [],
+        "basicScore": null,
+        "totalScore": null
+      }
+    ]
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "status": "DONE",
+    "sectionTotal": 44.56,
+    "sectionJob": 46.25,
+    "sectionBasic": 35.0,
+    "partial": false,
+    "avgAnswerScore": 44.57,
+    "units": [
+      {
+        "unitId": "U2",
+        "points": 46.25,
+        "threadCount": 2
+      }
+    ],
+    "coverage": {
+      "measuredUnits": [
+        "U2"
+      ],
+      "unmeasuredUnits": [
+        "U1",
+        "U3",
+        "U4",
+        "U5"
+      ]
+    }
+  }
+}
