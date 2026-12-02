@@ -12,6 +12,8 @@ public interface InterviewAi {
 
     List<GeneratedQuestion> generateExperienceQuestions(QuestionSetInput input) throws AiFailure;
 
+    List<PlannedQuestion> planPersonalityQuestions(PersonalitySetInput input) throws AiFailure;
+
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
     /** 무음이면 빈 문자열이다. */
@@ -26,6 +28,15 @@ public interface InterviewAi {
 
     /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
     record GeneratedQuestion(String text, String intent, String hint, Long competencyId, JsonNode meta) {}
+
+    record BankCandidate(long bankQuestionId, String unitId, String text, String hint) {}
+
+    /** excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다. */
+    record PersonalitySetInput(String requestId, CompanyType companyType, int questionCount, List<BankCandidate> candidates,
+                               List<Long> excludedBankQuestionIds) {}
+
+    /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
+    record PlannedQuestion(long bankQuestionId, String text, String hint, String intent, JsonNode meta) {}
 
     record Turn(long questionId, boolean main, String text, String answerText) {}
 

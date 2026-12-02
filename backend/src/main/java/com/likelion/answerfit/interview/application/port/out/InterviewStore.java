@@ -7,6 +7,8 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOutcome;
@@ -19,6 +21,11 @@ public interface InterviewStore {
 
     /** 본인 서류 그룹의 분석된 서류와 직무역량 */
     QuestionSetInput experienceSource(long memberId, long groupId, Setup setup);
+
+    /** 능력단위가 지정된 승인 인성 질문과 이 회원이 전에 받은 인성 질문 */
+    PersonalitySetInput personalitySource(long memberId, Setup setup);
+
+    long createPersonality(long memberId, Setup setup, List<PlannedQuestion> questions);
 
     long createExperience(long memberId, Setup setup, List<GeneratedQuestion> questions);
 

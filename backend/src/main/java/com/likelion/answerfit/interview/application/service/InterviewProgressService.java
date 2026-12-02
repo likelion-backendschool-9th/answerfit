@@ -52,8 +52,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (client == null) {
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "면접 질문 생성이 아직 설정되지 않았어요.");
         }
-        var source = store.experienceSource(memberId, setup.groupId(), setup);
         try {
+            if (setup.type() == InterviewType.PERSONALITY) {
+                var source = store.personalitySource(memberId, setup);
+                return store.createPersonality(memberId, setup, client.planPersonalityQuestions(source));
+            }
+            var source = store.experienceSource(memberId, setup.groupId(), setup);
             return store.createExperience(memberId, setup, client.generateExperienceQuestions(source));
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
@@ -66,10 +70,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
         // 지금 평가 기준은 사기업만 있다(AI 서버 TRACK_NOT_SUPPORTED).
         if (setup.company() != CompanyType.PRIVATE) throw invalid("공기업 면접은 아직 준비 중이에요.");
-        // shortcut: 인성 면접은 문제은행 질문의 능력단위 저장 방식을 정한 뒤 연다(#88).
-        if (setup.type() != InterviewType.CS && setup.type() != InterviewType.EXPERIENCE) {
-            throw invalid("인성 · 컬쳐핏, PT 면접은 아직 준비 중이에요.");
-        }
+        if (setup.type() == InterviewType.PT) throw invalid("PT 면접은 아직 준비 중이에요.");
         if (setup.count() < 3 || setup.count() > 8) throw invalid("질문 수는 3~8개로 골라 주세요.");
         if (setup.type() == InterviewType.EXPERIENCE && setup.groupId() == null) throw invalid("서류 그룹을 골라 주세요.");
         LocalDate today = LocalDate.now(clock.withZone(KST));
