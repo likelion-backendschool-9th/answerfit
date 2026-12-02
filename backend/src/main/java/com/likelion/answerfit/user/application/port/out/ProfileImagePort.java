@@ -1,7 +1,12 @@
 package com.likelion.answerfit.user.application.port.out;
 
+import java.util.Optional;
+import com.likelion.answerfit.user.domain.model.ProfilePhoto;
+
 /** 프로필 사진 저장소 */
 public interface ProfileImagePort {
+
+    Optional<ProfilePhoto> find(String imageKey);
 
     void save(String imageKey, String mediaType, byte[] contents);
 

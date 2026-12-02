@@ -1,5 +1,8 @@
 "use client";
 
+import { ProfilePhoto } from "@/app/(site)/my/_components/ProfilePhoto/ProfilePhoto";
+import { DEFAULT_PROFILE_IMAGE, profilePhotoUrl } from "@/features/member/photo";
+
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
@@ -9,10 +12,10 @@ import { nicknameError, PHOTO_TYPES, photoError } from "@/features/member/valida
 import { SettingsCard } from "../SettingsCard/SettingsCard";
 import styles from "./ProfileForm.module.css";
 
-const DEFAULT_IMAGE = "/brand/logo-light.png";
+
 type Errors = { nickname?: string; photo?: string };
 
-export function ProfileForm({ nickname, email }: { nickname: string; email: string }) {
+export function ProfileForm({ nickname, email, photoVersion }: { nickname: string; email: string; photoVersion: string | null }) {
   const file = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(nickname);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -34,6 +37,10 @@ export function ProfileForm({ nickname, email }: { nickname: string; email: stri
     startTransition(async () => {
       const result = await updateProfileAction(form).catch(() => ({ ok: false, message: "저장하지 못했어요. 다시 시도해 주세요.", errors: undefined }));
       setErrors(result.errors ?? {});
+      if (result.ok) {
+        setPhoto(null); setUseDefault(false);
+        if (file.current) file.current.value = "";
+      }
       if (result.message) setMessage({ ok: result.ok, text: result.message });
     });
   }
@@ -48,20 +55,20 @@ export function ProfileForm({ nickname, email }: { nickname: string; email: stri
       >
         <div className={styles.photo}>
           <span className={styles.avatar}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- 아직 올리지 않은 파일이라 이미지 최적화를 쓸 수 없다 */}
-            <img src={preview ?? DEFAULT_IMAGE} alt="프로필 사진" className={styles.image} />
+            <ProfilePhoto src={useDefault ? DEFAULT_PROFILE_IMAGE : preview ?? profilePhotoUrl(photoVersion)} alt="프로필 사진" size={88} className={styles.image} />
             <span className={styles.camera}>
               <Icon name="camera" size={16} />
             </span>
           </span>
           <div>
             <div className={styles.photoButtons}>
-              <Button variant="outline" className={styles.change} onClick={() => file.current?.click()}>
+              <Button variant="outline" className={styles.change} disabled={pending} onClick={() => file.current?.click()}>
                 사진 변경
               </Button>
               <Button
                 variant="outline"
                 className={styles.reset}
+                disabled={pending}
                 onClick={() => {
                   setPhoto(null);
                   setUseDefault(true);
@@ -75,6 +82,7 @@ export function ProfileForm({ nickname, email }: { nickname: string; email: stri
             <input
               ref={file}
               type="file"
+              disabled={pending}
               className={styles.file}
               aria-label="프로필 사진 파일"
               tabIndex={-1}

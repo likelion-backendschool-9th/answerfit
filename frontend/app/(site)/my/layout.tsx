@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
+import { getProfile } from "@/features/member/api";
 import { getSession } from "@/features/session/session";
 import { SideNav } from "./_components/SideNav/SideNav";
 import styles from "./layout.module.css";
@@ -25,5 +26,7 @@ export default function MyLayout({ children }: { children: ReactNode }) {
 
 async function Side() {
   const session = await getSession();
-  return session && <SideNav nickname={session.nickname} email={session.email} />;
+  if (!session) return null;
+  const profile = await getProfile();
+  return <SideNav nickname={profile.nickname} email={profile.email} photoVersion={profile.photoVersion} />;
 }

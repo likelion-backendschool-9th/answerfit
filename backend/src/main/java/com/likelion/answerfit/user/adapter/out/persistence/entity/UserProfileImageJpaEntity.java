@@ -1,5 +1,7 @@
 package com.likelion.answerfit.user.adapter.out.persistence.entity;
 
+import com.likelion.answerfit.user.domain.model.ProfilePhoto;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -29,5 +31,8 @@ public class UserProfileImageJpaEntity {
         this.imageKey = imageKey;
         this.mediaType = mediaType;
         this.contents = contents.clone();
+    }
+    public ProfilePhoto toDomain() {
+        return new ProfilePhoto(mediaType, contents);
     }
 }

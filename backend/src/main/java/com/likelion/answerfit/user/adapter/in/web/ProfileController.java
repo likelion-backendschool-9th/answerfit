@@ -5,6 +5,10 @@ import java.util.List;
 import java.util.Locale;
 
 import org.springframework.http.MediaType;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,6 +44,17 @@ public class ProfileController {
         return ApiResponse.ok(ProfileResponse.from(profileUseCase.getProfile(userId(jwt))));
     }
 
+    @GetMapping("/profile/photo")
+    public ResponseEntity<byte[]> photo(@AuthenticationPrincipal Jwt jwt) {
+        var headers = new HttpHeaders();
+        headers.setCacheControl(CacheControl.noStore().cachePrivate());
+        headers.set("X-Content-Type-Options", "nosniff");
+        var photo = profileUseCase.getPhoto(userId(jwt));
+        if (photo.isEmpty()) return new ResponseEntity<>(headers, HttpStatus.NO_CONTENT);
+        headers.setContentType(MediaType.parseMediaType(photo.get().mediaType()));
+        return new ResponseEntity<>(photo.get().contents(), headers, HttpStatus.OK);
+    }
+
     @PutMapping(path = "/profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Void> updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @ModelAttribute ProfileForm form) {
         profileUseCase.updateProfile(userId(jwt), form.toCommand());
@@ -57,7 +72,7 @@ public class ProfileController {
     }
 
     /** provider는 kakao·google·github, label은 화면에 쓰는 이름 */
-    public record ProfileResponse(String nickname, String email, boolean hasPassword, List<Link> links) {
+    public record ProfileResponse(String nickname, String email, boolean hasPassword, List<Link> links, String photoVersion) {
 
         public record Link(String provider, String label, String account) {
         }
@@ -66,7 +81,7 @@ public class ProfileController {
             return new ProfileResponse(view.nickname(), view.email(), view.hasPassword(), view.links().stream()
                     .map(link -> new Link(link.provider().name().toLowerCase(Locale.ROOT), link.provider().getDisplayName(),
                             link.account()))
-                    .toList());
+                    .toList(), view.photoVersion());
         }
     }
 
