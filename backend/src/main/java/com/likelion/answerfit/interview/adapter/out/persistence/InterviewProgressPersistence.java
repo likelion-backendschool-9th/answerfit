@@ -1,5 +1,6 @@
 package com.likelion.answerfit.interview.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -212,6 +213,12 @@ public class InterviewProgressPersistence implements InterviewStore {
     public Optional<byte[]> speech(String speechKey) {
         return transaction.execute(status -> Optional.ofNullable(em.find(QuestionSpeech.class, speechKey))
                 .map(QuestionSpeech::getAudio));
+    }
+
+    @Override
+    public int deleteSpeechesBefore(Instant cutoff) {
+        return transaction.execute(status -> em.createQuery("delete from QuestionSpeech s where s.createdAt < :cutoff")
+                .setParameter("cutoff", cutoff).executeUpdate());
     }
 
     @Override
