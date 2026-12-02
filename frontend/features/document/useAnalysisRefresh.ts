@@ -1,13 +1,21 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { DocumentGroup } from "@/features/interview/types";
+import { analysisRunKey, watchAnalysis } from "./analysis-refresh";
 
-/** 서버가 처리 중인 동안만 목록의 상태를 다시 읽는다. 중단된 작업은 재시도 버튼으로 복구한다. */
-export function useAnalysisRefresh(active: boolean) {
+type Group = Pick<DocumentGroup, "id" | "analyzing" | "analysisStartedAt">;
+
+/** 시작 시각의 상한까지만 목록을 조회하고 만료된 그룹의 재시도를 허용한다. */
+export function useAnalysisRefresh(groups: Group[]) {
   const router = useRouter();
+  const [expired, setExpired] = useState<string[]>([]);
   useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => router.refresh(), 3000);
-    return () => clearInterval(timer);
-  }, [active, router]);
+    const runs = groups.filter(group => group.analyzing).map(group => ({ id: group.id, startedAt: group.analysisStartedAt }));
+    if (runs.length === 0) return;
+    return watchAnalysis(runs, () => router.refresh(), keys => {
+      setExpired(current => current.join("|") === keys.join("|") ? current : keys);
+    });
+  }, [groups, router]);
+  return new Set(groups.filter(group => group.analyzing && expired.includes(analysisRunKey({ id: group.id, startedAt: group.analysisStartedAt }))).map(group => group.id));
 }

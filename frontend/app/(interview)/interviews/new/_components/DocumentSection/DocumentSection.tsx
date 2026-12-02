@@ -15,7 +15,7 @@ import styles from "./DocumentSection.module.css";
 type Props = { setup: InterviewSetup; groups: DocumentGroup[]; today: string; onChange: (change: Partial<InterviewSetup>) => void };
 
 export function DocumentSection({ setup, groups, today, onChange }: Props) {
-  useAnalysisRefresh(groups.some(group => group.analyzing));
+  useAnalysisRefresh(groups);
   const [creating, setCreating] = useState(false);
   return (
     <div className={styles.panel}>
