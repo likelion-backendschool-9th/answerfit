@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // 권한·실제 파일·롤백·Range 회귀. 각 트랜잭션을 실제 완료시켜 파일 콜백도 검사한다.
 @SpringBootTest
 @AutoConfigureMockMvc
-@Sql("/sql/evaluation-h2.sql")
+@Sql("/sql/answer-evaluation-h2.sql")
 class StorageIntegrationTest {
     static final Path directory;
     static { try { directory = Files.createTempDirectory("answerfit-storage-test-"); } catch (Exception e) { throw new ExceptionInInitializerError(e); } }

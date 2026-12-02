@@ -25,3 +25,8 @@
 | `SITE_URL` | 이 사이트의 주소. Redirect URI `{SITE_URL}/auth/{provider}/callback`을 만든다 |
 
 키가 없으면 그 제공자의 버튼이 "○○ 로그인이 아직 설정되지 않았어요"라고 안내한다.
+
+## 이용 정지 (#71)
+
+- 로그인한 회원이 정지되면 다음 화면을 열 때 세션 확인(`/api/v1/members/me`)이 `SUSPENDED`로 거절된다. 화면을 그리는 중에는 쿠키를 지울 수 없어 `/auth/suspended` 라우트로 보내고, 거기서 토큰을 지운 뒤 `/login?error=SUSPENDED`로 보낸다.
+- 정지 사유·해제일 문장은 백엔드가 쓴 그대로 1분짜리 `login-notice` 쿠키로 넘긴다(소셜 로그인 실패와 같은 방식).

@@ -1,0 +1,246 @@
+{
+  "_source": "AnswerFit CS 면접 평가 기준 v4 — 사기업 IT 백엔드 전용 (2026-12-01). 공기업_PT.json과 같은 양식. 질문은 문제은행(questions, question_keywords)에서 오고 이 파일은 채점 기준만 담는다. 원리·실무 단계는 SOLO 분류(Biggs & Collis)로 정의했다. 근거 자료는 _sources, 문장 끝 [S번호].",
+  "_version": "private-cs-v4-2026-12-01",
+  "_anchor_examples": {
+    "_note": "관찰 수준별 예시 답변(BARS 앵커). 팀이 합의한 실제 예시를 채우면 판정 프롬프트에 자동 삽입. 형식: {\"answer\": \"답변 원문\", \"note\": \"왜 이 수준인지\"}",
+    "full": [],
+    "mostly": [],
+    "partial": [],
+    "none": [],
+    "_draft": [
+      {
+        "level": "partial",
+        "unit": "U3",
+        "answer": "인덱스는 조회를 빠르게 해 주는 자료구조입니다.",
+        "note": "관련 요소 하나만 말함 (SOLO 단일구조)"
+      },
+      {
+        "level": "mostly",
+        "unit": "U3",
+        "answer": "인덱스는 B+Tree로 정렬돼 있어서 조회가 빠르고, 쓰기 때마다 갱신돼 쓰기가 느려지고, 저장 공간도 더 듭니다.",
+        "note": "여러 요소를 나열하지만 서로의 관계를 설명하지 않음 (SOLO 다중구조)"
+      },
+      {
+        "level": "full",
+        "unit": "U3",
+        "answer": "정렬된 B+Tree를 따라 내려가 O(log N)에 범위를 좁히기 때문에 빠릅니다. 같은 이유로 값이 몇 개 안 되는 컬럼은 범위를 거의 못 좁혀 효과가 작습니다.",
+        "note": "요소들을 하나의 원리로 연결해 결과까지 설명 (SOLO 관계구조)"
+      }
+    ],
+    "_draft_note": "팀 합의 전 초안. 합의되면 위 배열로 옮길 것"
+  },
+  "_level_guide": {
+    "_note": "단위별 행동 기술 척도. U3·U4는 SOLO 분류의 단계(단일구조 → 다중구조 → 관계구조 → 확장된 추상)에 맞춤 [S17]",
+    "U1": {
+      "full": "핵심 개념에 오개념이 없다",
+      "mostly": "핵심은 맞으나 사소한 표현 오류나 일부 누락이 있다",
+      "partial": "일부는 맞으나 핵심 개념 하나 이상이 틀리거나 모호하다",
+      "none": "핵심 개념이 모범답안과 모순된다"
+    },
+    "U3": {
+      "full": "관계구조: 여러 요소를 원리·이유로 연결해 하나의 설명으로 만든다",
+      "mostly": "다중구조: 관련 요소를 여럿 말하지만 서로 연결하지 않고 나열한다",
+      "partial": "단일구조: 정의 등 관련 요소 하나만 말한다",
+      "none": "질문과 관련 있는 요소가 없다"
+    },
+    "U4": {
+      "full": "확장된 추상: 개념을 처음 보는 실무 상황에 적용하고 선택 기준까지 제시한다",
+      "mostly": "실무 상황 하나에 적용한다",
+      "partial": "'실무에서 많이 쓴다' 수준으로만 언급한다",
+      "none": "실무 연결을 시도했으나 틀린 적용이다 (묻지 않았으면 not_observed)"
+    }
+  },
+  "_followup_policy": {
+    "_note": "[미정, Q1] 코드가 결정(followup_policy.py). LLM은 꼬리 질문 초안만 쓴다. 꼬리 질문은 interview_questions에 source=GENERATED, main_question_id=메인으로 저장",
+    "max_depth": 2,
+    "correct_keyword_ratio": 70,
+    "similarity_threshold": null,
+    "correct": "U1 full·mostly 이고 키워드 70% 이상 → 같은 주제 심화 질문 (U4 확인 기회)",
+    "partial": "그 외 부분 정답(키워드 누락 또는 모범답안 유사도 미달) → 빠진 개념을 키워드를 직접 말하지 않고 묻는 보완 질문 1회",
+    "wrong_or_evasive": "U1 none, 사전 검사 회피, 동문서답 → 다음 메인 질문. 결과 화면에서 정답 설명",
+    "practice_mode": "연습 모드는 결정을 추천으로만 보여 주고 사용자가 고름",
+    "similarity": "모범답안 코사인 유사도는 점수에 넣지 않고 꼬리 질문 판단에만 쓴다"
+  },
+  "_keyword_scoring": {
+    "_note": "U2는 LLM 판정 대신 코드가 계산. LLM은 matched_keywords / missing_keywords만 반환 (common.json _keyword_rules 적용)",
+    "ratio_to_observed": [[90, "full"], [60, "mostly"], [30, "partial"], [0, "none"]]
+  },
+  "_category_map": {
+    "_note": "출제 카테고리와 ACM/IEEE CS2023 지식 영역 대응 [S16]. 카테고리 구성의 근거이자, 스프링이 문제은행에서 질문을 고를 때 쓰는 목록(categories 테이블과 같게 유지)",
+    "운영체제": "OS (Operating Systems)",
+    "네트워크": "NC (Networking and Communication)",
+    "데이터베이스": "DM (Data Management)",
+    "자료구조·알고리즘": "AL (Algorithmic Foundations)",
+    "Java·JVM": "FPL (Foundations of Programming Languages) — 언어 런타임·메모리 관리",
+    "Spring": "SDF / SE (Software Development Fundamentals / Software Engineering) — 프레임워크 활용",
+    "JPA·ORM": "DM (Data Management) — 객체-관계 매핑",
+    "웹·API 설계": "NC / SE — HTTP 의미론과 API 설계",
+    "동시성·분산": "PDC (Parallel and Distributed Computing)",
+    "캐시": "PDC / SF (Systems Fundamentals) — 성능과 일관성",
+    "보안·인증": "SEC (Security)",
+    "인프라·운영": "SE (Software Engineering) — 배포·운영",
+    "테스트": "SE (Software Engineering) — 검증"
+  },
+  "tasks": [
+    {
+      "id": "CS-PRIVATE",
+      "track": "PRIVATE",
+      "title": "사기업 IT 백엔드 CS 면접",
+      "original_timing": {
+        "prep_min": 0,
+        "present_min": 2
+      },
+      "requires_artifact": "none",
+      "uses_candidate_documents": false,
+      "instruction": "사기업 백엔드 기술 면접의 CS 파트입니다. 기본 개념을 묻고, 답변에 따라 '왜 그런지', '실무에서 언제 쓰는지'를 꼬리 질문으로 이어 갑니다.",
+      "background": "출제 범위는 _category_map의 13개 카테고리. 모범답안은 공식 문서·표준(RFC, 언어·프레임워크 공식 문서)과 대조해 검수한 것만 쓴다. 실무 연결은 백엔드 개발(쿼리 튜닝, 동시성, 장애, 설계 선택) 관점으로 본다.",
+      "job_competencies": [
+        {
+          "unit_id": "U1",
+          "unit": "정확성",
+          "weight": 0.4,
+          "definition": "질문의 핵심 개념을 오개념 없이 올바르게 이해하고 설명하는 능력이다.",
+          "elements": [
+            {
+              "name": "개념 정확성",
+              "criteria": [
+                {"id": "U1-C1", "text": "핵심 개념을 모범답안과 의미상 모순 없이 설명할 수 있다. 오개념이 하나라도 있으면 full이 아니다."}
+              ]
+            }
+          ],
+          "focus_points": ["모범답안이 기준. 모범답안 자체는 공식 문서로 검수 [S18]~[S24]", "표현 방식이나 설명 순서는 영향 없음"]
+        },
+        {
+          "unit_id": "U2",
+          "unit": "핵심 개념 포함",
+          "weight": 0.25,
+          "definition": "해당 개념을 구성하는 핵심 요소(전문 용어)를 인식하고 설명에 포함하는 능력이다.",
+          "elements": [
+            {
+              "name": "필수 키워드",
+              "criteria": [
+                {"id": "U2-C1", "text": "문제은행의 필수 키워드에 해당하는 개념을 설명에 포함할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["한·영 표현과 통용 유의어 인정", "_keyword_scoring으로 코드 계산"]
+        },
+        {
+          "unit_id": "U3",
+          "unit": "원리·완결성",
+          "weight": 0.2,
+          "definition": "정의에서 멈추지 않고 여러 요소를 원리·이유로 연결해 하나의 설명으로 만드는 능력이다.",
+          "elements": [
+            {
+              "name": "설명 구조",
+              "criteria": [
+                {"id": "U3-C1", "text": "정의 이후 개념의 성질·특징을 여러 개 설명할 수 있다."},
+                {"id": "U3-C2", "text": "그 성질들을 원리·이유·결과로 연결해 왜 그렇게 동작하는지 설명할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["답변의 길이가 아니라 요소 간 연결 여부 (SOLO 다중구조 vs 관계구조) [S17]", "긴 답변을 높게 보지 않는다 [S9]"]
+        },
+        {
+          "unit_id": "U4",
+          "unit": "실무 연결",
+          "weight": 0.15,
+          "definition": "개념을 새로운 백엔드 상황에 적용하고 선택 기준을 제시하는 능력이다.",
+          "elements": [
+            {
+              "name": "실무 적용",
+              "criteria": [
+                {"id": "U4-C1", "text": "개념을 쿼리 튜닝·동시성·장애·설계 선택 등 백엔드 상황에 적용하거나 선택 기준을 제시할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["SOLO 확장된 추상 단계에 해당 [S17]", "묻지 않았으면 미측정(not_observed)", "예: 격리 수준 → 어떤 상황에서 어떤 수준을 고를지"]
+        }
+      ],
+      "basic_competency": "전달력",
+      "_notes": ["질문 1개 단위로 턴마다 판정. 질문별 코멘트는 면접 종료 후 일괄 생성", "회피·동문서답은 사전 검사 또는 턴 점검에서 0점 처리"]
+    }
+  ],
+  "_sources": [
+    {
+      "id": "S16",
+      "title": "Computer Science Curricula 2023 (CS2023)",
+      "publisher": "ACM / IEEE Computer Society / AAAI",
+      "year": 2024,
+      "url": "https://csed.acm.org/",
+      "used_for": "출제 카테고리 구성(17개 지식 영역 대응)"
+    },
+    {
+      "id": "S17",
+      "title": "Evaluating the Quality of Learning: The SOLO Taxonomy (Biggs & Collis, Academic Press) / SOLO 설명 자료",
+      "publisher": "Academic Press; The Chinese University of Hong Kong",
+      "year": 1982,
+      "url": "https://www.cuhk.edu.hk/policy/assessment/SOLO-description.pdf",
+      "used_for": "U3·U4 단계 정의와 _level_guide"
+    },
+    {
+      "id": "S9",
+      "title": "Judging LLM-as-a-Judge (common.json 참고)",
+      "publisher": "NeurIPS 2023",
+      "year": 2023,
+      "url": "https://arxiv.org/abs/2306.05685",
+      "used_for": "길이 편향 방지"
+    },
+    {
+      "id": "S18",
+      "title": "Spring Framework Reference — Rolling Back a Declarative Transaction / Using @Transactional",
+      "publisher": "VMware Tanzu (spring.io)",
+      "year": 2026,
+      "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html",
+      "used_for": "문제은행 Spring 모범답안 검수(기본 롤백 규칙, 프록시 모드의 내부 호출)"
+    },
+    {
+      "id": "S19",
+      "title": "MySQL Reference Manual — InnoDB Phantom Rows (Next-Key Locking)",
+      "publisher": "Oracle",
+      "year": 2026,
+      "url": "https://dev.mysql.com/doc/refman/9.3/en/innodb-next-key-locking.html",
+      "used_for": "격리 수준·팬텀 리드 모범답안 검수"
+    },
+    {
+      "id": "S20",
+      "title": "JEP 248: Make G1 the Default Garbage Collector",
+      "publisher": "OpenJDK",
+      "year": 2017,
+      "url": "https://openjdk.org/jeps/248",
+      "used_for": "GC 모범답안 검수(JDK 9부터 서버 환경 기본 G1)"
+    },
+    {
+      "id": "S21",
+      "title": "JEP 180: Handle Frequent HashMap Collisions with Balanced Trees",
+      "publisher": "OpenJDK",
+      "year": 2014,
+      "url": "https://openjdk.org/jeps/180",
+      "used_for": "해시 테이블 모범답안 검수(JDK 8 HashMap 트리화)"
+    },
+    {
+      "id": "S22",
+      "title": "Safe / Idempotent HTTP methods (RFC 9110 §9.2 요약)",
+      "publisher": "MDN Web Docs (Mozilla)",
+      "year": 2026,
+      "url": "https://developer.mozilla.org/en-US/docs/Glossary/Safe/HTTP",
+      "used_for": "멱등성 모범답안 검수(PUT·DELETE는 멱등이지만 안전하지 않음)"
+    },
+    {
+      "id": "S23",
+      "title": "JSON Web Token Cheat Sheet",
+      "publisher": "OWASP Cheat Sheet Series",
+      "year": 2026,
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html",
+      "used_for": "세션 vs JWT 모범답안 검수(토큰 무효화 한계, 서명과 암호화 구분)"
+    },
+    {
+      "id": "S24",
+      "title": "Hibernate ORM Documentation — Improving performance (fetching strategies, batch fetching)",
+      "publisher": "Red Hat / Hibernate",
+      "year": 2014,
+      "url": "https://docs.hibernate.org/orm/4.3/manual/en-US/html/ch20.html",
+      "used_for": "N+1·배치 페치 모범답안 검수"
+    }
+  ]
+}

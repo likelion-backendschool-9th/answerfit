@@ -1,0 +1,47 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/personality/turn-checks",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "mainQuestion": {
+      "questionId": 401,
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U1"
+        ],
+        "targetCriteriaIds": [
+          "U1-C1",
+          "U1-C2",
+          "U1-C3"
+        ]
+      }
+    },
+    "currentTurn": {
+      "questionId": 401,
+      "kind": "MAIN",
+      "text": "팀원과 의견이 달랐던 경험을 말씀해 주세요.",
+      "answerText": "그런 경험이 없습니다"
+    },
+    "previousTurns": [],
+    "followUpCount": 0,
+    "sttRetryCount": 0,
+    "askedProbeIds": [],
+    "situationalMode": false
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "precheck": "NO_EXPERIENCE",
+    "star": [],
+    "missingElements": [],
+    "recommendedAction": "FOLLOW_UP",
+    "followUp": {
+      "type": "SITUATIONAL",
+      "probeId": "SITUATIONAL",
+      "targetCriterionId": null,
+      "text": "비슷한 경험이 없다면, 그런 상황에서 어떻게 하실지 말씀해 주세요."
+    },
+    "llm": null
+  }
+}

@@ -18,6 +18,22 @@
   line-height: var(--leading-body);
 }
 
+.usage,
+.usageOut {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.usage {
+  color: var(--color-text-muted);
+}
+
+.usageOut {
+  color: var(--color-danger);
+}
+
 .steps {
   margin: var(--space-8) 0 var(--space-10);
 }

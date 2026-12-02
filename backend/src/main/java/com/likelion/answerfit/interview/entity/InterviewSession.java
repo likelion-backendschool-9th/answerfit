@@ -118,13 +118,22 @@ public class InterviewSession {
         this.endedAt = Instant.now();
     }
 
-    // total_score는 분석 완료 시 1회만 기록하는 캐시 값이다.
+    // total_score는 분석 완료 시 1회만 기록하는 캐시 값이다. 모든 섹션이 평가 불가면 null이다.
     public void complete(BigDecimal totalScore) {
         Assert.state(status == SessionStatus.ANALYZING, "분석 중인 회차만 완료할 수 있습니다.");
         Assert.state(this.totalScore == null, "종합 점수는 이미 기록되었습니다.");
-        Assert.notNull(totalScore, "종합 점수는 필수입니다.");
         this.status = SessionStatus.COMPLETED;
         this.totalScore = totalScore;
+    }
+
+    public void failAnalysis() {
+        Assert.state(status == SessionStatus.ANALYZING, "분석 중인 회차만 실패로 바꿀 수 있습니다.");
+        this.status = SessionStatus.ANALYSIS_FAILED;
+    }
+
+    public void retryAnalysis() {
+        Assert.state(status == SessionStatus.ANALYSIS_FAILED, "분석에 실패한 회차만 다시 분석할 수 있습니다.");
+        this.status = SessionStatus.ANALYZING;
     }
 
     public void cancel() {

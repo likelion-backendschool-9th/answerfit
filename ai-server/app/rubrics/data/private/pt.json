@@ -1,0 +1,180 @@
+{
+  "_source": "AnswerFit PT 면접 평가 기준 v4 — 사기업 IT 전용, 기사 기반 기술·서비스 적용 제안 (2026-12-01). 공기업_PT.json과 같은 양식. 직무 단위는 AAC&U 문제 해결 루브릭의 차원(문제 정의 → 접근 탐색 → 해결안 제안 → 해결안 평가 → 실행·결과 평가)에 맞춰 구성했다. instruction·background의 {{ }} 자리는 선택한 기사로 채운다. 근거 자료는 _sources, 문장 끝 [S번호].",
+  "_version": "private-pt-v4-2026-12-01",
+  "_anchor_examples": {
+    "_note": "관찰 수준별 예시 답변(BARS 앵커). 팀이 합의한 실제 예시를 채우면 판정 프롬프트에 자동 삽입. 형식: {\"answer\": \"답변 원문\", \"note\": \"왜 이 수준인지\"}",
+    "full": [],
+    "mostly": [],
+    "partial": [],
+    "none": [],
+    "_draft": [
+      {
+        "level": "full",
+        "unit": "U3",
+        "answer": "추천 API 앞에 캐시를 두면 응답은 빨라지지만 개인화 신선도가 떨어집니다. 그래서 TTL을 5분으로 두고 1주일 A/B 테스트로 클릭률을 보겠습니다. 클릭률이 떨어지면 캐시 대상을 인기 상품으로 좁히겠습니다.",
+        "note": "구현·트레이드오프·검증 지표·실패 시 대응이 함께 나옴"
+      },
+      {
+        "level": "partial",
+        "unit": "U2",
+        "answer": "AI를 도입하면 서비스가 좋아질 것 같습니다.",
+        "note": "대상·문제·접근 방식이 없는 일반론"
+      }
+    ],
+    "_draft_note": "팀 합의 전 초안. 합의되면 위 배열로 옮길 것"
+  },
+  "_level_guide": {
+    "_note": "단위별 행동 기술 척도. AAC&U 문제 해결 루브릭의 4단계 서술 방식을 따름 [S25]",
+    "U1": {
+      "full": "기사 사실을 정확히 요약하고, 해결할 문제와 관련 맥락 요인(비용·인력·규제·기존 시스템)을 모두 밝힌다",
+      "mostly": "문제는 분명하나 맥락 요인 일부가 빠진다",
+      "partial": "문제 정의가 단순하거나 기사 사실에 작은 오류가 있다",
+      "none": "문제 정의가 없거나 기사 내용을 잘못 이해했다"
+    },
+    "U2": {
+      "full": "접근을 둘 이상 검토하고 맥락에 맞는 하나를 고른 이유를 설명하며, 대상 사용자와 문제가 구체적이다",
+      "mostly": "접근은 하나지만 맥락에 맞고 구체적이다",
+      "partial": "제안이 모호하거나 문제를 간접적으로만 다룬다",
+      "none": "기사·문제와 맞지 않는 제안이다"
+    },
+    "U3": {
+      "full": "구현 구조, 트레이드오프, 성공 지표, 실패 시 대응을 모두 제시한다",
+      "mostly": "구현과 트레이드오프는 있으나 검증 방법이 약하다",
+      "partial": "장점만 말하고 비용·리스크 검토가 없다",
+      "none": "실현 방법을 설명하지 못한다"
+    },
+    "U4": {
+      "full": "질문 요지를 바로 짚고, 약점을 인정하거나 설계를 고쳐 근거와 함께 답한다",
+      "mostly": "답은 맞으나 근거가 약하다",
+      "partial": "기존 주장을 반복하거나 질문 요지를 일부만 다룬다",
+      "none": "질문에 답하지 못한다"
+    }
+  },
+  "_article_policy": {
+    "show": "제목, 요약, 언론사, 원문 링크만 화면에 표시. 원문 전체 저장·표시는 기사 API 약관이 허용할 때만",
+    "to_llm": "title + summary (원문은 약관이 허용할 때만). 요약만 보냈다면 U1 판정이 요약 기준임을 피드백에 밝힌다"
+  },
+  "_qna_rules": {
+    "_note": "발표 직후 질문 생성 프롬프트(1회 호출)에 넣는 규칙",
+    "target": "발표에서 약하거나 빠진 단위를 우선 겨냥하고 질문마다 target_unit_id를 붙인다",
+    "forbidden": "발표에 없던 정답을 알려 주는 질문, 기사와 무관한 지식 질문 금지",
+    "memo": "메모에만 있고 말하지 않은 내용도 질문 대상이다",
+    "turn": "질의응답 중에는 턴별 판정·꼬리 질문 없음. 종료 후 발표 + 질의응답 전체를 한 번에 판정"
+  },
+  "tasks": [
+    {
+      "id": "PT-PRIVATE",
+      "track": "PRIVATE",
+      "title": "사기업 IT PT — 기사 기반 기술·서비스 적용 제안",
+      "original_timing": {
+        "prep_min": 20,
+        "present_min": 5
+      },
+      "requires_artifact": "none",
+      "uses_candidate_documents": false,
+      "instruction": "당신은 IT 회사의 백엔드 신입 개발자입니다. 아래 기사의 기술이나 사건을 분석하고, 이를 우리 서비스에 어떻게 적용하거나 대비할지 팀에 제안해 주세요. 발표 후 질의응답이 이어집니다.",
+      "background": "[기사]\n{{ article.title }} ({{ article.publisher }})\n{{ article.summary }}",
+      "job_competencies": [
+        {
+          "unit_id": "U1",
+          "unit": "문제 정의",
+          "weight": 0.2,
+          "definition": "기사의 핵심을 정확히 파악하고, 우리 서비스 관점에서 해결할 문제와 그 맥락 요인을 정의하는 능력이다.",
+          "elements": [
+            {
+              "name": "이해와 정의",
+              "criteria": [
+                {"id": "U1-C1", "text": "기사의 핵심 기술·사건을 사실과 의견을 구분해 정확히 설명할 수 있다."},
+                {"id": "U1-C2", "text": "우리 서비스에서 해결할 문제를 정의하고 비용·인력·규제·기존 시스템 같은 맥락 요인을 밝힐 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["문제 정의 + 맥락 요인(비용 제약, 자원 등) [S25]", "사실과 의견 구분"]
+        },
+        {
+          "unit_id": "U2",
+          "unit": "접근 탐색과 해결안 제안",
+          "weight": 0.3,
+          "definition": "가능한 접근을 비교하고, 기사의 기술 특성과 맞물리는 구체적 적용안을 제안하는 능력이다.",
+          "elements": [
+            {
+              "name": "해결안",
+              "criteria": [
+                {"id": "U2-C1", "text": "적용할 서비스와 대상 사용자, 해결할 문제를 구체적으로 정할 수 있다."},
+                {"id": "U2-C2", "text": "두 가지 이상의 접근을 검토하고 그중 하나를 고른 이유를 설명할 수 있다."},
+                {"id": "U2-C3", "text": "적용 방식이 기사의 기술 특성과 맞물리도록 제안할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["여러 접근의 검토 [S25]", "대상 사용자·문제의 구체성"]
+        },
+        {
+          "unit_id": "U3",
+          "unit": "해결안 평가와 실행 계획",
+          "weight": 0.3,
+          "definition": "적용안의 구현 구조와 트레이드오프를 평가하고, 효과를 확인할 지표와 실패 시 대응을 세우는 능력이다.",
+          "elements": [
+            {
+              "name": "평가와 실행",
+              "criteria": [
+                {"id": "U3-C1", "text": "구현에 필요한 구성요소·데이터·처리 흐름을 설명할 수 있다."},
+                {"id": "U3-C2", "text": "복잡도·성능·비용·리스크의 트레이드오프를 대안과 비교해 설명할 수 있다."},
+                {"id": "U3-C3", "text": "효과를 확인할 지표와 실패 시 대응(단계적 도입, 되돌리기)을 제시할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["해결안의 실현 가능성과 영향 평가 [S25]", "트레이드오프 축 [S15]", "결과 평가 계획 [S25]"]
+        },
+        {
+          "unit_id": "U4",
+          "unit": "질의응답 대응",
+          "weight": 0.2,
+          "definition": "질문의 요지를 파악해 답하고, 지적받은 약점에 설계를 보완하거나 한계를 인정하는 능력이다.",
+          "elements": [
+            {
+              "name": "질의응답",
+              "criteria": [
+                {"id": "U4-C1", "text": "질문의 요지를 파악해 바로 답할 수 있다."},
+                {"id": "U4-C2", "text": "지적받은 약점에 설계를 보완하거나 한계를 근거와 함께 인정할 수 있다."}
+              ]
+            }
+          ],
+          "focus_points": ["질문 요지 파악", "근거 없는 방어 여부"]
+        }
+      ],
+      "basic_competency": "발표 전달력",
+      "_notes": [
+        "U1~U3는 발표를, U4는 질의응답을 주 근거로 판정",
+        "메모에만 있는 내용은 U1~U3 근거로 쓸 수 있으나 발표 전달력 근거로는 쓰지 않음",
+        "발표 시간 초과·과소 사용은 코드가 음성 길이로 계산해 참고 지표로 표시",
+        "발표 전달력은 AAC&U 구두 의사소통 루브릭 기반(common.json) [S11]"
+      ]
+    }
+  ],
+  "_sources": [
+    {
+      "id": "S25",
+      "title": "Problem Solving VALUE Rubric",
+      "publisher": "American Association of Colleges and Universities (AAC&U)",
+      "year": 2009,
+      "url": "https://www.aacu.org/initiatives/value-initiative/value-rubrics",
+      "used_for": "U1~U3 차원 구성(문제 정의·접근 탐색·해결안 제안·평가·결과 평가)과 _level_guide 서술 방식"
+    },
+    {
+      "id": "S11",
+      "title": "Oral Communication VALUE Rubric (common.json 참고)",
+      "publisher": "AAC&U",
+      "year": 2009,
+      "url": "https://www.aacu.org/initiatives/value-initiative/value-rubrics",
+      "used_for": "발표 전달력"
+    },
+    {
+      "id": "S15",
+      "title": "AWS Well-Architected Framework — Evaluate trade-offs (experience.json 참고)",
+      "publisher": "Amazon Web Services",
+      "year": 2024,
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf_architecture_evaluate_trade_offs.html",
+      "used_for": "U3 트레이드오프 축"
+    }
+  ]
+}

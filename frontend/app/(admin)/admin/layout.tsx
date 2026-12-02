@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { AppFooter } from "@/app/_components/AppFooter/AppFooter";
 import { Main } from "@/app/_components/Main/Main";
 import { getTodoCount } from "@/features/admin/api";
-import { getSession } from "@/features/session/session";
+import { getSessionOrNull } from "@/features/session/session";
 import { AdminSide } from "./_components/AdminSide/AdminSide";
 import styles from "./layout.module.css";
 
@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 /** 관리자가 아니면 메뉴를 그리지 않는다. 막는 일은 화면과 데이터 함수가 한다. 관리자 화면에는 서비스 푸터 대신 전환기만 둔다 */
 async function Frame({ children }: { children: ReactNode }) {
   // 세션을 못 불러온 오류도 화면이 알린다. 푸터에서 모드를 되돌릴 수 있어야 한다
-  const session = await getSession().catch(() => null);
+  const session = await getSessionOrNull();
   if (session?.role !== "admin") {
     return (
       <>
