@@ -40,6 +40,8 @@ import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
 import com.likelion.answerfit.document.entity.DocumentGroup;
+import com.likelion.answerfit.interview.adapter.in.scheduling.QuestionSpeechCleanupWorker;
+import com.likelion.answerfit.interview.entity.QuestionSpeech;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
 import com.likelion.answerfit.interview.entity.SessionStatus;
@@ -73,6 +75,7 @@ class InterviewProgressIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
+    @Autowired private QuestionSpeechCleanupWorker speechCleanup;
     private TransactionTemplate tx;
     private long member;
 
@@ -348,6 +351,21 @@ class InterviewProgressIntegrationTest {
             }
             return ids;
         });
+    }
+
+    @Test
+    void 만든_지_30일이_지난_질문_음성은_지운다() {
+        jdbc.update("delete from question_speeches");
+        tx.executeWithoutResult(s -> {
+            em.persist(new QuestionSpeech("old", "ko-KR-InJoonNeural", new byte[] {1}));
+            em.persist(new QuestionSpeech("new", "ko-KR-InJoonNeural", new byte[] {1}));
+        });
+        jdbc.update("update question_speeches set created_at = ? where speech_key = 'old'",
+                java.sql.Timestamp.from(java.time.Instant.now().minus(java.time.Duration.ofDays(31))));
+
+        speechCleanup.cleanup();
+
+        assertThat(jdbc.queryForList("select speech_key from question_speeches", String.class)).containsExactly("new");
     }
 
     @Test
