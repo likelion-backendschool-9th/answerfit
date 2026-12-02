@@ -3,8 +3,8 @@
 import { refresh } from "next/cache";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { approve, generateAnswer, getCategories, regenerateAnswer, reject, release, removeBank, restoreQuestion, saveBank, settleReports, suspend, type RemoveResult } from "./api";
-import { cleanDraft, draftErrors, moderationReasonError, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
+import { approve, changeDailyLimit, generateAnswer, getCategories, regenerateAnswer, reject, release, removeBank, restoreQuestion, saveBank, settleReports, suspend, type RemoveResult } from "./api";
+import { cleanDraft, draftErrors, moderationReasonError, readDailyLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
 import type { ActionResult, BankQuestion, QuestionDraft, ReportAction } from "./types";
 
 function messageOf(error: unknown) {
