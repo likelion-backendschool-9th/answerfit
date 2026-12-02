@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, pickReport, readBankQuery, readDailyLimit, readMemberQuery, readTab, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
-const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, kind: "cs", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", keywords: [], ...change });
-const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, dailyLimit: 3, customDailyLimit: false, ...change });
+const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
+const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, ...change });
 
 describe("문제 은행", () => {
-  const list = [q("0412"), q("0388", { kind: "personality", category: "협업", text: "의견이 갈렸을 때" }), q("0391", { category: "운영체제" })];
+  const list = [q("0412"), q("0388", { kind: "personality", categoryId: "협업", category: "협업", text: "의견이 갈렸을 때" }), q("0391", { categoryId: "운영체제", category: "운영체제" })];
   const ids = (params: Record<string, string>) => searchBank(list, readBankQuery(params)).items.map(({ id }) => id);
   it("분류와 카테고리로 거른다", () => {
     expect(ids({ kind: "personality" })).toEqual(["0388"]);
@@ -28,30 +28,58 @@ describe("문제 은행", () => {
     expect(readTab({ tab: "reports" })).toBe("reports");
     expect(readTab({ tab: "x" })).toBe("bank");
   });
+  it("검색어는 코드 포인트로 100자까지 자른다", () => {
+    expect([...readBankQuery({ q: "😀".repeat(101) }).keyword]).toHaveLength(100);
+  });
 });
 
 describe("질문 편집", () => {
-  const draft: QuestionDraft = { kind: "cs", category: "웹", text: "CORS가 무엇인가요?", answer: "답", keywords: ["a"] };
-  it("맞으면 오류가 없다", () => expect(draftErrors(draft)).toEqual({}));
-  it("분류에 없는 카테고리를 막는다", () => {
-    expect(draftErrors({ ...draft, category: "협업" })).toHaveProperty("category");
-    expect(draftErrors({ ...draft, kind: "personality", category: "협업" })).toEqual({});
+  const draft: QuestionDraft = { kind: "cs", categoryId: "웹", text: "CORS가 무엇인가요?", answer: "답", hint: "", keywords: ["a"] };
+  it("맞으면 오류가 없다", () => expect(draftErrors(draft, MOCK_CATEGORIES)).toEqual({}));
+  it("CS는 분류가 꼭 있고, 인성은 비워도 된다", () => {
+    expect(draftErrors({ ...draft, categoryId: "협업" }, MOCK_CATEGORIES)).toHaveProperty("category");
+    expect(draftErrors({ ...draft, categoryId: "" }, MOCK_CATEGORIES)).toHaveProperty("category");
+    expect(draftErrors({ ...draft, kind: "personality", categoryId: "협업" }, MOCK_CATEGORIES)).toEqual({});
+    expect(draftErrors({ ...draft, kind: "personality", categoryId: "" }, MOCK_CATEGORIES)).toEqual({});
   });
-  it("길이를 검사한다", () => {
-    expect(draftErrors({ ...draft, text: "짧다" })).toHaveProperty("text");
-    expect(draftErrors({ ...draft, answer: "" })).toHaveProperty("answer");
-    expect(draftErrors({ ...draft, answer: "가".repeat(2001) })).toHaveProperty("answer");
-    expect(draftErrors({ ...draft, keywords: Array(11).fill("a") })).toHaveProperty("keywords");
+  it("길이를 검사한다. 질문은 사용자와 같은 10자부터다", () => {
+    expect(draftErrors({ ...draft, text: "아홉글자질문입니다" }, MOCK_CATEGORIES)).toHaveProperty("text");
+    expect(draftErrors({ ...draft, answer: "" }, MOCK_CATEGORIES)).toHaveProperty("answer");
+    expect(draftErrors({ ...draft, answer: "가".repeat(2001) }, MOCK_CATEGORIES)).toHaveProperty("answer");
+    expect(draftErrors({ ...draft, hint: "가".repeat(2001) }, MOCK_CATEGORIES)).toHaveProperty("hint");
+    expect(draftErrors({ ...draft, keywords: Array(11).fill("a") }, MOCK_CATEGORIES)).toHaveProperty("keywords");
   });
-  it("빈 키워드와 중복을 뺀다", () => expect(cleanDraft({ ...draft, text: " 질문 ", keywords: ["a", " a ", "", "b"] })).toMatchObject({ text: "질문", keywords: ["a", "b"] }));
+  it("빈 키워드와 중복을 빼고, 빈 힌트는 비운다", () =>
+    expect(cleanDraft({ ...draft, text: " 질문 ", hint: "  ", keywords: ["a", " a ", "", "b"] })).toMatchObject({ text: "질문", hint: "", keywords: ["a", "b"] }));
+  it("바뀐 칸만 보낸다", () => {
+    const before = q("1", { categoryId: "웹", text: "CORS가 무엇인가요?", answer: "답", hint: "힌트", keywords: ["a"] });
+    expect(changedFields(before, { ...draft, hint: "힌트" })).toEqual({});
+    expect(changedFields(before, { ...draft, hint: "" })).toEqual({ hint: null });
+    expect(changedFields(before, { ...draft, hint: "힌트", answer: "새 답", keywords: ["a", "b"] })).toEqual({ modelAnswer: "새 답", keywords: ["a", "b"] });
+    expect(changedFields(q("2", { kind: "personality", categoryId: null }), { ...draft, kind: "personality", categoryId: "", text: "질문 2", answer: "", hint: "", keywords: [] })).toEqual({});
+  });
 });
 
-it("신고 사유를 많은 것부터 센다", () => {
-  const entry = (reason: string) => ({ reason, detail: "", at: "" });
-  expect(countReasons([entry("기타"), entry("모범답안이 틀렸어요"), entry("모범답안이 틀렸어요")])).toEqual([
-    { reason: "모범답안이 틀렸어요", count: 2 },
-    { reason: "기타", count: 1 },
-  ]);
+describe("신고", () => {
+  it("사유를 많은 것부터 센다", () => {
+    const entry = (reason: string) => ({ reason });
+    expect(countReasons([entry("기타"), entry("모범답안이 틀렸어요"), entry("모범답안이 틀렸어요")])).toEqual([
+      { reason: "모범답안이 틀렸어요", count: 2 },
+      { reason: "기타", count: 1 },
+    ]);
+  });
+  it("백엔드 사유 코드를 문장으로 바꾸고 0건은 뺀다", () => {
+    expect(reasonLabel("WRONG_ANSWER")).toBe("모범답안이 틀렸어요");
+    expect(sortReasons({ WRONG_QUESTION: 1, WRONG_ANSWER: 3, DUPLICATE: 0, INAPPROPRIATE: 0, ETC: 0 })).toEqual([
+      { reason: "모범답안이 틀렸어요", count: 3 },
+      { reason: "질문 내용이 사실과 달라요", count: 1 },
+    ]);
+  });
+  it("조치·반려 사유는 1~300자다", () => {
+    expect(moderationReasonError(" ")).toBeDefined();
+    expect(moderationReasonError("가".repeat(301))).toBeDefined();
+    expect(moderationReasonError("광고")).toBeUndefined();
+  });
 });
 
 describe("회원", () => {
@@ -112,7 +140,7 @@ describe("쪽 번호", () => {
 });
 
 describe("신고 패널", () => {
-  const r = (id: string, status: ReportStatus): ReportedQuestion => ({ id, code: id, text: id, status, entries: [] });
+  const r = (id: string, status: ReportStatus): ReportedQuestion => ({ id, code: id, text: id, status, pendingCount: 0, reportCount: 1, latestAt: "", reasons: [], entries: [] });
   const list = [r("a", "closed"), r("b", "waiting"), r("c", "hidden")];
   it("고른 신고를 보여 준다", () => expect(pickReport(list, "c")?.id).toBe("c"));
   it("고르지 않았거나 없는 신고면 처리할 것부터 보여 준다", () => {
@@ -130,6 +158,11 @@ it("탭 주소를 다시 읽으면 같다", () => {
 
 it("짧은 시각은 서울 기준이다", () => expect(shortTime("2026-11-24T14:52:00Z")).toBe("11.24 23:52"));
 
+describe("승인 대기·신고 목록", () => {
+  it("전체가 받은 것보다 많을 때만 일부라고 알린다", () => {
+    expect(partialListNotice(100, 100)).toBeNull();
+    expect(partialListNotice(3, 3)).toBeNull();
+    expect(partialListNotice(100, 101)).toBe("전체 101건 중 최근 100건만 보여요.");
 describe("하루 면접 한도", () => {
   it("비우면 기본값, 0~20회만 받는다", () => {
     expect(readDailyLimit(" ")).toEqual({ value: null });

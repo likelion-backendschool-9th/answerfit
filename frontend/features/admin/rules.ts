@@ -1,7 +1,7 @@
 import { addDays, daysUntil, startedLabel } from "@/features/interview/result";
-import { CS_CATEGORIES, REPORT_REASONS, TEXT_MAX } from "@/features/question/rules";
+import { CS_CATEGORIES, REPORT_REASONS, TEXT_MAX, TEXT_MIN } from "@/features/question/rules";
 import type { QuestionKind } from "@/features/question/types";
-import type { AdminMember, BankQuestion, LoginProvider, QuestionDraft, ReportedQuestion, ReportEntry } from "./types";
+import type { AdminCategories, AdminMember, BankPage, BankQuestion, LoginProvider, QuestionDraft, ReportedQuestion, ReportEntry } from "./types";
 
 type Params = Record<string, string | string[] | undefined>;
 const one = (params: Params, name: string) => (typeof params[name] === "string" ? params[name] : "");
@@ -27,9 +27,21 @@ function paginate<T>(items: T[], page: number, size: number) {
 // ---------- 문제 은행 ----------
 export const PERSONALITY_CATEGORIES = ["협업", "성장", "지원 동기", "문제 해결"];
 export const BANK_PAGE_SIZE = 10;
+/** 승인 대기·신고 목록은 쪽을 나누지 않고 최근 것부터 이만큼만 받는다 */
+export const LIST_LIMIT = 100;
+/** 받은 것보다 전체가 많으면 일부만 보인다고 알린다. 다 받았으면 null */
+export const partialListNotice = (shown: number, total: number) => (total > shown ? `전체 ${total}건 중 최근 ${shown}건만 보여요.` : null);
 export const ANSWER_MAX = 2000;
+export const HINT_MAX = 2000;
 export const KEYWORD_MAX = 20;
 export const KEYWORD_COUNT = 10;
+export const SEARCH_MAX = 100;
+export const KIND_NAME = { cs: "CS", personality: "인성" } as const;
+/** 목업의 분류. ID와 이름이 같다 */
+export const MOCK_CATEGORIES: AdminCategories = {
+  cs: CS_CATEGORIES.map((name) => ({ id: name, name })),
+  personality: PERSONALITY_CATEGORIES.map((name) => ({ id: name, name })),
+};
 
 export const TABS = ["bank", "pending", "reports"] as const;
 export type Tab = (typeof TABS)[number];
@@ -37,11 +49,13 @@ export const readTab = (params: Params): Tab => TABS.find((tab) => tab === one(p
 
 export const tabHref = (tab: Tab) => href("/admin/questions", { tab: tab === "bank" ? null : tab });
 
+/** category는 분류 ID다 */
 export type BankQuery = { kind: QuestionKind | null; category: string | null; keyword: string; page: number };
 
+/** 검색어는 코드 포인트로 100자까지만 받는다(UTF-16으로 자르면 이모지가 깨진다) */
 export function readBankQuery(params: Params): BankQuery {
   const kind = one(params, "kind");
-  return { kind: kind === "cs" || kind === "personality" ? kind : null, category: one(params, "category") || null, keyword: one(params, "q").trim().slice(0, 100), page: pageOf(params) };
+  return { kind: kind === "cs" || kind === "personality" ? kind : null, category: one(params, "category") || null, keyword: [...one(params, "q").trim()].slice(0, SEARCH_MAX).join(""), page: pageOf(params) };
 }
 
 export function bankHref(query: BankQuery, change: Partial<BankQuery> = {}) {
@@ -49,36 +63,50 @@ export function bankHref(query: BankQuery, change: Partial<BankQuery> = {}) {
   return href("/admin/questions", { kind: next.kind, category: next.category, q: next.keyword, page: next.page > 1 ? next.page : null });
 }
 
-/** 질문 내용이나 ID로 찾는다 */
-export function searchBank(questions: BankQuestion[], query: BankQuery) {
+/** 목업에서만 쓴다. 실제 API는 서버가 거르고 나눈다. 질문 내용이나 코드로 찾는다 */
+export function searchBank(questions: BankQuestion[], query: BankQuery): BankPage {
   const keyword = query.keyword.toLowerCase();
   const found = questions.filter(
-    ({ kind, category, text, code }) =>
-      (!query.kind || kind === query.kind) && (!query.category || category === query.category) && (text.toLowerCase().includes(keyword) || code.toLowerCase().includes(keyword)),
+    ({ kind, categoryId, text, code }) =>
+      (!query.kind || kind === query.kind) && (!query.category || categoryId === query.category) && (text.toLowerCase().includes(keyword) || code.toLowerCase().includes(keyword)),
   );
   return paginate(found, query.page, BANK_PAGE_SIZE);
 }
 
-export type DraftErrors = Partial<Record<"category" | "text" | "answer" | "keywords", string>>;
+export type DraftErrors = Partial<Record<"category" | "text" | "answer" | "hint" | "keywords", string>>;
 const length = (text: string) => [...text].length;
-export const categoriesOf = (kind: QuestionKind) => (kind === "cs" ? CS_CATEGORIES : PERSONALITY_CATEGORIES);
 
-export function draftErrors({ kind, category, text, answer, keywords }: QuestionDraft): DraftErrors {
+/** CS는 분류가 꼭 있어야 하고, 인성은 비워도 된다(docs/backend/question/admin-question-contracts.md) */
+export function draftErrors({ kind, categoryId, text, answer, hint, keywords }: QuestionDraft, categories: AdminCategories): DraftErrors {
   const errors: DraftErrors = {};
-  if (!categoriesOf(kind).includes(category)) errors.category = "카테고리를 골라 주세요.";
-  if (length(text) < 5 || length(text) > TEXT_MAX) errors.text = `질문은 5~${TEXT_MAX}자로 써 주세요.`;
+  const known = categories[kind].some(({ id }) => id === categoryId);
+  if (kind === "cs" ? !known : categoryId !== "" && !known) errors.category = "카테고리를 골라 주세요.";
+  if (length(text) < TEXT_MIN || length(text) > TEXT_MAX) errors.text = `질문은 ${TEXT_MIN}~${TEXT_MAX}자로 써 주세요.`;
   if (length(answer) < 1 || length(answer) > ANSWER_MAX) errors.answer = `모범답안은 1~${ANSWER_MAX.toLocaleString("ko-KR")}자로 써 주세요.`;
+  if (length(hint) > HINT_MAX) errors.hint = `힌트는 ${HINT_MAX.toLocaleString("ko-KR")}자까지 쓸 수 있어요.`;
   if (keywords.length > KEYWORD_COUNT || keywords.some((keyword) => length(keyword) < 1 || length(keyword) > KEYWORD_MAX)) errors.keywords = `키워드는 ${KEYWORD_COUNT}개까지, 하나에 ${KEYWORD_MAX}자까지 쓸 수 있어요.`;
   return errors;
 }
 
-/** 빈 값과 중복을 뺀다 */
+/** 빈 값과 중복을 뺀다. 답안은 Markdown 원문이라 앞뒤 공백만 지우고, 힌트는 비어 있을 때만 지운다 */
 export const cleanDraft = (draft: QuestionDraft): QuestionDraft => ({
   ...draft,
   text: draft.text.trim(),
   answer: draft.answer.trim(),
+  hint: draft.hint.trim() ? draft.hint : "",
   keywords: [...new Set(draft.keywords.map((keyword) => keyword.trim()).filter(Boolean))],
 });
+
+/** 바뀐 칸만 고른다. 바뀌지 않은 답안·키워드를 보내면 진행 중인 AI 생성이 취소될 수 있다 */
+export function changedFields(before: BankQuestion, draft: QuestionDraft) {
+  const changed: Partial<Record<"categoryId" | "content" | "modelAnswer" | "hint" | "keywords", unknown>> = {};
+  if ((before.categoryId ?? "") !== draft.categoryId) changed.categoryId = draft.categoryId || null;
+  if (before.text !== draft.text) changed.content = draft.text;
+  if (before.answer !== draft.answer) changed.modelAnswer = draft.answer;
+  if (before.hint !== draft.hint) changed.hint = draft.hint || null;
+  if (before.keywords.join("\n") !== draft.keywords.join("\n")) changed.keywords = draft.keywords;
+  return changed;
+}
 
 // ---------- 신고 ----------
 /** 패널을 닫은 상태 */
@@ -94,11 +122,26 @@ export function pickReport(reports: ReportedQuestion[], selected: string | strin
 const SHORT_REASON: Record<string, string> = { "질문 내용이 사실과 달라요": "사실과 다름", "모범답안이 틀렸어요": "모범답안 오류", "이미 있는 질문과 중복돼요": "중복", "부적절한 표현이 있어요": "부적절한 표현", 기타: "기타" };
 export const shortReason = (reason: string) => SHORT_REASON[reason] ?? reason;
 
-/** 사유별 개수. 많은 것부터, 같으면 정해진 순서 */
-export const countReasons = (entries: ReportEntry[]) =>
-  REPORT_REASONS.map((reason) => ({ reason, count: entries.filter((entry) => entry.reason === reason).length }))
+const REASON_CODES = ["WRONG_QUESTION", "WRONG_ANSWER", "DUPLICATE", "INAPPROPRIATE", "ETC"];
+/** 백엔드 사유 코드를 화면 문장으로. 모르는 코드는 그대로 */
+export const reasonLabel = (code: string) => REPORT_REASONS[REASON_CODES.indexOf(code)] ?? code;
+
+/** 사유별 건수(코드 → 건수)를 많은 것부터. 0건은 뺀다 */
+export const sortReasons = (counts: Record<string, number>) =>
+  REPORT_REASONS.map((reason, i) => ({ reason, count: counts[REASON_CODES[i]] ?? counts[reason] ?? 0 }))
     .filter(({ count }) => count > 0)
     .sort((a, b) => b.count - a.count);
+
+/** 목업에서 신고 목록으로 사유별 건수를 센다 */
+export const countReasons = (entries: Pick<ReportEntry, "reason">[]) =>
+  sortReasons(Object.fromEntries(REPORT_REASONS.map((reason) => [reason, entries.filter((entry) => entry.reason === reason).length])));
+
+/** 신고 조치·반려 사유. 1~300자 */
+export function moderationReasonError(reason: string) {
+  const size = length(reason.trim());
+  if (size < 1) return "사유를 써 주세요.";
+  if (size > REASON_MAX) return `사유는 ${REASON_MAX}자까지 쓸 수 있어요.`;
+}
 
 // ---------- 회원 ----------
 export const MEMBER_PAGE_SIZE = 8;
