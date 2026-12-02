@@ -1,0 +1,39 @@
+package com.likelion.answerfit.interview.application.port.out;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.InterviewView;
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOutcome;
+
+/** 외부 호출 중에는 트랜잭션을 열지 않는다. 메서드마다 짧은 트랜잭션이다. */
+public interface InterviewStore {
+
+    /** 문제은행에서 승인된 CS 질문을 무작위로 골라 면접을 만든다. */
+    long createCs(long memberId, Setup setup);
+
+    /** 본인 서류 그룹의 분석된 서류와 직무역량 */
+    QuestionSetInput experienceSource(long memberId, long groupId, Setup setup);
+
+    long createExperience(long memberId, Setup setup, List<GeneratedQuestion> questions);
+
+    /** 진행 중인 본인 면접만 */
+    Optional<InterviewView> find(long memberId, long sessionId);
+
+    /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
+    AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript);
+
+    /** 턴 결과를 저장하고, 메인 질문이면 꼬리질문을 만든다. 면접이 끝났으면 저장하지 않는다. */
+    Optional<QuestionView> applyTurn(long sessionId, long questionId, TurnOutcome outcome);
+
+    /** 묻지 않은 꼬리질문을 지우고 분석을 시작한다. 이미 분석 중이면 그대로 둔다. */
+    void finish(long memberId, long sessionId);
+
+    /** input이 null이면 AI를 부르지 않는다(답변 텍스트 없음, 재전송). */
+    record AnswerRecord(boolean replay, QuestionView existingFollowUp, TurnInput input) {}
+}
