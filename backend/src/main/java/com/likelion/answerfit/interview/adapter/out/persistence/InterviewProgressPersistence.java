@@ -152,6 +152,19 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
+    public Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId) {
+        return transaction.execute(status -> {
+            if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || !question.getSession().getId().equals(sessionId)) {
+                throw new CustomException(ErrorCode.FORBIDDEN);
+            }
+            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
+            return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
+        });
+    }
+
+    @Override
     public AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript) {
         return transaction.execute(status -> {
             var session = lockOwned(memberId, sessionId);
@@ -167,7 +180,7 @@ public class InterviewProgressPersistence implements InterviewStore {
                 QuestionView existing = question.isMain() && !followUps.isEmpty() ? view(followUps.getFirst()) : null;
                 return new AnswerRecord(true, existing, null);
             }
-            // shortcut: 녹화·음성 키는 녹화 저장(#86)과 STT(#89)가 채운다.
+            // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
             question.recordAnswer(transcript, null, null, seconds, null);
             if (transcript == null) return new AnswerRecord(false, null, null);
             List<Turn> previous = new ArrayList<>();

@@ -1,8 +1,10 @@
 package com.likelion.answerfit.interview.application.service;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.likelion.answerfit.global.exception.CustomException;
@@ -13,8 +15,12 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailu
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
+import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public final class InterviewProgressService implements InterviewProgressUseCase {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -22,16 +28,21 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private static final int KEEP_MAX_DAYS = 50;
     private static final int MAX_ANSWER_SECONDS = Short.MAX_VALUE;
     private static final int MAX_TRANSCRIPT_LENGTH = 10_000;
+    // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
+    private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
 
     private final InterviewStore store;
     private final Supplier<InterviewAi> ai;
     private final MemberUseCase members;
+    private final BlobStoragePort files;
     private final Clock clock;
 
-    public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members, Clock clock) {
+    public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
+            BlobStoragePort files, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
+        this.files = files;
         this.clock = clock;
     }
 
@@ -82,6 +93,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         checkMember(memberId);
         if (seconds < 0 || seconds > MAX_ANSWER_SECONDS) throw invalid("답변 시간이 올바르지 않아요.");
         String text = transcript == null || transcript.isBlank() ? null : transcript.strip();
+        if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
         if (record.replay()) return record.existingFollowUp();
@@ -91,6 +103,36 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             return store.applyTurn(sessionId, questionId, client.checkTurn(record.input())).orElse(null);
         } catch (AiFailure failure) {
             // 턴 점검이 실패해도 면접은 다음 질문으로 이어 간다. 평가는 사전 검사를 VALID로 보고 진행한다.
+            return null;
+        }
+    }
+
+    /** 저장된 녹화를 글자로 바꾼다. 녹화가 없거나 바꿀 수 없는 녹화면 null, 무음이면 빈 문자열이다. */
+    private String transcribe(long memberId, long sessionId, long questionId) {
+        InterviewAi client = ai.get();
+        if (client == null) return null;
+        var key = store.unansweredVideoKey(memberId, sessionId, questionId);
+        if (key.isEmpty()) return null;
+        byte[] audio;
+        String mediaType;
+        try {
+            var blob = files.find(key.get()).orElse(null);
+            // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
+            if (blob == null || blob.size() > MAX_STT_BYTES) return null;
+            mediaType = blob.mediaType();
+            try (var stream = files.open(key.get())) {
+                audio = stream.readAllBytes();
+            }
+        } catch (IOException failure) {
+            throw new CustomException(ErrorCode.SERVER_ERROR, "저장한 답변 영상을 읽지 못했어요. 다시 시도해 주세요.");
+        }
+        try {
+            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType);
+        } catch (AiFailure failure) {
+            // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
+            if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+            // 브라우저마다 녹화 형식이 달라(Safari는 mp4) 받지 못한 형식을 찾을 수 있게 남긴다. 답변 내용은 남기지 않는다.
+            log.warn("답변 녹화를 글자로 바꾸지 못함: question={}, mediaType={}", questionId, mediaType);
             return null;
         }
     }

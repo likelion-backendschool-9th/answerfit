@@ -166,15 +166,15 @@ public class InterviewQuestion {
         this.answeredAt = Instant.now();
     }
 
-    public void storeVideo(String key) {
-        Assert.hasText(key, "영상 키는 필수입니다.");
-        this.videoKey = key;
-    }
-
     // 면접 진행이 AI 응답을 받을 때마다 기록한다. 질문 생성 때는 precheck가 null이다.
     public void recordAiMeta(String answerPrecheck, String rubricMeta) {
         this.answerPrecheck = answerPrecheck;
         this.rubricMeta = rubricMeta;
+    }
+
+    public void storeVideo(String key) {
+        Assert.hasText(key, "영상 키는 필수입니다.");
+        this.videoKey = key;
     }
 
     // 영상 삭제 배치가 호출한다.

@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
@@ -26,6 +27,8 @@ public final class HttpInterviewAi implements InterviewAi {
     // AI 서버는 질문 생성을 60초, 턴 점검을 8초 안에 끝낸다.
     private final RestClient generation;
     private final RestClient turns;
+    // STT는 10초 안에 끝나고, 녹음 파일(최대 25MB) 전송 시간을 더한다.
+    private final RestClient speech;
 
     public HttpInterviewAi(URI base, String token, JsonMapper json) {
         String scheme = base.getScheme();
@@ -37,6 +40,7 @@ public final class HttpInterviewAi implements InterviewAi {
         this.json = json;
         this.generation = client(token, Duration.ofSeconds(65));
         this.turns = client(token, Duration.ofSeconds(12));
+        this.speech = client(token, Duration.ofSeconds(30));
     }
 
     private static RestClient client(String token, Duration readTimeout) {
@@ -111,6 +115,23 @@ public final class HttpInterviewAi implements InterviewAi {
             next = new FollowUp(followUp.path("text").asString(), followUp.path("intent").asString(null), meta);
         }
         return new TurnOutcome(response.path("precheck").asString(null), currentMeta, next);
+    }
+
+    @Override
+    public String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure {
+        URI uri = URI.create(base + "/internal/v1/transcriptions/upload?locale=ko-KR&requestId=" + requestId);
+        try {
+            String response = speech.post().uri(uri).contentType(MediaType.parseMediaType(mediaType)).body(audio)
+                    .retrieve().body(String.class);
+            return json.readTree(response).path("text").asString("");
+        } catch (RestClientResponseException failure) {
+            int status = failure.getStatusCode().value();
+            throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", status == 408 || status == 429 || status >= 500);
+        } catch (RestClientException failure) {
+            throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", true);
+        } catch (JacksonException failure) {
+            throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요.");
+        }
     }
 
     private static void turn(ObjectNode node, Turn turn) {

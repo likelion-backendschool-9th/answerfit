@@ -14,6 +14,9 @@ public interface InterviewAi {
 
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
+    /** 무음이면 빈 문자열이다. */
+    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+
     record SourceDocument(long documentId, String docType, String text) {}
 
     record Competency(long competencyId, String name, String description, String evidence) {}
@@ -39,8 +42,20 @@ public interface InterviewAi {
     record FollowUp(String text, String intent, JsonNode meta) {}
 
     final class AiFailure extends Exception {
+        private final boolean retryable;
+
         public AiFailure(String message) {
+            this(message, false);
+        }
+
+        public AiFailure(String message, boolean retryable) {
             super(message);
+            this.retryable = retryable;
+        }
+
+        /** 같은 요청을 다시 보내면 성공할 수 있는 오류(연결, 시간 초과, 5xx) */
+        public boolean retryable() {
+            return retryable;
         }
     }
 }
