@@ -295,6 +295,30 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 인성_질문은_보낸_후보만_받고_문장은_문제은행_값을_쓴다() throws Exception {
+        personalityBank(4);
+        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";
+        // AI가 문장을 바꿔 보내도 문제은행 문장을 저장한다.
+        REPLY.set(call -> rewrite(reply(call), "\"text\":\"바뀐 문장\""));
+        String id = create(member, body);
+        var question = question(firstQuestion(id));
+        assertThat(question.getQuestionText()).isNotEqualTo("바뀐 문장")
+                .isEqualTo(tx.execute(s -> em.find(Question.class, question.getBankQuestionId()).getContent()));
+
+        // 보낸 적 없는 ID가 섞여 개수가 모자라면 면접을 만들지 않는다.
+        REPLY.set(call -> rewrite(reply(call), "\"bankQuestionId\":999999"));
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                .andExpect(status().isBadGateway());
+    }
+
+    /** 인성 질문 계획 응답의 첫 질문 필드 하나를 바꾼다. */
+    private static Reply rewrite(Reply reply, String field) {
+        String key = field.substring(0, field.indexOf(':') + 1);
+        return new Reply(reply.status(), reply.body().replaceFirst(java.util.regex.Pattern.quote(key) + "(\"[^\"]*\"|\\d+)",
+                java.util.regex.Matcher.quoteReplacement(field)));
+    }
+
+    @Test
     void 능력단위가_있는_인성_질문이_모자라면_만들지_않는다() throws Exception {
         jdbc.update("update questions set rubric_unit_id = null where major = 'PERSONALITY'");
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
