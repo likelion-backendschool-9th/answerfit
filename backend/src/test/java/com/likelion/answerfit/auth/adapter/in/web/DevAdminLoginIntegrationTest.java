@@ -18,7 +18,7 @@ import com.likelion.answerfit.user.application.port.out.UserPort;
 import com.likelion.answerfit.user.domain.model.User;
 
 /** 운영 배포 전 삭제 (#69): 기능과 함께 지운다 */
-@SpringBootTest
+@SpringBootTest(properties = "answerfit.dev-admin.enabled=true")
 @AutoConfigureMockMvc
 @Transactional
 class DevAdminLoginIntegrationTest {

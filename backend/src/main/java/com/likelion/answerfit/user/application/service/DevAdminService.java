@@ -2,6 +2,7 @@ package com.likelion.answerfit.user.application.service;
 
 import java.time.Instant;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import com.likelion.answerfit.user.domain.model.User;
 import lombok.RequiredArgsConstructor;
 
 /** 운영 배포 전 삭제 (#69). docs/backend/user/dev-admin-login.md */
+@ConditionalOnProperty(name = "answerfit.dev-admin.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 @Transactional
