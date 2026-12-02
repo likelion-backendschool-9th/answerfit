@@ -1,0 +1,113 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/cs/thread-feedbacks",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "thread": {
+      "mainQuestionId": 201,
+      "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+      "category": "데이터베이스",
+      "modelAnswer": "B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용이 늘고 카디널리티가 낮으면 효과가 작습니다.",
+      "keywords": [
+        "B+Tree",
+        "정렬",
+        "O(log N)",
+        "쓰기 비용",
+        "카디널리티"
+      ],
+      "turns": [
+        {
+          "questionId": 201,
+          "kind": "MAIN",
+          "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+          "answerText": "잘 모르겠습니다",
+          "followUpType": null,
+          "precheck": "EVASIVE",
+          "judgment": null,
+          "similarity": null
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "mainQuestionId": 201,
+    "rubricVersion": "private-v4-2026-12-01/private-cs-v4-2026-12-01",
+    "status": "DONE",
+    "criteria": [],
+    "keywords": {
+      "matched": [],
+      "missing": [
+        "B+Tree",
+        "정렬",
+        "O(log N)",
+        "쓰기 비용",
+        "카디널리티"
+      ],
+      "ratio": 0.0,
+      "lateMatched": []
+    },
+    "similarity": null,
+    "scores": {
+      "units": [
+        {
+          "unitId": "U1",
+          "ratio": null,
+          "level": null,
+          "points": 0.0,
+          "measuredCriteria": 0,
+          "totalCriteria": 1
+        },
+        {
+          "unitId": "U2",
+          "ratio": null,
+          "level": null,
+          "points": 0.0,
+          "measuredCriteria": 0,
+          "totalCriteria": 1
+        },
+        {
+          "unitId": "U3",
+          "ratio": null,
+          "level": null,
+          "points": 0.0,
+          "measuredCriteria": 0,
+          "totalCriteria": 2
+        },
+        {
+          "unitId": "U4",
+          "ratio": null,
+          "level": null,
+          "points": 0.0,
+          "measuredCriteria": 0,
+          "totalCriteria": 1
+        }
+      ],
+      "jobScore": 0.0,
+      "basicScore": 0.0,
+      "totalScore": 0.0,
+      "partial": false,
+      "zeroReason": "EVASIVE"
+    },
+    "feedback": {
+      "summary": "이 질문은 데이터베이스의 핵심 개념을 보여 줄 기회였습니다.",
+      "strengths": [],
+      "improvements": [
+        "바로 떠오르지 않으면 관련해서 아는 개념부터 말하고 거기서 이어 가 보세요."
+      ],
+      "interviewerTip": "면접관 가이드: 데이터베이스의 핵심 개념을 이해하는지 확인하는 질문입니다. 모범답안: B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용이 늘고 카디널리티가 낮으면 효과가 작습니다.",
+      "betterAnswerDirection": "정의를 먼저 말하고, 왜 그렇게 동작하는지 원리를 이어서 설명해 보세요.",
+      "studyKeywords": [
+        "B+Tree",
+        "정렬",
+        "O(log N)",
+        "쓰기 비용",
+        "카디널리티"
+      ]
+    },
+    "warnings": [],
+    "llm": null
+  }
+}
