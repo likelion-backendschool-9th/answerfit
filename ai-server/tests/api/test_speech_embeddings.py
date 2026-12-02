@@ -9,6 +9,7 @@ from typing import Any
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.clients.audio_fetcher import AudioFetcher
 from app.clients.azure_speech import AzureSpeechClient
@@ -213,3 +214,27 @@ def test_uploaded_audio_needs_internal_token() -> None:
         f"/internal/v1/{UPLOAD}", content=b"AUDIO", headers={"X-Internal-Token": "wrong", "Content-Type": "audio/webm"}
     )
     assert response.status_code == 401
+
+
+def test_speech_without_azure_settings_is_503() -> None:
+    settings = make_settings().model_copy(update={"azure_speech_key": SecretStr(""), "azure_speech_region": ""})
+    client = TestClient(create_app(settings, TASK_MODELS, EMBEDDING))
+    for response in (
+        client.post("/internal/v1/transcriptions", json=STT, headers={"X-Internal-Token": INTERNAL_TOKEN}),
+        client.post("/internal/v1/speech-syntheses", json=TTS, headers={"X-Internal-Token": INTERNAL_TOKEN}),
+        upload(client, b"AUDIO"),
+    ):
+        assert (response.status_code, response.json()["code"]) == (503, "SPEECH_NOT_CONFIGURED")
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("speech-syntheses", {**TTS, "text": "가" * 1001}),
+        ("transcriptions", {**STT, "phraseHints": ["가" * 51]}),
+        ("transcriptions", {**STT, "phraseHints": ["가"] * 101}),
+        ("embeddings", {**EMBED, "texts": ["가" * 6001]}),
+    ],
+)
+def test_input_limits_are_400(path: str, body: dict[str, Any]) -> None:
+    assert post(make_client(), path, body).status_code == 400
