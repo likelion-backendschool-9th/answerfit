@@ -17,8 +17,6 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
-    embedding_timeout_s: float = Field(gt=0)
-
     # 경험 질문 생성과 검증 (10_experience 3장)
     exp_document_max_chars: int = Field(default=15000, gt=0)
     exp_question_max_chars: int = Field(default=150, gt=0)
