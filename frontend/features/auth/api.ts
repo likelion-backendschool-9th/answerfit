@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { demoSuspensionMessage } from "@/demo/members";
 import { addDemoMember, demoSocialMember, findDemoMember, isDemoEmailTaken, isDemoNicknameTaken } from "@/demo/auth";
 import { getDataMode, isSwitchable } from "@/demo/mode";
+import { DEMO_ADMIN } from "@/demo/session";
 import { safeNextPath } from "@/lib/next-path";
 import { endSession, getAccessToken, getSession, startSession } from "@/features/session/session";
 import { ApiError, ApiNotConnectedError, callBackend } from "@/lib/backend-http";
@@ -116,6 +117,24 @@ export async function finishSocialLogin(provider: SocialProvider, params: URLSea
   }
 }
 
+/**
+ * 정지된 회원을 로그아웃시킨다. 백엔드가 쓴 정지 안내(사유·해제일)를 로그인 화면용 쿠키로 남긴다.
+ * 백엔드가 정지라고 답할 때만 지운다. 외부 링크로 이 주소를 열게 해 아무 회원이나 로그아웃시키지 못하게 한다
+ */
+export async function endSuspendedSession(): Promise<boolean> {
+  const token = await getAccessToken();
+  if (!token) return false;
+  try {
+    await callBackend("/api/v1/members/me", { token });
+    return false;
+  } catch (error) {
+    if (!(error instanceof ApiError) || socialErrorOf(error.code) !== "SUSPENDED") return false;
+    (await cookies()).set(NOTICE_COOKIE, encodeNotice("SUSPENDED", error.message), { ...cookieBase(), path: "/login", maxAge: 60 });
+  }
+  await endSession();
+  return true;
+}
+
 /** 로그인 화면에 보일 소셜 로그인 안내. 백엔드가 남긴 문장이 있으면 그것을 쓴다 */
 export async function socialLoginNotice(error: unknown): Promise<string | undefined> {
   if (!isSocialLoginError(error)) return undefined;
@@ -161,6 +180,17 @@ export async function signup({ email, password, nickname, photo, consents }: Sig
   if (photo) form.set("photo", photo);
   await callBackend<null>("/api/v1/auth/signup", { method: "POST", body: form });
   return false;
+}
+
+/** 운영 배포 전 삭제 (#69): DEV_ADMIN_LOGIN=true일 때만 버튼을 보이고 로그인시킨다. 기본은 꺼짐 */
+export const isDevAdminLoginEnabled = () => process.env.DEV_ADMIN_LOGIN === "true";
+
+/** 운영 배포 전 삭제 (#69): 누르면 시연 관리자로 로그인한다. 목업은 목업의 관리자로 로그인한다 */
+export async function loginAsDevAdmin() {
+  if (!isDevAdminLoginEnabled()) throw new ApiError(404, "NOT_FOUND", "임시 관리자 로그인이 꺼져 있어요.");
+  if ((await getDataMode()) === "mock") return startSession({ demo: DEMO_ADMIN }, false);
+  const { accessToken } = await callBackend<TokenResponse>("/api/v1/auth/dev/admin", { method: "POST" });
+  await startSession({ accessToken }, false);
 }
 
 /** 이 브라우저의 세션만 지운다. 서버 토큰을 무효로 만드는 API는 미확정 */

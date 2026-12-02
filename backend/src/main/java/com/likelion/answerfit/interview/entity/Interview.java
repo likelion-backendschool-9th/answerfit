@@ -110,8 +110,8 @@ public class Interview {
     // 분석 완료 시 1회만 기록하는 캐시 값
     public void recordResult(BigDecimal avgAnswerScore, BigDecimal avgGazeScore, BigDecimal avgAnswerSeconds,
                              BigDecimal totalScore) {
+        // 모든 질문이 평가 불가면 점수는 null이다. 0점으로 바꾸지 않는다.
         Assert.state(analyzedAt == null, "이미 분석 결과가 기록된 섹션입니다.");
-        Assert.notNull(totalScore, "종합 점수는 필수입니다.");
         this.avgAnswerScore = avgAnswerScore;
         this.avgGazeScore = avgGazeScore;
         this.avgAnswerSeconds = avgAnswerSeconds;

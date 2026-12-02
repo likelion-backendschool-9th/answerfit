@@ -27,7 +27,7 @@ public final class HttpQuestionAnswerGenerator implements QuestionAnswerGenerato
         var factory = new JdkClientHttpRequestFactory(transport);
         factory.setReadTimeout(Duration.ofSeconds(30));
         this.client = RestClient.builder().requestFactory(factory)
-                .defaultHeaders(headers -> { if (!token.isBlank()) headers.setBearerAuth(token); }).build();
+                .defaultHeaders(headers -> { if (!token.isBlank()) headers.set("X-Internal-Token", token); }).build();
     }
 
     @Override
