@@ -44,7 +44,7 @@ import jakarta.persistence.EntityManager;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 실제 HTTP 서버와 프론트 모듈을 함께 검증한다. 카카오 네트워크 경계만 대체한다. */
-@Sql("/sql/evaluation-h2.sql")
+@Sql("/sql/answer-evaluation-h2.sql")
 @Tag("full-stack")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.address=127.0.0.1",

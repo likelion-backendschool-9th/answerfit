@@ -39,7 +39,7 @@ class SocialLoginServiceTest {
     private final SocialLoginService service = new SocialLoginService(List.of(kakao, github), socialMemberUseCase, accessTokenPort);
 
     private static MemberView member(UserStatus status, String suspendedReason) {
-        return new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, status, suspendedReason, null);
+        return new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, status, suspendedReason, null, null);
     }
 
     @BeforeEach
@@ -93,7 +93,7 @@ class SocialLoginServiceTest {
 
         assertThatThrownBy(this::login)
                 .satisfies(e -> assertThat(codeOf(e)).isEqualTo(ErrorCode.SUSPENDED))
-                .hasMessage("이용이 정지된 계정이에요. 사유: 같은 질문을 반복해서 등록함");
+                .hasMessage("이용이 정지된 계정이에요. 기간은 영구예요. 사유: 같은 질문을 반복해서 등록함");
         verify(accessTokenPort, never()).issue(any(), any());
     }
 }

@@ -3,15 +3,23 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, FastAPI, Request
 from pydantic import ValidationError
 
+from app.api.deps import Deps
 from app.core.errors import AppError, ErrorCode
 from app.core.providers import LLMTask
 from app.domain.schema_builder import STR, strict_object, strict_schema
 from app.prompts.base import RenderedPrompt
-from app.schemas.documents import Competency, DocumentAnalysisRequest, DocumentAnalysisResponse
+from app.schemas.documents import (
+    Competency,
+    CompetencyExtractionRequest,
+    CompetencyExtractionResponse,
+    DocumentAnalysisRequest,
+    DocumentAnalysisResponse,
+)
 from app.services.document_sources import pdf_text, url_text
+from app.services.documents.competency_extractor import CompetencyExtractor
 
 router = APIRouter()
 SCHEMA = strict_schema(
@@ -64,3 +72,15 @@ async def analyze(body: DocumentAnalysisRequest, request: Request) -> DocumentAn
         raise AppError(ErrorCode.LLM_SCHEMA_VIOLATION, "역량 결과 형식이 올바르지 않아요.") from exc
     except TimeoutError as exc:
         raise AppError(ErrorCode.LLM_TIMEOUT, "문서 분석 시간이 초과됐어요.") from exc
+
+
+def install(app: FastAPI, deps: Deps) -> None:
+    app.state.competency_extractor = CompetencyExtractor(
+        deps.llm_runner, deps.rubrics, deps.settings.competency_timeout_s
+    )
+
+
+@router.post("/competency-extractions")
+async def extract_competencies(body: CompetencyExtractionRequest, request: Request) -> CompetencyExtractionResponse:
+    service: CompetencyExtractor = request.app.state.competency_extractor
+    return await service.extract(body)

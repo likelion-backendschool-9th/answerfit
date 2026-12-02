@@ -1,12 +1,21 @@
 import type { QuestionKind } from "@/features/question/types";
 
-/** 백엔드 형식은 모두 미확정 */
-export type AnswerState = "ready" | "generating" | "none";
+/**
+ * 화면이 쓰는 관리자 문제은행 값. 백엔드 응답(docs/backend/question/admin-question-contracts.md)을 api.ts가 바꿔 넣는다.
+ * ID와 revision은 문자열이다
+ */
+/** ready: 답안 있음, generating: AI 생성 중, failed: AI 생성 실패, none: 답안 상태 없음(관리자 직접 입력 등) */
+export type AnswerState = "ready" | "generating" | "failed" | "none";
 
 export type BankQuestion = {
   id: string;
   code: string;
+  /** 수정할 때 expectedRevision으로 보낸다 */
+  revision: string;
   kind: QuestionKind;
+  /** 인성 질문은 분류가 없을 수 있다 */
+  categoryId: string | null;
+  /** 보여 줄 분류 이름. 분류가 없으면 대분류 이름 */
   category: string;
   text: string;
   answerState: AnswerState;
@@ -18,14 +27,26 @@ export type BankQuestion = {
   /** YYYY-MM-DD */
   updatedOn: string;
   answer: string;
+  hint: string;
   keywords: string[];
+  canRestore: boolean;
+  canRegenerate: boolean;
 };
 
-export type QuestionDraft = { kind: QuestionKind; category: string; text: string; answer: string; keywords: string[] };
+export type QuestionDraft = { kind: QuestionKind; categoryId: string; text: string; answer: string; hint: string; keywords: string[] };
+
+export type CategoryOption = { id: string; name: string };
+export type AdminCategories = Record<QuestionKind, CategoryOption[]>;
+
+export type PageRange = { total: number; page: number; pages: number; from: number; to: number };
+export type BankPage = PageRange & { items: BankQuestion[] };
+/** 탭과 분류 버튼의 건수. 필터 전 전체 건수다 */
+export type QuestionCounts = { bank: number; cs: number; personality: number; pending: number; reports: number };
 
 export type PendingQuestion = {
   id: string;
   code: string;
+  revision: string;
   category: string;
   text: string;
   nickname: string;
@@ -35,9 +56,26 @@ export type PendingQuestion = {
   similar: { id: string; code: string; text: string } | null;
 };
 
-export type ReportStatus = "waiting" | "hidden" | "closed";
-export type ReportEntry = { reason: string; detail: string; /** ISO */ at: string };
-export type ReportedQuestion = { id: string; code: string; text: string; status: ReportStatus; /** 최근 것부터 */ entries: ReportEntry[] };
+/** waiting: 처리할 신고 있음, hidden: 질문 숨김, closed: 처리 끝, deleted: 질문 삭제됨 */
+export type ReportStatus = "waiting" | "hidden" | "closed" | "deleted";
+export type ReportEntry = { id: string; reason: string; detail: string; /** ISO */ at: string; pending: boolean };
+export type ReportedQuestion = {
+  /** 질문 ID */
+  id: string;
+  code: string;
+  text: string;
+  status: ReportStatus;
+  pendingCount: number;
+  reportCount: number;
+  /** ISO */
+  latestAt: string;
+  /** 전체 신고 이력의 사유별 건수. 많은 것부터 */
+  reasons: { reason: string; count: number }[];
+  /** 고른 질문만 채운다. 최근 것부터 */
+  entries: ReportEntry[];
+};
+/** HIDE: 질문 숨김, DISMISS: 문제 없음, DELETE: 질문 삭제. 셋 다 고른 신고를 끝내고 사유를 남긴다 */
+export type ReportAction = "HIDE" | "DISMISS" | "DELETE";
 
 export type LoginProvider = "local" | "github" | "kakao" | "google";
 export type Suspension = { /** 풀리는 날(YYYY-MM-DD). 영구면 null */ releaseOn: string | null; reason: string };
@@ -52,6 +90,10 @@ export type AdminMember = {
   interviews: number;
   questions: number;
   suspension: Suspension | null;
+  /** 실제로 적용되는 하루 면접 한도 */
+  dailyLimit: number;
+  /** 관리자가 따로 정한 한도면 true, 기본값이면 false */
+  customDailyLimit: boolean;
 };
 export type MemberSummary = { joinedThisWeek: number; seenToday: number; interviewsThisMonth: number; releasedThisWeek: number };
 

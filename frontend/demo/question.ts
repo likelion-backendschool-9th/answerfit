@@ -1,6 +1,7 @@
 import "server-only";
 import { todayInSeoul } from "@/features/interview/setup";
-import type { AnswerState, BankQuestion, PendingQuestion, QuestionDraft, ReportEntry, ReportStatus, ReportedQuestion } from "@/features/admin/types";
+import { countReasons } from "@/features/admin/rules";
+import type { AnswerState, BankQuestion, PendingQuestion, QuestionDraft, ReportAction, ReportStatus, ReportedQuestion } from "@/features/admin/types";
 import { findSimilar } from "@/features/question/rules";
 import type { ArchiveQuestion, ModelAnswer, ReportInput } from "@/features/question/types";
 import { demoDate, demoTime } from "./clock";
@@ -72,7 +73,7 @@ const MINE_AT = 4;
 /** 아직 모범답안이 없는 질문 */
 const NO_ANSWER = new Set(["hash"]);
 
-type Item = ArchiveQuestion & { code: string; source: string | null; hidden: boolean; answerState: AnswerState; updatedOn: string; answerText: string };
+type Item = ArchiveQuestion & { code: string; source: string | null; hidden: boolean; answerState: AnswerState; updatedOn: string; answerText: string; hint?: string };
 
 /** 목업에 있는 번호. 나머지는 순서대로 매긴다 */
 const CODES: Record<string, number> = { "tcp-udp": 412, "my-isolation": 398, process: 391, "p-conflict": 388, "my-jwt": 371, "p-fail": 365, index: 352, complexity: 347, hash: 340, "p-weak": 318, https: 290, l4l7: 287, rest: 270 };
@@ -121,8 +122,10 @@ const defaultSubmissions = (): Submission[] => [
 ];
 const readSubmissions = () => readStore<Submission[]>(SUBMISSIONS, defaultSubmissions());
 
+/** 관리자가 바꾼 질문. category는 목업 분류 이름(=ID)이다 */
+type DemoDraft = { kind: QuestionDraft["kind"]; category: string; text: string; answer: string; hint?: string; keywords: string[] };
 /** 관리자가 바꾼 것 */
-type BankEdits = { edited: Record<string, QuestionDraft & { updatedOn: string }>; added: { id: string; code: string }[]; removed: string[]; hidden: Record<string, boolean> };
+type BankEdits = { edited: Record<string, DemoDraft & { updatedOn: string }>; added: { id: string; code: string }[]; removed: string[]; hidden: Record<string, boolean> };
 const NO_EDITS: BankEdits = { edited: {}, added: [], removed: [], hidden: { cache: true } };
 const readEdits = () => readStore<BankEdits>(BANK_EDITS, NO_EDITS);
 
@@ -159,7 +162,7 @@ async function readBank(): Promise<Item[]> {
       const edit = edits.edited[item.id];
       if (!edit) return { ...item, hidden };
       const answer = toAnswer(edit.answer, edit.keywords, item.answer?.table);
-      return { ...item, hidden, kind: edit.kind, category: edit.category, text: edit.text, answer, answerState: "ready" as const, answerText: edit.answer, updatedOn: edit.updatedOn };
+      return { ...item, hidden, kind: edit.kind, category: edit.category, text: edit.text, answer, answerState: "ready" as const, answerText: edit.answer, hint: edit.hint, updatedOn: edit.updatedOn };
     });
 }
 
@@ -224,7 +227,10 @@ export async function likeDemoAnswer(id: string, liked: boolean) {
 export async function listDemoBank(): Promise<BankQuestion[]> {
   const items = await withLikes(await readBank());
   return items
-    .map(({ id, code, kind, category, text, answerState, hidden, source, likes, updatedOn, answerText: answer, answer: model }) => ({ id, code, kind, category, text, answerState, hidden, source, likes, updatedOn, answer, keywords: model?.keywords ?? [] }))
+    .map(({ id, code, kind, category, text, answerState, hidden, source, likes, updatedOn, answerText: answer, answer: model, hint }): BankQuestion => ({
+      id, code, revision: "0", kind, categoryId: category || null, category: category || (kind === "cs" ? "CS" : "인성"), text, answerState, hidden, source, likes, updatedOn,
+      answer, hint: hint ?? "", keywords: model?.keywords ?? [], canRestore: hidden, canRegenerate: answerState !== "generating",
+    }))
     .sort((a, b) => b.code.localeCompare(a.code));
 }
 
@@ -235,7 +241,7 @@ export async function listDemoPending(): Promise<PendingQuestion[]> {
     .filter(({ approvedAt }) => approvedAt === null)
     .map(({ id, code, category, text, nickname, email, createdAt }) => {
       const similar = findSimilar(candidates, text);
-      return { id, code, category, text, nickname, email, createdAt, similar: similar && { id: similar.id, code: similar.code, text: similar.text } };
+      return { id, code, revision: "0", category, text, nickname, email, createdAt, similar: similar && { id: similar.id, code: similar.code, text: similar.text } };
     });
 }
 
@@ -255,7 +261,7 @@ export async function saveDemoBank(id: string | null, draft: QuestionDraft) {
   await writeStore(BANK_EDITS, {
     ...edits,
     added: id ? edits.added : [{ id: target, code: codeText(last + 1) }, ...edits.added],
-    edited: { ...edits.edited, [target]: { ...draft, updatedOn: today() } },
+    edited: { ...edits.edited, [target]: { kind: draft.kind, category: draft.categoryId, text: draft.text, answer: draft.answer, hint: draft.hint, keywords: draft.keywords, updatedOn: today() } },
   });
 }
 
@@ -264,7 +270,7 @@ export async function removeDemoBank(ids: string[]) {
   await writeStore(BANK_EDITS, { ...edits, removed: [...new Set([...edits.removed, ...ids])] });
 }
 
-type Report = ReportEntry & { questionId: string };
+type Report = { questionId: string; reason: string; detail: string; at: string };
 const defaultReports = (): Report[] => [
   { questionId: "tcp-udp", reason: "모범답안이 틀렸어요", detail: "DNS는 응답이 512바이트를 넘으면 TCP로 다시 요청한다는 설명이 빠져 있어요.", at: demoTime("2026-11-25", "01:12") },
   { questionId: "tcp-udp", reason: "모범답안이 틀렸어요", detail: "비교표에서 UDP 헤더 크기(8바이트)가 빠졌어요.", at: demoTime("2026-11-24", "22:40") },
@@ -296,14 +302,32 @@ export async function listDemoReports(): Promise<ReportedQuestion[]> {
   return ids.flatMap((id): ReportedQuestion[] => {
     const question = bank.find((one) => one.id === id);
     if (!question) return [];
-    const own = entries.filter(({ questionId }) => questionId === id).map(({ reason, detail, at }) => ({ reason, detail, at }));
-    return [{ id, code: question.code, text: question.text, status: statuses[id] ?? "waiting", entries: own }];
+    const status = statuses[id] ?? "waiting";
+    const own = entries.filter(({ questionId }) => questionId === id).map(({ reason, detail, at }, i) => ({ id: `${id}-${i}`, reason, detail, at, pending: status === "waiting" }));
+    return [{
+      id, code: question.code, text: question.text, status, pendingCount: status === "waiting" ? own.length : 0, reportCount: own.length,
+      latestAt: own[0].at, reasons: countReasons(own), entries: own,
+    }];
   });
 }
 
-/** 숨기면 아카이브에서 빠지고, 끝내거나 다시 공개하면 돌아온다 */
-export async function settleDemoReport(id: string, status: ReportStatus) {
+/** 숨기면 아카이브에서 빠진다. 목업은 고른 신고와 관계없이 그 질문의 신고를 모두 처리한다 */
+export async function settleDemoReport(id: string, action: ReportAction) {
+  if (action === "DELETE") await removeDemoBank([id]);
   const [edits, statuses] = await Promise.all([readEdits(), readStatuses()]);
+  const status: ReportStatus = action === "HIDE" ? "hidden" : "closed";
   await writeStore(REPORT_STATUS, { ...statuses, [id]: status });
-  await writeStore(BANK_EDITS, { ...edits, hidden: { ...edits.hidden, [id]: status === "hidden" } });
+  if (action === "HIDE") await writeStore(BANK_EDITS, { ...edits, hidden: { ...edits.hidden, [id]: true } });
+}
+
+/** 숨긴 질문을 다시 공개한다. 신고 상태는 그대로 둔다 */
+export async function restoreDemoQuestion(id: string) {
+  const [edits, statuses] = await Promise.all([readEdits(), readStatuses()]);
+  await writeStore(BANK_EDITS, { ...edits, hidden: { ...edits.hidden, [id]: false } });
+  if (statuses[id] === "hidden") await writeStore(REPORT_STATUS, { ...statuses, [id]: "closed" });
+}
+
+/** 목업은 답안을 다시 만들지 않는다 */
+export async function regenerateDemoAnswer(id: string) {
+  void id;
 }
