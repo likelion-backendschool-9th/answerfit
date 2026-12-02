@@ -262,9 +262,9 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
-    void 하루_이용_한도를_다_쓰면_면접을_만들지_않는다() throws Exception {
+    void 계정당_한도를_다_쓰면_면접을_만들지_않는다() throws Exception {
         bank(3);
-        jdbc.update("update users set daily_interview_limit = 1 where id = ?", member);
+        jdbc.update("update users set interview_limit = 1 where id = ?", member);
         String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
         create(member, body);
 
@@ -274,9 +274,17 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 무제한이면_기본_한도를_넘어도_면접을_만든다() throws Exception {
+        bank(3);
+        jdbc.update("update users set interview_limit = 1, interview_unlimited = true where id = ?", member);
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        for (int round = 0; round < 4; round++) create(member, body);
+    }
+
+    @Test
     void 한도가_0이면_AI로_질문을_만들기_전에_막는다() throws Exception {
         long group = documents(member);
-        jdbc.update("update users set daily_interview_limit = 0 where id = ?", member);
+        jdbc.update("update users set interview_limit = 0 where id = ?", member);
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
                 "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}"),
                 member).andExpect(status().isConflict());

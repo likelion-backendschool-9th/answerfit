@@ -31,7 +31,7 @@ import com.likelion.answerfit.user.domain.model.User;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class DailyLimitIntegrationTest {
+class InterviewLimitIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private UserPort users;
@@ -51,50 +51,62 @@ class DailyLimitIntegrationTest {
         return "Bearer " + tokens.issue(user.getId(), user.getRole());
     }
 
-    private ResultActions changeLimit(User by, Long memberId, String limit) throws Exception {
-        return mvc.perform(put("/api/v1/admin/members/" + memberId + "/daily-limit").header("Authorization", bearer(by))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"dailyLimit\":" + limit + "}"));
+    private ResultActions changeLimit(User by, Long memberId, String body) throws Exception {
+        return mvc.perform(put("/api/v1/admin/members/" + memberId + "/interview-limit").header("Authorization", bearer(by))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions changeLimit(User by, Long memberId, int limit) throws Exception {
+        return changeLimit(by, memberId, "{\"interviewLimit\":" + limit + "}");
     }
 
     @Test
-    void 따로_정하지_않으면_설정의_기본값_3회이고_오늘_본_면접은_아직_0회다() throws Exception {
+    void 따로_정하지_않으면_설정의_기본값_계정당_3회이고_본_면접은_아직_0회다() throws Exception {
         mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.dailyLimit").value(3))
-                .andExpect(jsonPath("$.data.usedToday").value(0))
-                .andExpect(jsonPath("$.data.remainingToday").value(3));
+                .andExpect(jsonPath("$.data.interviewLimit").value(3))
+                .andExpect(jsonPath("$.data.used").value(0))
+                .andExpect(jsonPath("$.data.remaining").value(3));
         mvc.perform(get("/api/v1/members/me/usage")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void 관리자가_회원별_한도를_정하고_비우면_기본값으로_돌아간다() throws Exception {
-        changeLimit(admin, member.getId(), "5").andExpect(status().isOk());
+    void 관리자가_회원별_한도와_무제한을_정하고_비우면_기본값으로_돌아간다() throws Exception {
+        changeLimit(admin, member.getId(), 5).andExpect(status().isOk());
 
         mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
-                .andExpect(jsonPath("$.data.dailyLimit").value(5))
-                .andExpect(jsonPath("$.data.remainingToday").value(5));
+                .andExpect(jsonPath("$.data.interviewLimit").value(5))
+                .andExpect(jsonPath("$.data.remaining").value(5));
         mvc.perform(get("/api/v1/admin/members").header("Authorization", bearer(admin)))
-                .andExpect(jsonPath("$.data[1].dailyLimit").value(5))
-                .andExpect(jsonPath("$.data[1].customDailyLimit").value(true))
-                .andExpect(jsonPath("$.data[0].dailyLimit").value(3))
-                .andExpect(jsonPath("$.data[0].customDailyLimit").value(false));
+                .andExpect(jsonPath("$.data[1].interviewLimit").value(5))
+                .andExpect(jsonPath("$.data[1].customInterviewLimit").value(true))
+                .andExpect(jsonPath("$.data[0].interviewLimit").value(3))
+                .andExpect(jsonPath("$.data[0].customInterviewLimit").value(false));
 
-        changeLimit(admin, member.getId(), "0").andExpect(status().isOk());
+        changeLimit(admin, member.getId(), "{\"unlimited\":true}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
-                .andExpect(jsonPath("$.data.remainingToday").value(0));
+                .andExpect(jsonPath("$.data.interviewLimit").isEmpty())
+                .andExpect(jsonPath("$.data.remaining").isEmpty());
+        mvc.perform(get("/api/v1/admin/members").header("Authorization", bearer(admin)))
+                .andExpect(jsonPath("$.data[1].interviewLimit").isEmpty())
+                .andExpect(jsonPath("$.data[1].customInterviewLimit").value(true));
 
-        changeLimit(admin, member.getId(), "null").andExpect(status().isOk());
+        changeLimit(admin, member.getId(), 0).andExpect(status().isOk());
         mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
-                .andExpect(jsonPath("$.data.dailyLimit").value(3));
+                .andExpect(jsonPath("$.data.remaining").value(0));
+
+        changeLimit(admin, member.getId(), "{\"interviewLimit\":null}").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
+                .andExpect(jsonPath("$.data.interviewLimit").value(3));
     }
 
     @Test
     void 범위_밖_없는_회원_일반_회원의_요청은_거절한다() throws Exception {
-        changeLimit(admin, member.getId(), "21").andExpect(status().isBadRequest())
+        changeLimit(admin, member.getId(), 101).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.errorCode").value("BACKEND-GLOBAL-101"));
-        changeLimit(admin, member.getId(), "-1").andExpect(status().isBadRequest());
-        changeLimit(admin, 987654321L, "5").andExpect(status().isNotFound());
-        changeLimit(member, member.getId(), "20").andExpect(status().isForbidden());
+        changeLimit(admin, member.getId(), -1).andExpect(status().isBadRequest());
+        changeLimit(admin, 987654321L, 5).andExpect(status().isNotFound());
+        changeLimit(member, member.getId(), 20).andExpect(status().isForbidden());
     }
 
     private void interview(User member, String status, Instant startedAt, boolean deleted) {
@@ -111,15 +123,15 @@ class DailyLimitIntegrationTest {
     }
 
     @Test
-    void 오늘_시작한_회차를_취소_삭제와_관계없이_세고_어제_것은_세지_않는다() throws Exception {
+    void 지금까지_시작한_회차를_날짜_취소_삭제와_관계없이_센다() throws Exception {
         Instant now = Instant.now();
         interview(member, "COMPLETED", now, false);
         interview(member, "CANCELLED", now, false);
-        interview(member, "COMPLETED", now, true);
-        interview(member, "COMPLETED", now.minus(Duration.ofDays(2)), false);
+        interview(member, "COMPLETED", now.minus(Duration.ofDays(40)), true);
+        interview(admin, "COMPLETED", now, false);
 
         mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
-                .andExpect(jsonPath("$.data.usedToday").value(3))
-                .andExpect(jsonPath("$.data.remainingToday").value(0));
+                .andExpect(jsonPath("$.data.used").value(3))
+                .andExpect(jsonPath("$.data.remaining").value(0));
     }
 }
