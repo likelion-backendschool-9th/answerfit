@@ -27,10 +27,8 @@ export function DocumentList({ groups, records }: { groups: DocumentGroup[]; rec
 
   return (
     <>
-      <div className={styles.actions}>
-        <Button className={styles.create} onClick={() => setCreating(true)}>새 서류 그룹 등록</Button>
-      </div>
       <div className={styles.filters}>
+        <Button className={styles.create} onClick={() => setCreating(true)}>새 서류 그룹 등록</Button>
         <SearchField label="그룹 이름 검색" size="sm" className={styles.search} value={keyword} onChange={(event) => setKeyword(event.target.value)} />
         <SelectField label="정렬" options={SORTS} value={sort} onChange={(event) => setSort(event.target.value as Sort)} />
       </div>
