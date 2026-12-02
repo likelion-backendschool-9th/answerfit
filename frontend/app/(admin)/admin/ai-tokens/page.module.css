@@ -1,16 +1,5 @@
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: var(--space-4);
+.section {
   margin-top: var(--space-6);
-}
-
-.usage {
-  margin-top: var(--space-8);
-  padding: var(--space-5) var(--space-6) var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
 }
 
 .head {
@@ -22,7 +11,19 @@
 }
 
 .title {
-  font-size: var(--text-lg);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-md);
   font-weight: 700;
-  line-height: var(--leading-lg);
+}
+
+.head .title {
+  margin-bottom: 0;
+}
+
+.usage {
+  margin-top: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
 }

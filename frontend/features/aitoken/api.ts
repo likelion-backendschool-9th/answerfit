@@ -1,5 +1,5 @@
 import "server-only";
-import { demoTokenOverview, setDemoBudget } from "@/demo/ai-tokens";
+import { demoTokenOverview, setDemoActiveProvider, setDemoBudget } from "@/demo/ai-tokens";
 import { getDataMode } from "@/demo/mode";
 import { requireAdmin } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
@@ -22,4 +22,10 @@ export async function getTokenOverview(range: TokenRange): Promise<TokenOverview
 export async function changeBudget(provider: AiProvider, usd: number | null) {
   if (await inMock()) await setDemoBudget(provider, usd);
   else await call(`/${provider}/budget`, "PUT", { monthlyBudgetUsd: usd });
+}
+
+/** 전체 기능에 쓸 LLM 제공자. 백엔드가 AI 서버의 API 키 여부를 다시 확인한다 */
+export async function changeActiveProvider(provider: AiProvider) {
+  if (await inMock()) await setDemoActiveProvider(provider);
+  else await call("/active-provider", "PUT", { provider });
 }
