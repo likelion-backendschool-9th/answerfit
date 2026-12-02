@@ -19,6 +19,8 @@ class Settings(BaseSettings):
 
     # Spring이 30초에 끊으므로 그 전에 끝낸다.
     question_answer_timeout_s: float = Field(default=28, gt=0)
+    # 대기와 재시도를 포함한 역량 추출 전체 시간. Spring은 125초를 기다린다.
+    competency_timeout_s: float = Field(default=120, gt=0)
 
 
 def load_settings() -> Settings:

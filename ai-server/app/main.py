@@ -46,7 +46,7 @@ def create_app(
     # 라우터가 직접 쓰는 곳(#107 서류 분석)이 있어 앱 상태에도 둔다.
     app.state.llm_runner = llm_runner
     app.state.rubrics = rubrics
-    app.state.competency_extractor = CompetencyExtractor(llm_runner, rubrics)
+    app.state.competency_extractor = CompetencyExtractor(llm_runner, rubrics, settings.competency_timeout_s)
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     app.state.scoring_service = ScoringService(rubrics)
     register_error_handlers(app)

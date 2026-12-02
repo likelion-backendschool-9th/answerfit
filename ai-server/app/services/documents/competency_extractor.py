@@ -1,5 +1,6 @@
 """채용 공고에서 직무역량·핵심가치를 뽑고 인용을 원문과 대조한다."""
 
+import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -28,11 +29,20 @@ _MAX_NAME_LENGTH = 100
 
 
 class CompetencyExtractor:
-    def __init__(self, runner: LLMRunner, rubrics: RubricRegistry) -> None:
+    def __init__(self, runner: LLMRunner, rubrics: RubricRegistry, timeout_s: float) -> None:
         self._runner = runner
         self._rubrics = rubrics
+        self._timeout_s = timeout_s
 
     async def extract(self, request: CompetencyExtractionRequest) -> CompetencyExtractionResponse:
+        try:
+            async with asyncio.timeout(self._timeout_s):
+                return await self._extract(request)
+        except TimeoutError as exc:
+            logger.warning("competency_timeout requestId=%s", request.request_id)
+            raise AppError(ErrorCode.LLM_TIMEOUT, "역량 추출 시간이 초과되었다") from exc
+
+    async def _extract(self, request: CompetencyExtractionRequest) -> CompetencyExtractionResponse:
         bundle = self._rubrics.get(InterviewType.PERSONALITY, request.company_type)
         texts = {document.document_id: document.text for document in request.documents}
         if len(texts) != len(request.documents):
