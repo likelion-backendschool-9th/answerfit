@@ -30,6 +30,7 @@ from tests.fakes import INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_setting
 EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "<임베딩 모델 ID>")
 EXAMPLES = Path(__file__).parents[2] / "docs" / "api-examples"
 IS_UPDATE = os.environ.get("UPDATE_API_EXAMPLES") == "1"
+AUDIO_TYPE = "video/webm;codecs=vp8,opus"
 ROUTERS = (documents, speech, embeddings, experience, cs, personality, questions, scoring)
 ENDPOINTS = {
     route.path.removeprefix("/"): route.endpoint  # pyright: ignore[reportAttributeAccessIssue]
@@ -77,7 +78,12 @@ def run_case(case: Case, rubric_dir: Path, monkeypatch: pytest.MonkeyPatch) -> d
     monkeypatch.setattr(main_module, "AzureSpeechClient", lambda _, *args: AzureSpeechClient(http_client, *args))
     monkeypatch.setattr(main_module, "EmbeddingClient", _embedding_client(http_client))
     client = TestClient(main_module.create_app(make_settings(), TASK_MODELS, EMBEDDING, rubric_dir))
-    response = client.post(f"/internal/v1/{case.path}", json=case.request, headers={"X-Internal-Token": INTERNAL_TOKEN})
+    headers = {"X-Internal-Token": INTERNAL_TOKEN}
+    if case.audio is None:
+        response = client.post(f"/internal/v1/{case.path}", json=case.request, headers=headers)
+    else:
+        headers["Content-Type"] = AUDIO_TYPE
+        response = client.post(f"/internal/v1/{case.path}", params=case.request, content=case.audio, headers=headers)
     assert response.status_code == case.status, response.text
     assert llm.calls == len(case.llm)
     if response.headers["content-type"] == "audio/mpeg":
@@ -104,13 +110,11 @@ def examples(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, tup
 
 
 def document_of(case: Case, response: dict[str, Any]) -> str:
-    data = {
-        "method": "POST",
-        "path": f"/internal/v1/{case.path}",
-        "request": case.request,
-        "status": case.status,
-        "response": response,
-    }
+    data: dict[str, Any] = {"method": "POST", "path": f"/internal/v1/{case.path}", "request": case.request}
+    if case.audio is not None:
+        query = data.pop("request")
+        data |= {"query": query, "contentType": AUDIO_TYPE, "body": "<녹음 파일 바이너리>"}
+    data |= {"status": case.status, "response": response}
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -138,7 +142,7 @@ def dump(model: type[BaseModel], data: dict[str, Any]) -> dict[str, Any]:
 def test_examples_have_only_schema_fields(examples: dict[str, tuple[Case, dict[str, Any]]]) -> None:
     for name, (case, response) in examples.items():
         hints = get_type_hints(ENDPOINTS[case.path])
-        if case.status == 200:
+        if case.status == 200 and case.audio is None:
             assert dump(hints["body"], case.request) == case.request, name
         if case.status != 200:
             assert dump(ErrorResponse, response) == response, name

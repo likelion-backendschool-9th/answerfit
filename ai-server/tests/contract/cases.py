@@ -29,13 +29,17 @@ CS_MODEL_ANSWER = "B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용�
 
 @dataclass(frozen=True)
 class Case:
-    """name은 예시 파일 경로, llm은 LLM이 차례로 돌려줄 JSON이다."""
+    """name은 예시 파일 경로, llm은 LLM이 차례로 돌려줄 JSON이다.
+
+    audio가 있으면 본문으로 녹음 파일을 보내고 request는 주소의 쿼리가 된다.
+    """
 
     name: str
     path: str
     request: dict[str, Any]
     llm: tuple[dict[str, Any], ...] = ()
     status: int = 200
+    audio: bytes | None = None
 
 
 def private(**fields: Any) -> dict[str, Any]:
@@ -78,6 +82,13 @@ def transcription(_: Responses) -> Case:
             "locale": "ko-KR",
             "phraseHints": ["B+Tree", "카디널리티"],
         },
+    )
+
+
+def uploaded_transcription(_: Responses) -> Case:
+    """Spring이 저장한 녹화를 본문으로 보낸다. 형식은 Content-Type 헤더로 알린다."""
+    return Case(
+        "transcriptions/upload", "transcriptions/upload", {"requestId": REQUEST_ID, "locale": "ko-KR"}, audio=b"AUDIO"
     )
 
 
@@ -669,6 +680,7 @@ def error_document(responses: Responses) -> Case:
 CASES = (
     competency_extraction,
     transcription,
+    uploaded_transcription,
     speech_synthesis,
     embeddings,
     question_answer,
