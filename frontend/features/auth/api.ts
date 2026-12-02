@@ -51,6 +51,7 @@ export async function loginWithSocial(provider: SocialProvider, next: unknown): 
 
 const SOCIAL_COOKIE = "social-login";
 const NOTICE_COOKIE = "login-notice";
+const LINK_NOTICE_COOKIE = "social-link-notice";
 // http로 여는 로컬·테스트 서버만 secure를 끈다. 환경을 모르면 운영으로 본다
 const cookieBase = () => ({ httpOnly: true, sameSite: "lax" as const, secure: !isSwitchable() });
 
@@ -76,9 +77,9 @@ export async function startSocialLink(provider: SocialProvider) {
   return startSocialLogin(provider, "/my/settings", session.email);
 }
 
-export type SocialLoginResult = { ok: true; next: string } | { ok: false; error: SocialLoginError; next: string };
+export type SocialLoginResult = { ok: true; next: string } | { ok: false; error: SocialLoginError; next: string; link?: true };
 
-/** 콜백에서 부른다. 실패하면 로그인 화면이 보일 안내를 쿠키로 남긴다 */
+/** 콜백에서 부른다. 실패 안내는 로그인·계정 연결을 시작한 화면에 남긴다. */
 export async function finishSocialLogin(provider: SocialProvider, params: URLSearchParams): Promise<SocialLoginResult> {
   const jar = await cookies();
   const path = socialCallbackPath(provider);
@@ -86,9 +87,15 @@ export async function finishSocialLogin(provider: SocialProvider, params: URLSea
   const callback = readSocialCallback(params, jar.get(SOCIAL_COOKIE)?.value);
   jar.delete({ name: SOCIAL_COOKIE, path });
   // 정지 사유처럼 백엔드가 쓴 문장이나 제공자 이름이 들어간 문장은 주소에 넣지 않고 짧은 쿠키로 넘긴다
-  const fail = (error: SocialLoginError, message = socialLoginMessage(error, provider)): SocialLoginResult => {
-    if (message) jar.set(NOTICE_COOKIE, encodeNotice(error, message), { ...cookieBase(), path: "/login", maxAge: 60 });
-    return { ok: false, error, next: callback.next };
+  const linking = Boolean(saved?.linkEmail);
+  const fail = (error: SocialLoginError, message?: string): SocialLoginResult => {
+    const detail = message ?? (linking
+      ? error === "CANCELLED" ? "계정 연결을 취소했어요." : "계정을 연결하지 못했어요. 다시 시도해 주세요."
+      : socialLoginMessage(error, provider));
+    if (detail) jar.set(linking ? LINK_NOTICE_COOKIE : NOTICE_COOKIE, encodeNotice(error, detail), {
+      ...cookieBase(), path: linking ? "/my/settings" : "/login", maxAge: 60,
+    });
+    return { ok: false, error, next: linking ? "/my/settings" : callback.next, ...(linking ? { link: true } : {}) };
   };
   if (!callback.ok) return fail(callback.error);
   try {
@@ -113,6 +120,13 @@ export async function finishSocialLogin(provider: SocialProvider, params: URLSea
 export async function socialLoginNotice(error: unknown): Promise<string | undefined> {
   if (!isSocialLoginError(error)) return undefined;
   return noticeFor(error, (await cookies()).get(NOTICE_COOKIE)?.value);
+}
+
+/** 계정 연결 실패는 로그인 안내와 분리해 설정 화면에서 표시한다. */
+export async function socialLinkNotice(error: unknown): Promise<string | undefined> {
+  if (!isSocialLoginError(error)) return undefined;
+  const saved = (await cookies()).get(LINK_NOTICE_COOKIE)?.value;
+  return saved ? noticeFor(error, saved) : undefined;
 }
 
 export async function isEmailTaken(email: string): Promise<boolean> {

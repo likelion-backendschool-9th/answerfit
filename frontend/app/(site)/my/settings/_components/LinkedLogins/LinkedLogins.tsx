@@ -8,8 +8,8 @@ import type { LinkedLogin } from "@/features/member/types";
 import { SettingsCard } from "../SettingsCard/SettingsCard";
 import styles from "./LinkedLogins.module.css";
 
-export function LinkedLogins({ links }: { links: LinkedLogin[] }) {
-  const [error, setError] = useState<string>();
+export function LinkedLogins({ links, initialError }: { links: LinkedLogin[]; initialError?: string }) {
+  const [error, setError] = useState<string | undefined>(initialError);
   const [pending, startTransition] = useTransition();
   const change = (provider: LinkedLogin["provider"], linked: boolean) =>
     startTransition(async () => {
