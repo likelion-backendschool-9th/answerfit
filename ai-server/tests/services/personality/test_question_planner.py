@@ -119,6 +119,14 @@ def test_exclusion_is_ignored_when_short() -> None:
     assert len(body["questions"]) == 5
 
 
+def test_unseen_questions_are_used_before_seen_ones() -> None:
+    excluded = [item["bankQuestionId"] for item in BANK[:10]]
+    body = ok(coreValues=[], excludedBankQuestionIds=excluded)
+    picked = [question["bankQuestionId"] for question in body["questions"]]
+    assert len(picked) == 5
+    assert {310, 311} <= set(picked)
+
+
 def test_short_bank_is_422() -> None:
     response = post(coreValues=[], bankCandidates=BANK[:4])
     assert (response.status_code, response.json()["code"]) == (422, "QUESTION_GENERATION_FAILED")
