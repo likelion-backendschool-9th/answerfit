@@ -1,6 +1,8 @@
 /** 한국어를 읽는 데 걸리는 시간 어림값 */
 const MS_PER_CHARACTER = 130;
 const MIN_MS = 3000;
+/** 서버 음성이 이 시간 안에 재생을 시작하지 않으면 브라우저 음성으로 넘어간다 */
+export const SERVER_SPEECH_WAIT_MS = 4000;
 
 /** 면접 질문을 읽은 서버 음성 주소 */
 export const questionSpeechUrl = (interviewId: string, questionId: string) =>
@@ -21,9 +23,13 @@ export function speak(text: string, onEnd: () => void, audioUrl?: string) {
   const fallback = () => {
     if (done) return;
     done = true;
+    clearTimeout(waiting);
     audio.pause();
     stopBrowser = speakWithBrowser(text, onEnd);
   };
+  // 음성 생성이 늦거나 연결이 멈춰 onerror가 오지 않아도 오래 침묵하지 않는다
+  const waiting = setTimeout(fallback, SERVER_SPEECH_WAIT_MS);
+  audio.onplaying = () => clearTimeout(waiting);
   audio.onended = () => {
     if (done) return;
     done = true;
@@ -34,6 +40,7 @@ export function speak(text: string, onEnd: () => void, audioUrl?: string) {
   audio.play().catch(fallback);
   return () => {
     done = true;
+    clearTimeout(waiting);
     audio.pause();
     stopBrowser?.();
   };
