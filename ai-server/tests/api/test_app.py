@@ -112,3 +112,12 @@ def test_llm_runner_is_shared_on_app_state() -> None:
     # 서류 분석(#107)처럼 라우터가 앱 상태의 runner를 직접 쓴다.
     app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
     assert isinstance(app.state.llm_runner, LLMRunner)
+
+
+def test_every_api_module_has_router_and_install() -> None:
+    # 모듈을 더하면 main.py와 router.py를 고치지 않아도 붙으므로, 두 이름을 빠뜨리면 여기서 알린다.
+    modules = v1.api_modules()
+    assert modules
+    for module in modules:
+        assert isinstance(module.router, APIRouter), module.__name__
+        assert callable(module.install), module.__name__

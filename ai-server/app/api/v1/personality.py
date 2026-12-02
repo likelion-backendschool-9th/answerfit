@@ -1,7 +1,8 @@
 """인성 면접."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, FastAPI, Request
 
+from app.api.deps import Deps
 from app.schemas.personality import (
     PersonalityQuestionSetRequest,
     PersonalityQuestionSetResponse,
@@ -15,6 +16,17 @@ from app.services.personality.thread_evaluator import PersonalityThreadEvaluator
 from app.services.personality.turn_checker import PersonalityTurnChecker
 
 router = APIRouter(prefix="/personality")
+
+
+def install(app: FastAPI, deps: Deps) -> None:
+    settings = deps.settings
+    app.state.personality_question_planner = QuestionPlanner(deps.rubrics)
+    app.state.personality_turn_checker = PersonalityTurnChecker(
+        deps.llm_runner, deps.rubrics, settings.max_probes_per_main, settings.max_stt_retries
+    )
+    app.state.personality_thread_evaluator = PersonalityThreadEvaluator(
+        deps.llm_runner, deps.rubrics, settings.thread_evaluation_timeout_s
+    )
 
 
 @router.post("/question-sets")
