@@ -6,7 +6,7 @@ import { PATHS } from "@/app/_lib/paths";
 import { Button } from "@/components/ui/Button/Button";
 import { finishInterviewAction, submitAnswerAction } from "@/features/interview/actions";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
-import { discardRecordings } from "@/features/interview/recordings";
+import { discardRecordings, recordingUrl } from "@/features/interview/recordings";
 import { initRoom, roomReducer, type Phase } from "@/features/interview/room";
 import { MODE_LABEL, TYPE_LABEL } from "@/features/interview/setup";
 import { speak } from "@/features/interview/speech";
@@ -15,7 +15,6 @@ import { useCamera } from "@/features/interview/useCamera";
 import { useMicLevels } from "@/features/interview/useMicLevels";
 import { useRecorder } from "@/features/interview/useRecorder";
 import { cn } from "@/lib/cn";
-import { AnalyzingCard } from "../AnalyzingCard/AnalyzingCard";
 import { LEVEL_BARS } from "../AnswerMeter/AnswerMeter";
 import { DeviceChips } from "../DeviceChips/DeviceChips";
 import { PauseDialog } from "../PauseDialog/PauseDialog";
@@ -35,7 +34,11 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
   const { status, stream } = useCamera();
   const recording = phase === "answering" && !paused;
   const levels = useMicLevels(stream, LEVEL_BARS, recording);
-  useRecorder({ stream, interviewId: interview.id, questionId: question.id, state: recorderState(phase, paused) });
+  const [savedId, setSavedId] = useState<string>();
+  useRecorder({ stream, interviewId: interview.id, questionId: question.id, state: recorderState(phase, paused), onSaved: setSavedId });
+  const analyzing = phase === "analyzing";
+  // 녹화는 답변이 끝난 조금 뒤에 저장된다
+  const replay = analyzing && savedId === question.id ? recordingUrl(interview.id, question.id) : null;
 
   useEffect(() => {
     const timer = setInterval(() => dispatch({ type: "tick" }), 1000);
@@ -80,14 +83,15 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
     router.replace(PATHS.home);
   }
 
-  const statusLabel = paused || phase === "analyzing" || phase === "choosing" ? "녹화 일시 중지" : phase === "answering" ? (stream ? "녹화 중" : "녹화 안 함") : "질문 듣는 중";
+  const statusLabel = analyzing ? "답변 분석 중" : paused || phase === "choosing" ? "녹화 일시 중지" : phase === "answering" ? (stream ? "녹화 중" : "녹화 안 함") : "질문 듣는 중";
   const dotStyle = recording && stream ? styles.red : phase === "listening" && !paused ? styles.gray : styles.yellow;
 
   return (
     <div className={styles.room}>
-      <CameraStage stream={stream} dimmed={phase === "choosing" || phase === "analyzing"} className={styles.stage} />
+      <CameraStage stream={stream} dimmed={phase === "choosing"} className={styles.stage} />
+      {replay && <video key={replay} className={styles.replay} src={replay} autoPlay loop muted playsInline aria-label="내 답변 영상" />}
       <div className={styles.status}>
-        <p className={styles.chip}>
+        <p className={styles.chip} role={analyzing ? "status" : undefined}>
           <span className={cn(styles.dot, dotStyle)} /> {statusLabel}
         </p>
         <p className={styles.chip}>
@@ -95,10 +99,9 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
         </p>
       </div>
       <DeviceChips status={status} gazeReady={gazeReady} />
-      <div className={styles.panel} inert={phase === "analyzing" || phase === "finished"}>
+      <div className={styles.panel} inert={analyzing || phase === "finished"}>
         <RoomPanel state={state} levels={levels} dispatch={dispatch} />
       </div>
-      {phase === "analyzing" && <AnalyzingCard />}
       {finishError && (
         <div className={styles.failed} role="alert">
           <p>{finishError}</p>

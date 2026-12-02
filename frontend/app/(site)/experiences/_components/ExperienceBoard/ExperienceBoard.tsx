@@ -39,26 +39,53 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
   const [items, setItems] = useState(loaded ?? []);
   // 상세 화면에서 저장하고 돌아오면 서버가 새 목록을 준다
   const [source, setSource] = useState(loaded);
-  if (loaded !== source) {
-    setSource(loaded);
-    setItems(loaded ?? []);
-  }
   const [filter, setFilter] = useState(NO_FILTER);
   const [rowHeight, setRowHeight] = useState<RowHeight>("one");
   const [status, setStatus] = useState<Record<string, CellStatus>>({});
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [removeIds, setRemoveIds] = useState<string[]>([]);
   /** 제목을 정하기 전이라 저장하지 않은 임시 행 */
   const [drafts, setDrafts] = useState<string[]>([]);
   const [pasting, setPasting] = useState(false);
+  if (loaded !== source) {
+    setSource(loaded);
+    setItems(loaded ?? []);
+    setSelectedIds(new Set());
+  }
   const loading = loaded === null;
   const shown = filterExperiences(items, filter);
+  const selectableIds = new Set(shown.filter((item) => !drafts.includes(item.id)).map((item) => item.id));
+  const visibleSelection = new Set([...selectableIds].filter((id) => selectedIds.has(id)));
   const custom = customKeywords(items);
   const filtered = filter.type !== null || filter.keyword !== "" || filter.query.trim() !== "";
   // 건수와 상태 표시줄은 저장 전 임시 행을 세지 않는다
   const saved = items.filter((item) => !drafts.includes(item.id));
   const dropDraft = (expId: string) => setDrafts((current) => current.filter((id) => id !== expId));
+
+  function changeFilter(next: ExperienceFilter) {
+    setFilter(next);
+    setSelectedIds(new Set());
+  }
+
+  function selectOne(id: string, checked: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function discardRemoved(ids: string[]) {
+    const removed = new Set(ids);
+    setItems((list) => list.filter(({ id }) => !removed.has(id)));
+    setDrafts((list) => list.filter((id) => !removed.has(id)));
+    setSelectedIds((current) => new Set([...current].filter((id) => !removed.has(id))));
+    setRemoveIds((current) => current.filter((id) => !removed.has(id)));
+    setStatus((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !removed.has(key.split(":", 1)[0]))));
+  }
 
   function setCell(key: string, value: CellStatus | null) {
     setStatus((current) => {
@@ -134,7 +161,7 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
     setItems((list) => [...list, row]);
     setDrafts((current) => [...current, row.id]);
     // 새 행이 필터에 가려지지 않게 조건을 푼다
-    setFilter(NO_FILTER);
+    if (filtered) changeFilter(NO_FILTER);
     setFocus({ key: row.id, expId: row.id, column: "title", edit: true });
   }
 
@@ -204,13 +231,13 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
           <FilterChips
             label="활동 구분"
             chips={[
-              { label: "전체", count: saved.length, current: filter.type === null, onSelect: () => setFilter({ ...filter, type: null }) },
-              ...ACTIVITY_TYPES.map((type) => ({ label: ACTIVITY_LABEL[type], count: saved.filter((item) => item.type === type).length, current: filter.type === type, onSelect: () => setFilter({ ...filter, type }) })),
+              { label: "전체", count: saved.length, current: filter.type === null, onSelect: () => changeFilter({ ...filter, type: null }) },
+              ...ACTIVITY_TYPES.map((type) => ({ label: ACTIVITY_LABEL[type], count: saved.filter((item) => item.type === type).length, current: filter.type === type, onSelect: () => changeFilter({ ...filter, type }) })),
             ]}
           />
           <div className={styles.tools}>
-            <SelectField label="키워드" value={filter.keyword} options={{ "": "모든 키워드" }} groups={{ ...KEYWORD_GROUPS, ...(custom.length > 0 && { "내 키워드": custom }) }} onChange={(event) => setFilter({ ...filter, keyword: event.target.value })} />
-            <SearchField label="제목·내용 검색" size="sm" className={styles.search} value={filter.query} onChange={(event) => setFilter({ ...filter, query: event.target.value })} />
+            <SelectField label="키워드" value={filter.keyword} options={{ "": "모든 키워드" }} groups={{ ...KEYWORD_GROUPS, ...(custom.length > 0 && { "내 키워드": custom }) }} onChange={(event) => changeFilter({ ...filter, keyword: event.target.value })} />
+            <SearchField label="제목·내용 검색" size="sm" className={styles.search} value={filter.query} onChange={(event) => changeFilter({ ...filter, query: event.target.value })} />
             <div className={styles.segments} role="radiogroup" aria-label="행 높이">
               <span className={styles.segmentsLabel} aria-hidden="true">
                 행 높이
@@ -221,6 +248,11 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
                 </button>
               ))}
             </div>
+            <Button variant="outline" className={cn(styles.button, styles.bulkDelete)} disabled={visibleSelection.size === 0}
+              onClick={() => setRemoveIds([...visibleSelection])}>
+              <Icon name="trash" size={16} />
+              {visibleSelection.size > 0 ? `선택 삭제 (${visibleSelection.size})` : "선택 삭제"}
+            </Button>
           </div>
         </div>
 
@@ -247,11 +279,15 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
                 )
               }
               onChange={change}
+              selection={{
+                selectableIds, selectedIds: visibleSelection, onSelect: selectOne,
+                onSelectAll: (checked) => setSelectedIds(checked ? selectableIds : new Set()),
+              }}
               onRetry={retry}
               onOpen={setOpenId}
               onAddStory={addStory}
               onDuplicate={duplicate}
-              onRemove={setRemoveId}
+              onRemove={(id) => setRemoveIds([id])}
               onAdd={add}
             />
           </div>
@@ -288,13 +324,9 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
       />
       <PasteImport open={pasting} onClose={() => setPasting(false)} onImported={(rows) => setItems((list) => [...list, ...rows])} />
       <RemoveDialog
-        id={removeId}
-        draft={removeId !== null && drafts.includes(removeId)}
-        onClose={() => setRemoveId(null)}
-        onRemoved={(id) => {
-          setItems((list) => list.filter((item) => item.id !== id));
-          dropDraft(id);
-        }}
+        ids={removeIds}
+        onClose={() => setRemoveIds([])}
+        onRemoved={discardRemoved}
       />
     </>
   );

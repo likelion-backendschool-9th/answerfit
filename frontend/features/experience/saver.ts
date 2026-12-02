@@ -76,3 +76,15 @@ export function removeExperience(expId: string): Promise<Result> {
     return id === null ? {} : removeExperienceAction(id);
   });
 }
+
+/** 경험마다 저장이 끝난 뒤 삭제하고, 개별 실패가 다른 경험의 삭제를 막지 않게 한다. */
+export async function removeExperiences(ids: readonly string[]) {
+  const removed: string[] = [];
+  const errors: string[] = [];
+  for (const id of new Set(ids)) {
+    const result = await removeExperience(id).catch(() => ({ error: "삭제하지 못했어요. 다시 시도해 주세요." }));
+    if (result.error) errors.push(result.error);
+    else removed.push(id);
+  }
+  return { removed, errors };
+}

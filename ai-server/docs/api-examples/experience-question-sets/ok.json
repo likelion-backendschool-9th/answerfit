@@ -1,0 +1,122 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/experience/question-sets",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "questionCount": 3,
+    "documents": [
+      {
+        "documentId": 11,
+        "docType": "COVER_LETTER",
+        "text": "주문 조회 API 응답 시간을 3초에서 0.4초로 줄였습니다. 배포를 자동화해 배포 시간을 30분에서 5분으로 줄였습니다. 코드 리뷰 규칙을 제안해 팀에 정착시켰습니다."
+      },
+      {
+        "documentId": 12,
+        "docType": "JOB_DESCRIPTION",
+        "text": "일 1천만 건 이상의 트래픽을 처리하는 백엔드를 만듭니다. 우리는 고객에서 출발합니다."
+      }
+    ],
+    "competencies": [
+      {
+        "competencyId": 31,
+        "name": "대용량 트래픽 처리",
+        "description": "공고에 적힌 내용",
+        "evidence": "일 1천만 건 이상의 트래픽을 처리하는 백엔드를 만듭니다"
+      }
+    ],
+    "experiences": [
+      {
+        "experienceId": 7,
+        "title": "주문 API 성능 개선",
+        "activityType": "PROJECT",
+        "organizationName": "캡스톤 팀",
+        "myPosition": "백엔드",
+        "details": [
+          {
+            "keyword": [
+              "JPA"
+            ],
+            "content": "조회 성능 개선",
+            "performance": "3초에서 0.4초"
+          }
+        ]
+      }
+    ]
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "questions": [
+      {
+        "order": 1,
+        "text": "주문 조회가 느려진 원인을 어떻게 찾으셨나요?",
+        "targetUnitIds": [
+          "U2"
+        ],
+        "targetCriteriaIds": [
+          "U2-C1",
+          "U2-C2",
+          "U2-C3",
+          "U2-C4"
+        ],
+        "competencyId": 31,
+        "sourceDocumentId": 11,
+        "sourceQuote": "주문 조회 API 응답 시간을 3초에서 0.4초로 줄였습니다",
+        "experienceRef": "주문 API",
+        "claimType": "TECHNICAL",
+        "intent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+        "hint": "문제를 알아챈 지표, 원인을 확인한 방법, 효과를 순서대로 말해 보세요."
+      },
+      {
+        "order": 2,
+        "text": "배포 자동화 도구를 고를 때 무엇을 비교하셨나요?",
+        "targetUnitIds": [
+          "U1"
+        ],
+        "targetCriteriaIds": [
+          "U1-C1",
+          "U1-C2"
+        ],
+        "competencyId": null,
+        "sourceDocumentId": 11,
+        "sourceQuote": "배포를 자동화해 배포 시간을 30분에서 5분으로 줄였습니다",
+        "experienceRef": "배포 자동화",
+        "claimType": "TECHNICAL",
+        "intent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+        "hint": "문제를 알아챈 지표, 원인을 확인한 방법, 효과를 순서대로 말해 보세요."
+      },
+      {
+        "order": 3,
+        "text": "코드 리뷰 규칙을 제안했던 상황을 말씀해 주세요.",
+        "targetUnitIds": [
+          "U4"
+        ],
+        "targetCriteriaIds": [
+          "U4-C1",
+          "U4-C2"
+        ],
+        "competencyId": null,
+        "sourceDocumentId": 11,
+        "sourceQuote": "코드 리뷰 규칙을 제안해 팀에 정착시켰습니다",
+        "experienceRef": "코드 리뷰",
+        "claimType": "COLLABORATION",
+        "intent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+        "hint": "문제를 알아챈 지표, 원인을 확인한 방법, 효과를 순서대로 말해 보세요."
+      }
+    ],
+    "warnings": [],
+    "attempts": 1,
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "exp_question_generation",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}

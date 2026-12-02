@@ -1,9 +1,19 @@
-import type { DocumentGroup, InterviewMode, InterviewSetup, InterviewType } from "./types";
+import { addDays } from "@/lib/calendar";
+import type { CompanyType, DocumentGroup, InterviewMode, InterviewSetup, InterviewType } from "./types";
 
 export const COUNTS = [3, 4, 5, 6, 7, 8];
+export const COMPANY_LABEL: Record<CompanyType, string> = { public: "공기업", private: "사기업" };
 export const MODE_LABEL: Record<InterviewMode, string> = { practice: "연습 모드", real: "실전 모드" };
 export const TYPE_LABEL: Record<InterviewType, string> = { experience: "경험 면접", cs: "CS 면접", personality: "인성 · 컬쳐핏 면접", pt: "PT 면접" };
 export const KEEP_DAYS = 30;
+/** 영상을 보관할 수 있는 가장 긴 기간(일) */
+export const KEEP_MAX_DAYS = 50;
+
+export const lastKeepDate = (today: string) => addDays(today, KEEP_MAX_DAYS);
+
+/** 보관 날짜로 쓸 수 있는 면접일만 남긴다. 지났거나 너무 먼 날은 비운다 */
+export const keepDateOf = (interviewDate: string | null, today: string) =>
+  interviewDate && interviewDate >= today && interviewDate <= lastKeepDate(today) ? interviewDate : null;
 
 /** 자소서·직무기술서로 질문을 만드는 유형 */
 export const needsDocuments = (type: InterviewType) => type === "experience" || type === "personality";
@@ -25,12 +35,14 @@ export function isDate(value: string) {
 
 /** 화면과 서버가 함께 쓰는 검사. 문제가 없으면 undefined */
 export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today: string): string | undefined {
+  if (!setup.company || !Object.hasOwn(COMPANY_LABEL, setup.company)) return "공기업과 사기업 중에서 골라 주세요.";
   if (!Object.hasOwn(MODE_LABEL, setup.mode)) return "진행 방식을 골라 주세요.";
   if (!Object.hasOwn(TYPE_LABEL, setup.type)) return "면접 유형을 골라 주세요.";
   if (!COUNTS.includes(setup.count)) return "질문 수를 3~8개 중에서 골라 주세요.";
   if (setup.deleteAfter !== null) {
     if (!isDate(setup.deleteAfter)) return "영상 보관 날짜가 올바르지 않아요.";
     if (setup.deleteAfter < today) return "영상 보관 날짜는 오늘부터 고를 수 있어요.";
+    if (setup.deleteAfter > lastKeepDate(today)) return `영상은 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`;
   }
   if (!needsDocuments(setup.type)) return undefined;
   const group = groups.find(({ id }) => id === setup.groupId);
@@ -52,14 +64,13 @@ export function initialSetup(groups: DocumentGroup[], params: Params, today: str
   const usable = groups.filter(({ error }) => !error);
   const group = usable.find(({ id }) => id === params.group) ?? usable[0] ?? null;
   const count = Number(params.count);
-  const date = group?.interviewDate ?? null;
   return {
+    company: params.company === "public" || params.company === "private" ? params.company : null,
     mode: params.mode === "real" ? "real" : "practice",
     type: typeof params.type === "string" && Object.hasOwn(TYPE_LABEL, params.type) ? (params.type as InterviewType) : "experience",
     count: COUNTS.includes(count) ? count : 5,
     groupId: group?.id ?? null,
-    // 지난 면접일은 보관 날짜로 쓸 수 없다
-    deleteAfter: date && date >= today ? date : null,
+    deleteAfter: keepDateOf(group?.interviewDate ?? null, today),
   };
 }
 
