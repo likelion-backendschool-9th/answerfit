@@ -62,6 +62,8 @@ class InterviewSttIntegrationTest {
     private static final String INTERVIEWS = "/api/v1/interviews";
     // WebM(EBML) 파일 서명으로 시작한다.
     private static final byte[] WEBM = {0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 1, 2, 3, 4};
+    // RIFF....WAVE로 시작하는 WAV 머리말
+    private static final byte[] WAV = "RIFF\0\0\0\0WAVEfmt ".getBytes(StandardCharsets.US_ASCII);
     private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
     private static final AtomicReference<Function<Call, Reply>> REPLY = new AtomicReference<>();
     private static final HttpServer AI = createProvider();
@@ -105,6 +107,48 @@ class InterviewSttIntegrationTest {
         member = users.findOrSignUp(new SocialSignupCommand(SocialProvider.KAKAO, label, label + "@example.com", true,
                 "회원" + label.substring(0, 8).replace("-", ""))).id();
         bank();
+    }
+
+    @Test
+    void 답변_음성이_있으면_영상_대신_키워드_힌트와_보내고_다_쓰면_지운다() throws Exception {
+        String id = create();
+        long question = firstQuestion(id);
+        uploadVideo(id, question);
+        uploadAudio(id, question, WAV).andExpect(status().isOk());
+        String key = question(question).getAudioKey();
+        assertThat(key).endsWith(".wav");
+
+        answer(id, question, "{\"seconds\":40}").andExpect(status().isOk());
+
+        Call stt = CALLS.getFirst();
+        assertThat(stt.contentType()).startsWith("audio/wav");
+        assertThat(stt.body()).isEqualTo(WAV);
+        // 기록한 주소는 풀어 쓴 값이다. 보낼 때는 + 를 %2B로 바꿔 보낸다.
+        assertThat(stt.query()).contains("phraseHints=B+Tree");
+        assertThat(question(question).getAnswerText()).isEqualTo("B+Tree로 정렬됩니다.");
+        assertThat(question(question).getAudioKey()).isNull();
+        assertThat(STORAGE.resolve(key)).doesNotExist();
+        // 답한 질문에는 다시 올릴 수 없다.
+        uploadAudio(id, question, WAV).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 답변_음성은_일시_오류면_남기고_형식이_다르면_받지_않는다() throws Exception {
+        String id = create();
+        long question = firstQuestion(id);
+        uploadAudio(id, question, WEBM).andExpect(status().isBadRequest());
+        uploadAudio(id, question, WAV).andExpect(status().isOk());
+        String first = question(question).getAudioKey();
+        // 다시 올리면 바꾸고 예전 파일은 지운다.
+        uploadAudio(id, question, WAV).andExpect(status().isOk());
+        String second = question(question).getAudioKey();
+        assertThat(second).isNotEqualTo(first);
+        assertThat(STORAGE.resolve(first)).doesNotExist();
+
+        REPLY.set(call -> new Reply(503, "{\"code\":\"STT_FAILED\"}"));
+        answer(id, question, "{\"seconds\":40}").andExpect(status().isBadGateway());
+        assertThat(question(question).getAudioKey()).isEqualTo(second);
+        assertThat(STORAGE.resolve(second)).exists();
     }
 
     @Test
@@ -207,6 +251,11 @@ class InterviewSttIntegrationTest {
                 .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JSON.readTree(response).at("/data/id").asString();
+    }
+
+    private ResultActions uploadAudio(String id, long question, byte[] audio) throws Exception {
+        return call(multipart(HttpMethod.PUT, INTERVIEWS + "/" + id + "/questions/" + question + "/audio")
+                .file(new MockMultipartFile("audio", "answer.wav", "audio/wav", audio)));
     }
 
     private void uploadVideo(String id, long question) throws Exception {

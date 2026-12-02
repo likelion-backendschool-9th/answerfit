@@ -96,7 +96,10 @@ def transcription(_: Responses) -> Case:
 def uploaded_transcription(_: Responses) -> Case:
     """Spring이 저장한 녹화를 본문으로 보낸다. 형식은 Content-Type 헤더로 알린다."""
     return Case(
-        "transcriptions/upload", "transcriptions/upload", {"requestId": REQUEST_ID, "locale": "ko-KR"}, audio=b"AUDIO"
+        "transcriptions/upload",
+        "transcriptions/upload",
+        {"requestId": REQUEST_ID, "locale": "ko-KR", "phraseHints": ["B+Tree", "카디널리티"]},
+        audio=b"AUDIO",
     )
 
 

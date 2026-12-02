@@ -195,6 +195,21 @@ def test_transcription_from_uploaded_audio(caplog: pytest.LogCaptureFixture) -> 
     assert "답변 원문" not in caplog.text
 
 
+def test_uploaded_audio_sends_phrase_hints() -> None:
+    sent: list[httpx2.Request] = []
+
+    def capture(request: httpx2.Request) -> Any:
+        sent.append(request)
+        return handle(request)
+
+    response = upload(make_client(capture), b"AUDIO", path=f"{UPLOAD}&phraseHints=B%2BTree&phraseHints=카디널리티")
+    assert response.json()["phraseHintsApplied"] is True
+    assert '"phrases": ["B+Tree", "카디널리티"]' in sent[-1].content.decode()
+    for hints in ("&phraseHints=" + "가" * 51, "&phraseHints="):
+        rejected = upload(make_client(), b"AUDIO", path=UPLOAD + hints)
+        assert (rejected.status_code, rejected.json()["code"]) == (400, "INVALID_INPUT")
+
+
 def test_uploaded_audio_limits() -> None:
     client = make_client()
     client.app.state.settings = client.app.state.settings.model_copy(update={"audio_max_bytes": 4})  # pyright: ignore[reportAttributeAccessIssue]

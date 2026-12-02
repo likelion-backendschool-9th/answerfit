@@ -71,6 +71,7 @@ class InterviewProgressIntegrationTest {
     @Autowired private EntityManager em;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.likelion.answerfit.experience.application.port.in.ExperienceUseCase experiences;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
     private TransactionTemplate tx;
@@ -254,6 +255,24 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 경험_면접은_경험_정리의_경험을_함께_보낸다() throws Exception {
+        long group = documents(member);
+        experiences.create(member, new com.likelion.answerfit.experience.application.port.in.ExperienceCommand(
+                "주문 조회 개선", com.likelion.answerfit.experience.domain.model.ActivityType.PROJECT, null, null, "부트캠프",
+                "백엔드", List.of(new com.likelion.answerfit.experience.application.port.in.ExperienceCommand.Detail(
+                        null, List.of("성능"), "N+1을 fetch join으로 바꿨습니다.", "응답 3초에서 0.4초"))), null);
+
+        create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\""
+                + group + "\"}");
+
+        JsonNode sent = CALLS.getFirst().body().at("/experiences/0");
+        assertThat(sent.path("title").asString()).isEqualTo("주문 조회 개선");
+        assertThat(sent.path("activityType").asString()).isEqualTo("PROJECT");
+        assertThat(sent.at("/details/0/keyword/0").asString()).isEqualTo("성능");
+        assertThat(sent.at("/details/0/performance").asString()).isEqualTo("응답 3초에서 0.4초");
+    }
+
+    @Test
     void 남의_서류_그룹으로는_경험_면접을_만들_수_없다() throws Exception {
         long group = documents(member());
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
@@ -348,6 +367,9 @@ class InterviewProgressIntegrationTest {
             }
             return ids;
         });
+    }
+
+    @Test
     void 질문_음성을_만들고_같은_문장은_저장한_음성을_다시_쓴다() throws Exception {
         // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
         jdbc.update("delete from question_speeches");
