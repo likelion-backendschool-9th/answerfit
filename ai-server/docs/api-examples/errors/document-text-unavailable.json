@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/competency-extractions",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "documents": [
+      {
+        "documentId": 12,
+        "docType": "JOB_DESCRIPTION",
+        "text": ""
+      }
+    ],
+    "maxJobSkills": 8,
+    "maxCoreValues": 5
+  },
+  "status": 422,
+  "response": {
+    "code": "DOCUMENT_TEXT_UNAVAILABLE",
+    "message": "텍스트가 없는 서류가 있다",
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
+  }
+}

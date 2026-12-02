@@ -1,0 +1,50 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/cs/turn-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "mainQuestion": {
+      "questionId": 201,
+      "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+      "category": "데이터베이스",
+      "modelAnswer": "B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용이 늘고 카디널리티가 낮으면 효과가 작습니다.",
+      "keywords": [
+        "B+Tree",
+        "정렬",
+        "O(log N)",
+        "쓰기 비용",
+        "카디널리티"
+      ],
+      "modelAnswerEmbedding": {
+        "model": "<임베딩 모델 ID>",
+        "vector": [
+          0.6,
+          0.8
+        ]
+      }
+    },
+    "currentTurn": {
+      "questionId": 201,
+      "kind": "MAIN",
+      "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+      "answerText": "잘 모르겠습니다"
+    },
+    "previousTurns": [],
+    "followUpCount": 0,
+    "supplementUsed": false,
+    "sttRetryCount": 0
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "precheck": "EVASIVE",
+    "judgment": null,
+    "similarity": null,
+    "branch": null,
+    "recommendedAction": "NEXT_MAIN",
+    "followUp": null,
+    "warnings": [],
+    "llm": null
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/section-scores",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "interviewType": "CS",
+    "rubricVersion": "private-v4-2026-12-01/private-cs-v4-2026-12-01",
+    "threads": [
+      {
+        "mainQuestionId": 201,
+        "status": "DONE",
+        "zeroReason": null,
+        "units": [
+          {
+            "unitId": "U1",
+            "points": 70.0
+          },
+          {
+            "unitId": "U2",
+            "points": 85.0
+          },
+          {
+            "unitId": "U3",
+            "points": 77.5
+          },
+          {
+            "unitId": "U4",
+            "points": null
+          }
+        ],
+        "basicScore": 70.0,
+        "totalScore": 75.25
+      },
+      {
+        "mainQuestionId": 202,
+        "status": "DONE",
+        "zeroReason": "EVASIVE",
+        "units": [
+          {
+            "unitId": "U1",
+            "points": 0.0
+          },
+          {
+            "unitId": "U2",
+            "points": 0.0
+          },
+          {
+            "unitId": "U3",
+            "points": 0.0
+          },
+          {
+            "unitId": "U4",
+            "points": 0.0
+          }
+        ],
+        "basicScore": 0.0,
+        "totalScore": 0.0
+      }
+    ]
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "status": "DONE",
+    "sectionTotal": 32.77,
+    "sectionJob": 32.38,
+    "sectionBasic": 35.0,
+    "partial": false,
+    "avgAnswerScore": 37.63,
+    "units": [
+      {
+        "unitId": "U1",
+        "points": 35.0,
+        "threadCount": 2
+      },
+      {
+        "unitId": "U2",
+        "points": 42.5,
+        "threadCount": 2
+      },
+      {
+        "unitId": "U3",
+        "points": 38.75,
+        "threadCount": 2
+      },
+      {
+        "unitId": "U4",
+        "points": 0.0,
+        "threadCount": 1
+      }
+    ],
+    "coverage": {
+      "measuredUnits": [
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "unmeasuredUnits": []
+    }
+  }
+}

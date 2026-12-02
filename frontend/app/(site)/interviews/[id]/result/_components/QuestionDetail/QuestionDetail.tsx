@@ -82,7 +82,7 @@ export function QuestionDetail({ interviewId, items, item, liked: initialLiked, 
                   </span>
                 </span>
                 <span className={styles.followScore}>
-                  <strong>{followUp.score}</strong> / 100
+                  <strong>{followUp.score ?? "–"}</strong> / 100
                 </span>
                 <span className={styles.followLink}>
                   꼬리 질문 보기 <Icon name="chevron" size={16} />

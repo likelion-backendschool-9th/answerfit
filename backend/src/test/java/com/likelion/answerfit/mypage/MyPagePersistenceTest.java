@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(properties = "spring.datasource.url=jdbc:h2:mem:mypage;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Sql("/sql/evaluation-h2.sql")
+@Sql("/sql/answer-evaluation-h2.sql")
 @Import({MyPagePersistenceAdapter.class, DocumentGroupPersistenceAdapter.class, InterviewResultPersistenceAdapter.class})
 class MyPagePersistenceTest {
     @Autowired EntityManager em;
@@ -128,8 +128,8 @@ class MyPagePersistenceTest {
         first.complete((short)90, (short)70, (short)80, "실제 피드백", List.of("학습키워드"), "실제 팁", "시선 미측정",
             List.of("누락"), List.of("포함"), "test", "v1");
         em.flush();
-        assertThat(results.get(1, session.getId()).orElseThrow().state()).isEqualTo("analyzing");
-        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isEqualTo(50);
+        assertThat(results.get(1, session.getId()).orElseThrow().state()).isEqualTo("done");
+        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isEqualTo(100);
         var second = new AnswerEvaluation(follow); em.persist(second); second.start();
         second.complete((short)70, (short)70, (short)70, "꼬리 피드백", List.of(), "팁", "미측정", List.of(), List.of(), "test", "v1");
         em.flush(); em.clear();
@@ -145,6 +145,69 @@ class MyPagePersistenceTest {
         assertThat(results.rename(2, session.getId(), "남의 제목")).isFalse();
         assertThat(results.rename(1, session.getId(), "새 제목")).isTrue();
         assertThat(results.get(1, session.getId()).orElseThrow().result().title()).isEqualTo("새 제목");
+    }
+    @Test
+    void 완료회차는_실패하거나_없는_평가도_결과와_진행률을_반환한다() {
+        var session = session(1, true);
+        var failed = InterviewQuestion.createGenerated(session, InterviewType.CS, (short) 1, "실패 질문", "의도", "힌트", null);
+        var missing = InterviewQuestion.createGenerated(session, InterviewType.CS, (short) 2, "평가 없는 질문", "의도", "힌트", null);
+        em.persist(failed);
+        em.persist(missing);
+        failed.recordAnswer("남겨둔 답변", null, null, (short) 90, null);
+        var evaluation = new AnswerEvaluation(failed);
+        em.persist(evaluation);
+        evaluation.start();
+        evaluation.fail("비공개 제공자 오류");
+        em.flush();
+        em.clear();
+        var view = results.get(1, session.getId()).orElseThrow();
+        assertThat(view.state()).isEqualTo("done");
+        assertThat(view.result().items()).hasSize(2);
+        assertThat(view.result().items()).allSatisfy(item -> {
+            assertThat(item.score()).isNull();
+            assertThat(item.accuracy()).isNull();
+            assertThat(item.comment()).isEqualTo("평가하지 못했어요.");
+            assertThat(item.keywords()).isEmpty();
+        });
+        assertThat(view.result().items().getFirst().transcript()).isEqualTo("남겨둔 답변");
+        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isEqualTo(100);
+        assertThat(results.get(2, session.getId())).isEmpty();
+    }
+    @Test
+    void 완료됐어도_질문이_없는_회차는_빈_결과로_보내지_않는다() {
+        var session = session(1, true);
+        em.flush();
+        assertThat(results.get(1, session.getId())).isEmpty();
+        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isEqualTo(100);
+    }
+    @Test
+    void 분석중인_회차는_평가가_실패해도_완료로_만들지_않는다() {
+        var session = session(1, false);
+        session.startAnalyzing();
+        var question = InterviewQuestion.createGenerated(session, InterviewType.CS, (short) 1, "질문", "의도", "힌트", null);
+        em.persist(question);
+        var evaluation = new AnswerEvaluation(question);
+        em.persist(evaluation);
+        evaluation.start();
+        evaluation.fail("비공개 오류");
+        em.flush();
+        assertThat(results.get(1, session.getId()).orElseThrow().state()).isEqualTo("analyzing");
+        assertThat(results.progress(1, session.getId()).orElseThrow().percent()).isLessThan(100);
+    }
+    @Test
+    void 최신평가의_DONE_상태여도_점수가_null인_결과를_반환한다() {
+        var session = session(1, true);
+        var question = InterviewQuestion.createGenerated(session, InterviewType.CS, (short) 1, "질문", "의도", "힌트", null);
+        em.persist(question);
+        var evaluation = new AnswerEvaluation(question);
+        em.persist(evaluation);
+        evaluation.start();
+        evaluation.complete(null, null, null, "점수 없는 판정", List.of(), "", "", List.of(), List.of(), "test", "v1");
+        em.flush();
+        var item = results.get(1, session.getId()).orElseThrow().result().items().getFirst();
+        assertThat(item.score()).isNull();
+        assertThat(item.accuracy()).isNull();
+        assertThat(item.comment()).isEqualTo("점수 없는 판정");
     }
     @Test
     void 내질문은_카테고리ID를_유지하고_반려일을_승인일로_표시하지_않는다() {

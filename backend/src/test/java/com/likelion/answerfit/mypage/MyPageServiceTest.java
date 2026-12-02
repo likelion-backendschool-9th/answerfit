@@ -28,7 +28,7 @@ class MyPageServiceTest {
     @Test
     void 정지회원은_데이터를_조회하지_않는다() {
         when(members.getMe(1L)).thenReturn(new MemberView(1L, "a@b.com", "사용자", Role.USER,
-                UserStatus.SUSPENDED, "사유", null));
+                UserStatus.SUSPENDED, "사유", null, null));
         assertThatThrownBy(() -> service.records(1)).isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SUSPENDED);
         verifyNoInteractions(data);
