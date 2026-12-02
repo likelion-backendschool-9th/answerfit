@@ -146,4 +146,16 @@ class MyPagePersistenceTest {
         assertThat(results.rename(1, session.getId(), "새 제목")).isTrue();
         assertThat(results.get(1, session.getId()).orElseThrow().result().title()).isEqualTo("새 제목");
     }
+    @Test
+    void 내질문은_카테고리ID를_유지하고_반려일을_승인일로_표시하지_않는다() {
+        var category=Category.builder().major(QuestionMajor.CS).name("DB").build(); em.persist(category);
+        var rejected=Question.createByUser(QuestionMajor.CS,category,"반려된 내 질문",1L);em.persist(rejected);rejected.reject(99L);
+        em.flush();em.clear();
+        var json=tools.jackson.databind.json.JsonMapper.builder().build().valueToTree(data.questions(1,false).getFirst());
+        assertThat(json.path("categoryId").asText()).isEqualTo(category.getId().toString());
+        assertThat(json.path("approvedOn").isNull()).isTrue();
+        assertThat(json.path("reviewedOn").asText()).isNotEmpty();
+        assertThat(data.questions(2,false)).isEmpty();
+    }
+
 }
