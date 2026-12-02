@@ -40,7 +40,7 @@ export async function changePasswordAction(input: PasswordInput): Promise<SaveRe
 }
 
 export async function setLinkAction(provider: string, linked: boolean): Promise<SaveResult> {
-  if (provider !== "github" && provider !== "kakao") return { ok: false, message: "지원하지 않는 로그인 방식이에요." };
+  if (provider !== "kakao" && provider !== "google" && provider !== "github") return { ok: false, message: "지원하지 않는 로그인 방식이에요." };
   try {
     await setLink(provider, linked);
   } catch (error) {

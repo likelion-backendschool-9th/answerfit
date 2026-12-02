@@ -1,0 +1,58 @@
+"""경험 면접."""
+
+from fastapi import APIRouter, FastAPI, Request
+
+from app.api.deps import Deps
+from app.schemas.experience import (
+    ExperienceThreadRequest,
+    QuestionSetRequest,
+    QuestionSetResponse,
+    TurnCheckResponse,
+)
+from app.schemas.threads import ThreadEvaluationResponse, TurnCheckRequest
+from app.services.experience.question_generator import QuestionGenerator
+from app.services.experience.question_validator import QuestionLimits
+from app.services.experience.thread_evaluator import ExperienceThreadEvaluator
+from app.services.experience.turn_checker import TurnChecker
+
+router = APIRouter(prefix="/experience")
+
+
+def install(app: FastAPI, deps: Deps) -> None:
+    settings = deps.settings
+    limits = QuestionLimits(
+        document_max_chars=settings.exp_document_max_chars,
+        question_max_chars=settings.exp_question_max_chars,
+        quote_min_chars=settings.exp_quote_min_chars,
+        duplicate_jaccard=settings.exp_duplicate_jaccard,
+        questions_per_experience=settings.exp_questions_per_experience,
+        extra_candidates=settings.exp_extra_candidates,
+        max_regenerations=settings.exp_max_regenerations,
+    )
+    app.state.question_generator = QuestionGenerator(
+        deps.llm_runner, deps.rubrics, limits, settings.exp_question_set_timeout_s
+    )
+    app.state.turn_checker = TurnChecker(
+        deps.llm_runner, deps.rubrics, settings.max_probes_per_main, settings.max_stt_retries
+    )
+    app.state.thread_evaluator = ExperienceThreadEvaluator(
+        deps.llm_runner, deps.rubrics, settings.thread_evaluation_timeout_s
+    )
+
+
+@router.post("/question-sets")
+async def generate_questions(body: QuestionSetRequest, request: Request) -> QuestionSetResponse:
+    service: QuestionGenerator = request.app.state.question_generator
+    return await service.generate(body)
+
+
+@router.post("/turn-checks")
+async def check_turn(body: TurnCheckRequest, request: Request) -> TurnCheckResponse:
+    service: TurnChecker = request.app.state.turn_checker
+    return await service.check(body)
+
+
+@router.post("/thread-evaluations")
+async def evaluate_thread(body: ExperienceThreadRequest, request: Request) -> ThreadEvaluationResponse:
+    service: ExperienceThreadEvaluator = request.app.state.thread_evaluator
+    return await service.evaluate(body)

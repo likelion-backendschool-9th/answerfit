@@ -13,6 +13,9 @@
 | [#46](https://github.com/likelion-backendschool-9th/answerfit/issues/46) | 구글·GitHub 소셜 로그인 | [social-login.md](social-login.md) |
 | [#51](https://github.com/likelion-backendschool-9th/answerfit/issues/51) | user·auth를 헥사고날 구조로 옮기기 | 이 문서의 [구조](#구조) |
 | [#55](https://github.com/likelion-backendschool-9th/answerfit/issues/55) | 회원 탈퇴 | [withdrawal.md](withdrawal.md) |
+| [#61](https://github.com/likelion-backendschool-9th/answerfit/issues/61) | 프로필·비밀번호 변경 | [profile.md](profile.md) |
+| [#63](https://github.com/likelion-backendschool-9th/answerfit/issues/63) | 이메일 로그인 | [local-login.md](local-login.md) |
+| [#69](https://github.com/likelion-backendschool-9th/answerfit/issues/69) | 임시 관리자 로그인 (운영 배포 전 삭제) | [dev-admin-login.md](dev-admin-login.md) |
 
 ## 정한 것
 
@@ -38,6 +41,10 @@
 - 탈퇴는 soft delete다. 회원 행을 남겨 다른 도메인이 `user_id`로 가리키는 기록이 깨지지 않게 하고, 이메일·닉네임은 알아볼 수 없는 값으로 바꾸고 비밀번호 해시와 프로필 사진은 지운다. 개인정보는 탈퇴하면 바로 파기하는 것이 원칙이기 때문이다. (#55, 2026-11-30)
 - 탈퇴하면 소셜 연결을 지워 같은 소셜 계정·이메일로 바로 다시 가입할 수 있게 한다. 다시 가입하면 새 회원이다. (#55, 2026-11-30)
 - 기본 보안 체인은 JWT 서명만 믿지 않고, 요청마다 토큰의 회원이 탈퇴하지 않았는지 `user`의 in 포트(`MemberUseCase.findActiveMember`)로 확인한다(`ActiveMemberJwtAuthenticationConverter`). 탈퇴해도 발급한 토큰은 만료(14일)까지 남기 때문이다. 문제은행·관리자 체인은 원래 같은 확인을 한다. (#55, 2026-12-01)
+- 소셜 전용 회원은 비밀번호가 없고, 계정 설정에서도 비밀번호를 만들지 않는다. 프로필에 `hasPassword`를 내려 화면이 비밀번호 폼을 숨기고, 백엔드는 변경 요청을 `PASSWORD_NOT_SET`으로 거절한다. (#61, 2026-11-30)
+- 프로필 사진 검사·저장은 이메일 가입과 프로필 수정이 같은 규칙(`ProfilePhotoStore`)을 쓴다. 사진을 바꾸면 예전 사진을 지운다. (#61, 2026-11-30)
+- 이메일 로그인이 실패하면 이유(없는 이메일, 틀린 비밀번호, 소셜 전용 회원, 탈퇴 회원)와 관계없이 같은 `LOGIN_FAILED`(401)로 답한다. 어떤 이메일이 가입돼 있는지 알 수 없게 하기 위해서다. 정지 회원은 비밀번호가 맞을 때만 `SUSPENDED`로 알린다. (#63, 2026-12-01)
+- 이메일 로그인도 소셜 로그인처럼 `auth`가 `user`의 in 포트(`LocalMemberUseCase`)로 회원을 확인하고 토큰은 `auth`가 발급한다. 정지 회원 거절은 두 로그인이 같은 규칙(`SuspendedMembers`)을 쓴다. (#63, 2026-12-01)
 
 ## 구조
 
@@ -46,20 +53,23 @@ user/
 ├── domain/model         User, SocialAccount, Role, UserStatus, SocialProvider, Nickname
 ├── application
 │   ├── port/in          MemberUseCase(내 정보, 다른 도메인의 회원 확인), SignupUseCase(이메일 가입·이메일·닉네임 확인),
-│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), WithdrawUseCase(탈퇴), MemberView(밖으로 넘기는 읽기 전용 회원)
+│   │                    SocialMemberUseCase(소셜 계정으로 찾기·가입), WithdrawUseCase(탈퇴), MemberView(밖으로 넘기는 읽기 전용 회원),
+│   │                    ProfileUseCase(계정 설정: 프로필 조회·수정, 비밀번호 변경), LocalMemberUseCase(이메일·비밀번호 확인)
 │   ├── port/out         UserPort, SocialAccountPort, ProfileImagePort, PasswordHashPort
-│   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션), WithdrawService
+│   ├── service          MemberService, SignupService, SocialMemberService(재시도) → SocialMemberWriter(트랜잭션), WithdrawService,
+│   │                    ProfileService, ProfilePhotoStore(가입·프로필 공통 사진 검사), LocalMemberService
 │   └── exception        DuplicateUserException
 └── adapter
-    ├── in/web           MemberController, LocalSignupController, NicknameAvailabilityController
+    ├── in/web           MemberController, ProfileController, LocalSignupController, NicknameAvailabilityController
     └── out              persistence(UserJpaEntity…, JPA 저장소), security(BCrypt)
 
 auth/
 ├── domain/model         SocialUserInfo
 ├── application
-│   ├── port/in          SocialLoginUseCase
+│   ├── port/in          SocialLoginUseCase, LocalLoginUseCase
 │   ├── port/out         SocialUserInfoPort(제공자), AccessTokenPort(토큰 발급)
-│   └── service          SocialLoginService → user의 SocialMemberUseCase(MemberView를 받음)
+│   └── service          SocialLoginService → user의 SocialMemberUseCase(MemberView를 받음),
+│                        LocalLoginService → user의 LocalMemberUseCase, SuspendedMembers(정지 회원 거절)
 └── adapter
     ├── in/web           AuthController
     └── out              social(카카오·구글·GitHub), token(JWT 발급, JwtConfig)
@@ -77,4 +87,5 @@ auth/
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
 - [ ] 탈퇴 회원의 서류·경험·질문·면접 기록을 지울지, 언제 지울지 (각 도메인)
 - [ ] 계정 설정의 소셜 계정 연결·해제
+- [ ] **운영 배포 전 임시 관리자 로그인(#69) 삭제.** 누구나 관리자가 된다. 첫 관리자를 정하는 운영 방식(예: DB에서 직접 지정)도 그때 정한다
 - [ ] application 계층이 `global`의 `CustomException`·`ErrorCode`(HTTP 상태 포함)에 의존한다. `global`을 정리할 때 도메인 예외와 HTTP 변환을 나눌지 같이 본다. (#51 리뷰)

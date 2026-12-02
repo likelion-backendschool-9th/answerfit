@@ -1,0 +1,53 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/experience/question-sets",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "questionCount": 9,
+    "documents": [
+      {
+        "documentId": 11,
+        "docType": "COVER_LETTER",
+        "text": "주문 조회 API 응답 시간을 3초에서 0.4초로 줄였습니다. 배포를 자동화해 배포 시간을 30분에서 5분으로 줄였습니다. 코드 리뷰 규칙을 제안해 팀에 정착시켰습니다."
+      },
+      {
+        "documentId": 12,
+        "docType": "JOB_DESCRIPTION",
+        "text": "일 1천만 건 이상의 트래픽을 처리하는 백엔드를 만듭니다. 우리는 고객에서 출발합니다."
+      }
+    ],
+    "competencies": [
+      {
+        "competencyId": 31,
+        "name": "대용량 트래픽 처리",
+        "description": "공고에 적힌 내용",
+        "evidence": "일 1천만 건 이상의 트래픽을 처리하는 백엔드를 만듭니다"
+      }
+    ],
+    "experiences": [
+      {
+        "experienceId": 7,
+        "title": "주문 API 성능 개선",
+        "activityType": "PROJECT",
+        "organizationName": "캡스톤 팀",
+        "myPosition": "백엔드",
+        "details": [
+          {
+            "keyword": [
+              "JPA"
+            ],
+            "content": "조회 성능 개선",
+            "performance": "3초에서 0.4초"
+          }
+        ]
+      }
+    ]
+  },
+  "status": 400,
+  "response": {
+    "code": "INVALID_INPUT",
+    "message": "body.questionCount: less_than_equal",
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
+  }
+}
