@@ -41,9 +41,8 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             evaluate(thread.get(), client);
             return true;
         }
-        var section = jobs.nextSection();
-        section.ifPresent(claim -> score(claim, client));
-        return section.isPresent();
+        // 섹션 점수가 일시 오류로 실패하면 이번 주기를 끝낸다. 바로 다시 고르면 AI 서버가 내려간 동안 쉬지 않고 부른다.
+        return jobs.nextSection().map(claim -> score(claim, client)).orElse(false);
     }
 
     private void evaluate(ThreadClaim claim, EvaluationClient client) {
@@ -67,16 +66,20 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
         }
     }
 
-    private void score(SectionClaim claim, EvaluationClient client) {
+    /** 기록했거나 회차를 실패로 바꿨으면 true, 일시 오류로 다음 주기에 다시 할 일이면 false */
+    private boolean score(SectionClaim claim, EvaluationClient client) {
         if (claim.input() == null) {
             jobs.recordSection(claim, null);
-            return;
+            return true;
         }
         try {
             jobs.recordSection(claim, client.scoreSection(claim.input()));
+            return true;
         } catch (EvaluationFailure failure) {
-            // 섹션 점수는 LLM을 쓰지 않아 같은 요청이 다시 실패한다. 일시 오류는 다음 실행에서 다시 시도한다.
-            if (!failure.retryable()) jobs.failSession(claim.sessionId());
+            // 섹션 점수는 LLM을 쓰지 않아 잘못된 요청은 다시 보내도 실패한다.
+            if (failure.retryable()) return false;
+            jobs.failSession(claim.sessionId());
+            return true;
         }
     }
 
@@ -85,7 +88,7 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
         if (members.getMe(memberId).isSuspended()) throw new CustomException(ErrorCode.SUSPENDED);
         switch (jobs.retry(memberId, sessionId)) {
             case NOT_OWNED -> throw new CustomException(ErrorCode.FORBIDDEN);
-            case NOT_FAILED -> throw new CustomException(ErrorCode.INVALID_INPUT, "분석에 실패한 면접만 다시 분석할 수 있어요.");
+            case NOT_FAILED -> throw new CustomException(ErrorCode.INTERVIEW_STATE_CONFLICT, "분석에 실패한 면접만 다시 분석할 수 있어요.");
             case RETRIED -> { }
         }
     }
