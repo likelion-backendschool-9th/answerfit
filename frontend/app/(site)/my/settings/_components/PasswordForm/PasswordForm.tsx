@@ -31,7 +31,7 @@ export function PasswordForm() {
   }
 
   return (
-    <SettingsCard title="비밀번호 변경" description="소셜 로그인으로만 가입했다면 비밀번호를 새로 만들 수 있어요.">
+    <SettingsCard title="비밀번호 변경">
       <form
         className={styles.form}
         noValidate

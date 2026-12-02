@@ -1,0 +1,60 @@
+"""네트워크 없이 쓰는 가짜 클라이언트와 테스트용 설정."""
+
+from collections.abc import Iterable
+
+from pydantic import SecretStr
+
+from app.clients.llm.base import LLMResult
+from app.core.providers import EmbeddingProvider, EmbeddingSpec, LLMProvider, LLMTask, ModelSpec
+from app.core.settings import Settings
+from app.domain.schema_builder import StrictSchema
+
+INTERNAL_TOKEN = "test-token"
+SCHEMA: StrictSchema = {
+    "name": "sample",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["evidence"],
+        "properties": {"evidence": {"type": "string"}},
+    },
+}
+TASK_MODELS = {task: ModelSpec(LLMProvider.OPENAI, "fake-model", "low", 800, 8) for task in LLMTask}
+EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "fake-embedding")
+
+
+def make_settings(openai_api_key: str = "sk-openai", anthropic_api_key: str = "sk-anthropic") -> Settings:
+    return Settings(
+        internal_token=SecretStr(INTERNAL_TOKEN),
+        llm_max_concurrency=2,
+        openai_api_key=SecretStr(openai_api_key),
+        anthropic_api_key=SecretStr(anthropic_api_key),
+        azure_speech_key=SecretStr("azure-key"),
+        azure_speech_region="koreacentral",
+        azure_tts_voices="ko-KR-SunHiNeural, ko-KR-InJoonNeural",
+        tts_timeout_s=3,
+        embedding_timeout_s=5,
+    )
+
+
+class FakeLLMClient:
+    """정해 둔 결과를 순서대로 돌려준다. 예외를 넣으면 던진다."""
+
+    def __init__(self, outcomes: Iterable[LLMResult | Exception]) -> None:
+        self._outcomes = iter(outcomes)
+        self.calls = 0
+        self.prompts: list[tuple[str, str]] = []
+        self.schemas: list[StrictSchema] = []
+
+    async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult:
+        self.calls += 1
+        self.prompts.append((system, user))
+        self.schemas.append(schema)
+        outcome = next(self._outcomes)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    async def aclose(self) -> None:
+        return None

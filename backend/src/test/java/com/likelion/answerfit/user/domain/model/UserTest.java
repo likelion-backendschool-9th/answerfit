@@ -3,6 +3,8 @@ package com.likelion.answerfit.user.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.Test;
 
 class UserTest {
@@ -41,6 +43,37 @@ class UserTest {
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(user.getSuspendedReason()).isNull();
         assertThatThrownBy(user::activate).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 기간_정지는_풀리는_날_00시부터_정지가_아니고_다시_정지할_수_있다() {
+        LocalDate today = LocalDate.of(2026, 12, 1);
+        User user = User.createSocial("jiwoo@kakao.com", "지우");
+
+        user.suspend("광고 반복 등록", today.plusDays(7), today);
+        assertThat(user.isSuspendedOn(today)).isTrue();
+        assertThat(user.isSuspendedOn(today.plusDays(6))).isTrue();
+        assertThat(user.isSuspendedOn(today.plusDays(7))).isFalse();
+        assertThat(user.statusOn(today.plusDays(7))).isEqualTo(UserStatus.ACTIVE);
+        assertThatThrownBy(() -> user.suspend("다시", null, today)).isInstanceOf(IllegalStateException.class);
+
+        user.suspend("다시 광고", null, today.plusDays(8));
+        assertThat(user.getSuspendedUntil()).isNull();
+        assertThat(user.isSuspendedOn(today.plusYears(10))).isTrue();
+    }
+
+    @Test
+    void 풀리는_날은_오늘보다_뒤여야_하고_해제하면_해제_시각을_남긴다() {
+        LocalDate today = LocalDate.of(2026, 12, 1);
+        User user = User.createSocial("jiwoo@kakao.com", "지우");
+
+        assertThatThrownBy(() -> user.suspend("사유", today, today)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> user.suspend(" ", null, today)).isInstanceOf(IllegalArgumentException.class);
+
+        user.suspend("사유", today.plusDays(1), today);
+        user.activate();
+        assertThat(user.getSuspendedUntil()).isNull();
+        assertThat(user.getSuspensionReleasedAt()).isNotNull();
     }
 
     @Test

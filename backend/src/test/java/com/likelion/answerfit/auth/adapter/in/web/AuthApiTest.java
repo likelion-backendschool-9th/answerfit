@@ -19,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.likelion.answerfit.auth.adapter.out.token.JwtConfig;
+import com.likelion.answerfit.auth.application.port.in.LocalLoginUseCase;
 import com.likelion.answerfit.auth.application.port.in.SocialLoginCommand;
 import com.likelion.answerfit.auth.application.port.in.SocialLoginUseCase;
 import com.likelion.answerfit.global.config.SecurityConfig;
@@ -29,6 +30,7 @@ import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.adapter.in.web.MemberController;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 import com.likelion.answerfit.user.application.port.in.MemberView;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 import com.likelion.answerfit.user.application.port.in.WithdrawUseCase;
 import com.likelion.answerfit.user.domain.model.Role;
 import com.likelion.answerfit.user.domain.model.SocialProvider;
@@ -48,10 +50,16 @@ class AuthApiTest {
     private SocialLoginUseCase socialLoginUseCase;
 
     @MockitoBean
+    private LocalLoginUseCase localLoginUseCase;
+
+    @MockitoBean
     private MemberUseCase memberUseCase;
 
     @MockitoBean
     private WithdrawUseCase withdrawUseCase;
+
+    @MockitoBean
+    private UsageUseCase usageUseCase;
 
     @MockitoBean
     private QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
@@ -143,7 +151,7 @@ class AuthApiTest {
 
     @Test
     void 로그인한_회원은_자기_정보를_받는다() throws Exception {
-        when(memberUseCase.getMe(7L)).thenReturn(new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, UserStatus.ACTIVE, null, null));
+        when(memberUseCase.getMe(7L)).thenReturn(new MemberView(7L, "jiwoo@kakao.com", "지우", Role.USER, UserStatus.ACTIVE, null, null, null));
 
         mvc.perform(get("/api/v1/members/me").with(jwt().jwt(token -> token.subject("7"))))
                 .andExpect(status().isOk())
@@ -160,6 +168,22 @@ class AuthApiTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.UNAUTHORIZED.getCode()));
+    }
+
+    @Test
+    void 이메일_로그인은_토큰_없이_부를_수_있고_실패는_401_실패_형식이다() throws Exception {
+        when(localLoginUseCase.login("jiwoo@example.com", "password1")).thenReturn("token");
+        when(localLoginUseCase.login("jiwoo@example.com", "wrong1234")).thenThrow(new CustomException(ErrorCode.LOGIN_FAILED));
+
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"jiwoo@example.com\",\"password\":\"password1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").value("token"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"jiwoo@example.com\",\"password\":\"wrong1234\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.LOGIN_FAILED.getCode()));
     }
 
     @Test
