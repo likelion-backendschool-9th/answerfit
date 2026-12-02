@@ -36,6 +36,8 @@ def create_app(
     app = FastAPI(title="AnswerFit AI Server", lifespan=lifespan, openapi_url=None)
     app.state.settings = settings
     llm_runner = LLMRunner(clients, task_models, settings.llm_max_concurrency)
+    # 라우터가 직접 쓰는 곳(#107 서류 분석)이 있어 앱 상태에도 둔다.
+    app.state.llm_runner = llm_runner
     app.state.question_answer_generator = QuestionAnswerGenerator(llm_runner, settings.question_answer_timeout_s)
     register_error_handlers(app)
     app.include_router(health.router)
