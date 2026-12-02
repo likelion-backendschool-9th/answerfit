@@ -1,0 +1,85 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/personality/turn-checks",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "mainQuestion": {
+      "questionId": 401,
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U1"
+        ],
+        "targetCriteriaIds": [
+          "U1-C1",
+          "U1-C2",
+          "U1-C3"
+        ]
+      }
+    },
+    "currentTurn": {
+      "questionId": 401,
+      "kind": "MAIN",
+      "text": "팀원과 의견이 달랐던 경험을 말씀해 주세요.",
+      "answerText": "배포 방식으로 의견이 갈렸을 때 제가 지표를 모아 비교표를 만들었습니다."
+    },
+    "previousTurns": [],
+    "followUpCount": 0,
+    "sttRetryCount": 0,
+    "askedProbeIds": [],
+    "situationalMode": false
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "precheck": "VALID",
+    "star": [
+      {
+        "element": "S_T",
+        "present": true,
+        "evidence": "배포 방식으로 의견이 갈렸을 때",
+        "evidenceFlag": null
+      },
+      {
+        "element": "A",
+        "present": true,
+        "evidence": "제가 지표를 모아 비교표를 만들었습니다",
+        "evidenceFlag": null
+      },
+      {
+        "element": "R",
+        "present": false,
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "element": "L",
+        "present": false,
+        "evidence": "",
+        "evidenceFlag": null
+      }
+    ],
+    "missingElements": [
+      "R",
+      "L"
+    ],
+    "recommendedAction": "FOLLOW_UP",
+    "followUp": {
+      "type": "PROBE",
+      "probeId": "STAR-R",
+      "targetCriterionId": null,
+      "text": "그래서 결과는 어떻게 되었나요?"
+    },
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "personality_turn_check",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-personality-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}
