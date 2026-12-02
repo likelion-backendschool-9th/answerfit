@@ -7,7 +7,7 @@ from app.prompts.base import RenderedPrompt
 from app.prompts.data import OUTPUT_RULE, data_block, data_rules
 
 PROMPT_ID = "question_answer"
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 _CS_RULES = """\
 이 답안은 다른 지원자의 답변을 채점하는 기준이 되므로 정확해야 합니다.
 
@@ -48,7 +48,8 @@ IT 기업 백엔드 신입 지원자를 위한 면접 문제은행의 모범답�
 - answer: 한국어 {max_answer_chars}자 이내. 면접에서 말로 설명할 수 있는 분량.
   - 첫 문단은 핵심을 담은 한두 문장의 요약입니다. 제목이나 목록으로 시작하지 마십시오.
   - 빈 줄을 하나 두고 본문을 쓰십시오. 문단은 빈 줄로 나누고, 나열은 "- "로 시작하는 줄로 쓰십시오.
-  - 화면이 글자를 그대로 보여 주므로 제목(#), 굵게(**), 표, 코드 블록, 링크, 이미지, HTML 태그를 쓰지 마십시오.
+  - 화면이 Markdown을 그립니다. 본문에는 굵게(**), 목록, 인라인 코드(`), 코드 블록(```), 표를 필요할 때만 쓰십시오.
+  - 제목(#), 링크, 이미지, HTML 태그는 쓰지 마십시오.
 - keywords: 3~7개, 중요한 순서. 각각 {max_keyword_chars}자 이내의 용어로 쓰고, answer에 나온 것만 쓰십시오.
 
 {OUTPUT_RULE}"""

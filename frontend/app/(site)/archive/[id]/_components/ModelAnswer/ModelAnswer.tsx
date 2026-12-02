@@ -1,4 +1,5 @@
 import { Icon } from "@/components/ui/Icon/Icon";
+import { Markdown } from "@/components/ui/Markdown/Markdown";
 import type { ArchiveQuestion, ModelAnswer as Answer } from "@/features/question/types";
 import styles from "./ModelAnswer.module.css";
 
@@ -19,7 +20,7 @@ function Content({ answer: { summary, table, body, keywords } }: { answer: Answe
   return (
     <>
       <div className={styles.summary}>
-        <p className={styles.summaryText}>{summary}</p>
+        <Markdown className={styles.summaryText}>{summary}</Markdown>
       </div>
       {table && (
         <div className={styles.scroll}>
@@ -46,7 +47,7 @@ function Content({ answer: { summary, table, body, keywords } }: { answer: Answe
           </table>
         </div>
       )}
-      {body && <p className={styles.body}>{body}</p>}
+      {body && <Markdown className={styles.body}>{body}</Markdown>}
       <h3 className={styles.keywordTitle}>핵심 키워드</h3>
       {keywords.length > 0 ? (
         <>
