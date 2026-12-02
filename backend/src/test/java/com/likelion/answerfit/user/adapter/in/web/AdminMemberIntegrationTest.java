@@ -8,7 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import com.likelion.answerfit.auth.application.port.out.AccessTokenPort;
 import com.likelion.answerfit.question.entity.Category;
@@ -49,6 +54,7 @@ class AdminMemberIntegrationTest {
     @Autowired private AccessTokenPort tokens;
     @Autowired private CategoryRepository categories;
     @Autowired private QuestionRepository questions;
+    @Autowired private NamedParameterJdbcTemplate jdbc;
 
     private User admin;
     private User local;
@@ -92,7 +98,6 @@ class AdminMemberIntegrationTest {
                 .andExpect(jsonPath("$.data[1].joinedOn").value(today))
                 .andExpect(jsonPath("$.data[1].lastSeenOn").value(today))
                 .andExpect(jsonPath("$.data[1].questions").value(1))
-                .andExpect(jsonPath("$.data[1].interviews").value(0))
                 .andExpect(jsonPath("$.data[1].suspension").isEmpty())
                 .andExpect(jsonPath("$.data[2].provider").value("kakao"));
     }
@@ -187,5 +192,40 @@ class AdminMemberIntegrationTest {
 
         mvc.perform(get("/api/v1/admin/members/summary").header("Authorization", bearer(admin)))
                 .andExpect(jsonPath("$.data.seenToday").value(1));
+    }
+
+    /** 회차 하나에 섹션 sections개를 만든다. 섹션마다 같은 회원이 연결된다 */
+    private void interview(User member, String status, Instant startedAt, boolean deleted, int sections) {
+        var keys = new org.springframework.jdbc.support.GeneratedKeyHolder();
+        jdbc.update("""
+                insert into interview_sessions (title, run_mode, company_type, status, started_at, created_at, updated_at, deleted_at)
+                values ('면접', 'REAL', 'PRIVATE', :status, :at, :at, :at, :deleted)
+                """, new org.springframework.jdbc.core.namedparam.MapSqlParameterSource(Map.of("status", status, "at", Timestamp.from(startedAt)))
+                .addValue("deleted", deleted ? Timestamp.from(startedAt) : null), keys, new String[] {"id"});
+        long sessionId = keys.getKey().longValue();
+        String[] types = {"CS", "PERSONALITY", "EXPERIENCE"};
+        for (int i = 0; i < sections; i++) {
+            jdbc.update("""
+                    insert into interview (session_id, users_id, section_order, interview_type, question_count)
+                    values (:session, :user, :order, :type, 3)
+                    """, Map.of("session", sessionId, "user", member.getId(), "order", i + 1, "type", types[i]));
+        }
+    }
+
+    @Test
+    void 면접_수는_취소_삭제를_뺀_회차_수이고_섹션이_여럿이어도_한_번이다() throws Exception {
+        Instant now = Instant.now();
+        interview(local, "COMPLETED", now, false, 2);
+        interview(local, "ANALYZING", now, false, 1);
+        interview(local, "CANCELLED", now, false, 1);
+        interview(local, "COMPLETED", now, true, 1);
+        interview(kakao, "COMPLETED", now.minus(java.time.Duration.ofDays(400)), false, 1);
+
+        mvc.perform(get("/api/v1/admin/members").header("Authorization", bearer(admin)))
+                .andExpect(jsonPath("$.data[1].interviews").value(2))
+                .andExpect(jsonPath("$.data[2].interviews").value(1))
+                .andExpect(jsonPath("$.data[0].interviews").value(0));
+        mvc.perform(get("/api/v1/admin/members/summary").header("Authorization", bearer(admin)))
+                .andExpect(jsonPath("$.data.interviewsThisMonth").value(2));
     }
 }

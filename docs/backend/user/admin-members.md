@@ -27,7 +27,7 @@
 | `provider` | 비밀번호가 있으면 `local`, 없으면 가장 먼저 연결한 소셜 제공자. 둘 다 없으면(임시 관리자) `local` |
 | `lastSeenOn` | `users.last_login_at`의 날짜. 로그인 기록이 없으면 가입일 |
 | `questions` | 지우지 않은 질문 중 그 회원이 등록한 수(`questions.author_id`) |
-| `interviews`, `interviewsThisMonth` | 면접 회차에 회원 연결이 없어 지금은 0. 연결이 생기면 `MemberActivityAdapter`만 바꾼다 |
+| `interviews`, `interviewsThisMonth` | 회원이 본 면접 회차 수. 회차(`interview_sessions`)의 섹션(`interview`)에 있는 `users_id`로 센다. 섹션이 여럿이어도 회차 하나가 1회이고, 취소(`CANCELLED`)했거나 지운 회차는 빠진다. 이번 달은 한국 시간 1일 00:00부터 시작한 회차다 (고침 #71: 처음에 회원 연결이 없다고 잘못 보고 0으로 두었음) |
 | `releasedThisWeek` | 최근 7일 안에 마지막 해제가 있었던 회원 수(`suspension_released_at`). 한 회원을 여러 번 풀어도 1이다 |
 
 ## 범위 밖
