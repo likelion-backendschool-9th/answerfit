@@ -47,7 +47,9 @@ class AppError(Exception):
 
 
 async def _request_id(request: Request) -> str | None:
-    """요청 본문의 requestId. 본문이 JSON 객체가 아니거나 값이 없으면 None이다."""
+    """요청 본문의 requestId. 본문이 JSON이 아니면(녹음 파일) 주소의 requestId를 쓴다."""
+    if value := request.query_params.get("requestId"):
+        return value
     try:
         body = json.loads(await request.body())
     except ValueError:
