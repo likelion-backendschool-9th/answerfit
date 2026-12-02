@@ -25,8 +25,13 @@ public interface InterviewStore {
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);
 
-    /** 진행 중인 본인 면접의 질문 문장 */
-    String questionText(long memberId, long sessionId, long questionId);
+    /**
+     * 진행 중인 본인 면접의 질문 문장. shared는 문제은행 문장이라 다른 회원과 음성을 나눠 써도 되는지다.
+     * 생성·꼬리질문은 회원 답변·서류에서 나온 문장이라 음성을 저장하지 않는다.
+     */
+    QuestionText questionText(long memberId, long sessionId, long questionId);
+
+    record QuestionText(String text, boolean shared) {}
 
     Optional<byte[]> speech(String speechKey);
 

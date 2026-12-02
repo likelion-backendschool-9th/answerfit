@@ -30,6 +30,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOut
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
+import com.likelion.answerfit.interview.entity.InterviewQuestionSource;
 import com.likelion.answerfit.interview.entity.InterviewSession;
 import com.likelion.answerfit.interview.entity.QuestionSpeech;
 import com.likelion.answerfit.interview.entity.InterviewType;
@@ -154,7 +155,7 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public String questionText(long memberId, long sessionId, long questionId) {
+    public QuestionText questionText(long memberId, long sessionId, long questionId) {
         return transaction.execute(status -> {
             if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
             var question = em.find(InterviewQuestion.class, questionId);
@@ -162,7 +163,7 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return question.getQuestionText();
+            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK);
         });
     }
 

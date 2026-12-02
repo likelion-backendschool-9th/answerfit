@@ -143,27 +143,30 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     @Override
     public byte[] speech(long memberId, long sessionId, long questionId) {
         checkMember(memberId);
-        return synthesize(store.questionText(memberId, sessionId, questionId));
+        var question = store.questionText(memberId, sessionId, questionId);
+        return synthesize(question.text(), question.shared());
     }
 
     @Override
     public byte[] sampleSpeech(long memberId) {
         checkMember(memberId);
-        return synthesize(SAMPLE_TEXT);
+        return synthesize(SAMPLE_TEXT, true);
     }
 
-    /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. */
-    private byte[] synthesize(String text) {
+    /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. shared인 문장만 음성을 저장해 다시 쓴다. */
+    private byte[] synthesize(String text, boolean shared) {
         String key = speechKey(voice, text);
-        var saved = store.speech(key);
-        if (saved.isPresent()) return saved.get();
+        if (shared) {
+            var saved = store.speech(key);
+            if (saved.isPresent()) return saved.get();
+        }
         InterviewAi client = ai.get();
         if (client == null) {
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "질문 음성이 아직 설정되지 않았어요.");
         }
         try {
             byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice);
-            store.saveSpeech(key, voice, audio);
+            if (shared) store.saveSpeech(key, voice, audio);
             return audio;
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
