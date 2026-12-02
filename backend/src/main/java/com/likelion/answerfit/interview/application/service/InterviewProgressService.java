@@ -1,6 +1,10 @@
 package com.likelion.answerfit.interview.application.service;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -27,19 +31,23 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private static final int MAX_TRANSCRIPT_LENGTH = 10_000;
     // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
     private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
+    // 프론트 면접 준비 화면(CheckStep)의 미리 듣기 문장과 같다.
+    static final String SAMPLE_TEXT = "안녕하세요. 면접관 목소리가 잘 들리나요?";
 
     private final InterviewStore store;
     private final Supplier<InterviewAi> ai;
     private final MemberUseCase members;
     private final BlobStoragePort files;
+    private final String voice;
     private final Clock clock;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
-            BlobStoragePort files, Clock clock) {
+            BlobStoragePort files, String voice, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
         this.files = files;
+        this.voice = voice;
         this.clock = clock;
     }
 
@@ -129,6 +137,45 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
             if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
             return null;
+        }
+    }
+
+    @Override
+    public byte[] speech(long memberId, long sessionId, long questionId) {
+        checkMember(memberId);
+        return synthesize(store.questionText(memberId, sessionId, questionId));
+    }
+
+    @Override
+    public byte[] sampleSpeech(long memberId) {
+        checkMember(memberId);
+        return synthesize(SAMPLE_TEXT);
+    }
+
+    /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. */
+    private byte[] synthesize(String text) {
+        String key = speechKey(voice, text);
+        var saved = store.speech(key);
+        if (saved.isPresent()) return saved.get();
+        InterviewAi client = ai.get();
+        if (client == null) {
+            throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "질문 음성이 아직 설정되지 않았어요.");
+        }
+        try {
+            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice);
+            store.saveSpeech(key, voice, audio);
+            return audio;
+        } catch (AiFailure failure) {
+            throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+        }
+    }
+
+    static String speechKey(String voice, String text) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest((voice + "\n" + text).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 

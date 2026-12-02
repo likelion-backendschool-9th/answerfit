@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -30,6 +31,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
+import com.likelion.answerfit.interview.entity.QuestionSpeech;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.SessionStatus;
 import com.likelion.answerfit.question.entity.Question;
@@ -149,6 +151,36 @@ public class InterviewProgressPersistence implements InterviewStore {
             return Optional.of(new InterviewView(sessionId, section.getSession().getRunMode(),
                     section.getInterviewType(), questions.stream().map(this::view).toList()));
         });
+    }
+
+    @Override
+    public String questionText(long memberId, long sessionId, long questionId) {
+        return transaction.execute(status -> {
+            if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || !question.getSession().getId().equals(sessionId)) {
+                throw new CustomException(ErrorCode.FORBIDDEN);
+            }
+            if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
+            return question.getQuestionText();
+        });
+    }
+
+    @Override
+    public Optional<byte[]> speech(String speechKey) {
+        return transaction.execute(status -> Optional.ofNullable(em.find(QuestionSpeech.class, speechKey))
+                .map(QuestionSpeech::getAudio));
+    }
+
+    @Override
+    public void saveSpeech(String speechKey, String voice, byte[] audio) {
+        try {
+            transaction.executeWithoutResult(status -> {
+                if (em.find(QuestionSpeech.class, speechKey) == null) em.persist(new QuestionSpeech(speechKey, voice, audio));
+            });
+        } catch (DataIntegrityViolationException savedByAnotherRequest) {
+            // 같은 문장을 동시에 처음 들으면 한쪽만 저장된다. 음성은 같으므로 그대로 둔다.
+        }
     }
 
     @Override

@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
+import com.likelion.answerfit.interview.entity.QuestionSpeech;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -131,6 +132,22 @@ public final class HttpInterviewAi implements InterviewAi {
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", true);
         } catch (JacksonException failure) {
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요.");
+        }
+    }
+
+    @Override
+    public byte[] synthesize(String requestId, String text, String voice) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice);
+        try {
+            byte[] audio = turns.post().uri(URI.create(base + "/internal/v1/speech-syntheses"))
+                    .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))
+                    .retrieve().body(byte[].class);
+            if (audio == null || audio.length == 0 || audio.length > QuestionSpeech.MAX_BYTES) {
+                throw new AiFailure("질문 음성을 만들지 못했어요.");
+            }
+            return audio;
+        } catch (RestClientException failure) {
+            throw new AiFailure("질문 음성을 만들지 못했어요.");
         }
     }
 
