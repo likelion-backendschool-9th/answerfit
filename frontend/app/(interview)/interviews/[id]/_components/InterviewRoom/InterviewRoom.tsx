@@ -6,7 +6,7 @@ import { PATHS } from "@/app/_lib/paths";
 import { Button } from "@/components/ui/Button/Button";
 import { finishInterviewAction, submitAnswerAction } from "@/features/interview/actions";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
-import { discardRecordings, recordingUrl, uploadRecordings } from "@/features/interview/recordings";
+import { discardRecordings, recordingUrl, uploadAnswerRecording, uploadRecordings } from "@/features/interview/recordings";
 import { initRoom, roomReducer, type Phase } from "@/features/interview/room";
 import { MODE_LABEL, TYPE_LABEL } from "@/features/interview/setup";
 import { speak } from "@/features/interview/speech";
@@ -52,6 +52,8 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
   }, [phase, paused, question]);
 
   const analyze = useEffectEvent(async (isCurrent: () => boolean) => {
+    // 업로드에 실패해도 답변은 보낸다. 녹화는 면접을 마치기 전에 다시 올린다
+    await uploadAnswerRecording(interview.id, question.id).catch(() => {});
     const result = await submitAnswerAction({ interviewId: interview.id, questionId: question.id, seconds: state.answerSeconds }).catch(() => ({
       ok: false as const,
       error: "분석하지 못했어요. 다시 시도해 주세요.",
