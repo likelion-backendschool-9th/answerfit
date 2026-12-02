@@ -15,6 +15,7 @@ from app.clients.llm.base import (
     schema_violation,
     status_error,
     timeout_error,
+    truncated_output,
 )
 from app.core.providers import ModelSpec
 from app.domain.schema_builder import StrictSchema
@@ -51,6 +52,8 @@ class AnthropicClient:
         except anthropic.APIError as exc:
             raise invalid_response_error() from exc
 
+        if response.stop_reason == "max_tokens":
+            raise truncated_output()
         if response.stop_reason != "end_turn":
             raise schema_violation(f"LLM 출력이 완성되지 않았다({response.stop_reason})")
         # thinking 블록이 앞에 올 수 있어 첫 text 블록을 찾는다.

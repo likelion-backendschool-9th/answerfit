@@ -4,7 +4,14 @@ import pytest
 
 from app.enums import CompanyType, InterviewType, NextAction, PrecheckResult
 from app.rubrics.loader import load_bundles
-from app.services.experience.probe_policy import Decision, ProbeConfig, TurnCheck, decide, probe_config
+from app.services.experience.probe_policy import (
+    Decision,
+    ProbeConfig,
+    TurnCheck,
+    decide,
+    probe_config,
+    unit_priority,
+)
 
 BUNDLE = load_bundles()[InterviewType.EXPERIENCE, CompanyType.PRIVATE]
 TARGETS = ["U1-C1", "U2-C2", "U2-C1"]
@@ -83,3 +90,7 @@ def test_rubric_drafts_are_not_used() -> None:
     cfg = probe_config(BUNDLE, 2, 1)
     assert cfg.templates == {}
     assert run(cfg=cfg) == run(cfg=cfg, hypothetical=True) == NEXT_MAIN
+
+
+def test_unknown_unit_goes_last() -> None:
+    assert [unit_priority(unit) for unit in ("U2", "U5", "U6")] == [0, 4, 5]
