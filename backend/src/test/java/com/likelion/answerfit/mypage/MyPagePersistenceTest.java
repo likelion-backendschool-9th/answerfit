@@ -209,4 +209,60 @@ class MyPagePersistenceTest {
         assertThat(item.accuracy()).isNull();
         assertThat(item.comment()).isEqualTo("점수 없는 판정");
     }
+    @Test
+    void 내질문은_카테고리ID를_유지하고_반려일을_승인일로_표시하지_않는다() {
+        var category=Category.builder().major(QuestionMajor.CS).name("DB").build(); em.persist(category);
+        var rejected=Question.createByUser(QuestionMajor.CS,category,"반려된 내 질문",1L);em.persist(rejected);rejected.reject(99L);
+        em.flush();em.clear();
+        var json=tools.jackson.databind.json.JsonMapper.builder().build().valueToTree(data.questions(1,false).getFirst());
+        assertThat(json.path("categoryId").asText()).isEqualTo(category.getId().toString());
+        assertThat(json.path("approvedOn").isNull()).isTrue();
+        assertThat(json.path("reviewedOn").asText()).isNotEmpty();
+        assertThat(data.questions(2,false)).isEmpty();
+    }
+
+    @Test
+    void 타입프로젝션은_내질문과_좋아요의_열과_개인상태를_구분한다() {
+        var category = Category.builder().major(QuestionMajor.CS).name("네트워크").build();
+        em.persist(category);
+        var question = Question.createByUser(QuestionMajor.CS, category, "프로젝션 내용", 2L);
+        em.persist(question);
+        question.approve(99L);
+        em.persist(QuestionLike.create(1L, question));
+        em.persist(QuestionLike.create(2L, question));
+        em.persist(QuestionReport.builder().question(question).reporterId(1L).reasonType(ReportReasonType.WRONG_QUESTION).build());
+        em.flush();
+        em.clear();
+        var liked = data.questions(1, true).getFirst();
+        assertThat(liked.id()).isEqualTo(question.getId().toString());
+        assertThat(liked.kind()).isEqualTo("cs");
+        assertThat(liked.category()).isEqualTo("네트워크");
+        assertThat(liked.categoryId()).isEqualTo(category.getId().toString());
+        assertThat(liked.text()).isEqualTo("프로젝션 내용");
+        assertThat(liked.likes()).isEqualTo(2);
+        assertThat(liked.liked()).isTrue();
+        assertThat(liked.mine()).isFalse();
+        assertThat(liked.reported()).isTrue();
+        assertThat(liked.status()).isEqualTo("approved");
+        assertThat(liked.createdOn()).isNotBlank();
+        assertThat(liked.approvedOn()).isEqualTo(liked.reviewedOn()).isNotBlank();
+        assertThat(data.questions(1, false)).isEmpty();
+        var own = data.questions(2, false).getFirst();
+        assertThat(own.mine()).isTrue();
+        assertThat(own.reported()).isFalse();
+        assertThat(data.questions(3, true)).isEmpty();
+    }
+    @Test
+    void 카테고리가_없는_인성질문도_프로젝션에서_null을_유지한다() {
+        var question = Question.createByAdmin(QuestionMajor.PERSONALITY, null, "인성 질문", "답변", "힌트", 99L);
+        em.persist(question);
+        em.persist(QuestionLike.create(1L, question));
+        em.flush();
+        em.clear();
+        var result = data.questions(1, true).getFirst();
+        assertThat(result.categoryId()).isNull();
+        assertThat(result.category()).isEqualTo("인성");
+        assertThat(result.kind()).isEqualTo("personality");
+        assertThat(result.likes()).isEqualTo(1);
+    }
 }
