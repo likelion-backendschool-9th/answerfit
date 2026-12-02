@@ -15,6 +15,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.application.service.InterviewProgressService;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,7 +31,7 @@ class InterviewProgressConfiguration {
 
     @Bean
     InterviewProgressUseCase interviewProgressUseCase(InterviewStore store, ObjectProvider<InterviewAi> ai,
-            MemberUseCase members) {
-        return new InterviewProgressService(store, ai::getIfAvailable, members, Clock.systemUTC());
+            MemberUseCase members, UsageUseCase usages) {
+        return new InterviewProgressService(store, ai::getIfAvailable, members, usages, Clock.systemUTC());
     }
 }

@@ -14,6 +14,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 
 public final class InterviewProgressService implements InterviewProgressUseCase {
 
@@ -26,12 +27,15 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final InterviewStore store;
     private final Supplier<InterviewAi> ai;
     private final MemberUseCase members;
+    private final UsageUseCase usages;
     private final Clock clock;
 
-    public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members, Clock clock) {
+    public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
+            UsageUseCase usages, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
+        this.usages = usages;
         this.clock = clock;
     }
 
@@ -39,6 +43,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     public long create(long memberId, Setup setup) {
         checkMember(memberId);
         validate(setup);
+        requireRemaining(memberId);
         if (setup.type() == InterviewType.CS) return store.createCs(memberId, setup);
         InterviewAi client = ai.get();
         if (client == null) {
@@ -46,9 +51,21 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
         var source = store.experienceSource(memberId, setup.groupId(), setup);
         try {
-            return store.createExperience(memberId, setup, client.generateExperienceQuestions(source));
+            var questions = client.generateExperienceQuestions(source);
+            // 질문을 만드는 동안(최대 60초) 다른 곳에서 시작한 면접도 센다.
+            requireRemaining(memberId);
+            return store.createExperience(memberId, setup, questions);
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+        }
+    }
+
+    /** 하루 이용 한도(#72). 시작하면 음성·AI 비용이 들어 화면뿐 아니라 여기서도 막는다. */
+    private void requireRemaining(long memberId) {
+        var usage = usages.getUsage(memberId);
+        if (usage.remainingToday() <= 0) {
+            throw new CustomException(ErrorCode.INTERVIEW_DAILY_LIMIT_REACHED,
+                    "오늘 볼 수 있는 면접을 모두 봤어요(하루 %d회). 내일 다시 시작해 주세요.".formatted(usage.dailyLimit()));
         }
     }
 
