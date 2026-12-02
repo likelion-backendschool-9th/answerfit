@@ -20,6 +20,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | --- | --- | --- |
 | `/competency-extractions` | [ok](competency-extractions/ok.json) | 125초(비동기 호출) |
 | `/transcriptions` | [ok](transcriptions/ok.json) | 12초 |
+| `/transcriptions/upload` | [녹음 파일 본문](transcriptions/upload.json) | 30초(파일 전송 포함) |
 | `/speech-syntheses` | [ok](speech-syntheses/ok.json) | AI 서버의 `TTS_TIMEOUT_S` + 2초 |
 | `/embeddings` | [ok](embeddings/ok.json) | AI 서버의 `EMBEDDING_TIMEOUT_S` + 2초 |
 | `/experience/question-sets` | [ok](experience-question-sets/ok.json) | 65초 |
@@ -71,6 +72,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `LLM_UPSTREAM_ERROR`, `LLM_SCHEMA_VIOLATION` | 502 | LLM 오류 | 작업 재시도 후 실패 처리 |
 | `AUDIO_FETCH_FAILED` | 502 | 녹음 파일을 받지 못함 | 주소를 다시 발급해 재시도 |
 | `STT_FAILED`, `TTS_FAILED`, `EMBEDDING_FAILED` | 502 | 외부 음성·임베딩 오류 | 재시도 |
+| `SPEECH_NOT_CONFIGURED` | 503 | AI 서버에 Azure Speech 설정이 없음 | 설정 확인. STT·TTS만 해당 |
 | `INTERNAL_ERROR` | 500 | AI 서버의 예상하지 못한 오류 | 작업 실패 처리 후 알림 |
 
 ## 아직 맞지 않는 것
