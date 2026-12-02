@@ -25,7 +25,7 @@ public interface AdminQuestionQueries {
     record QuestionItem(String id, String code, String revision, String inputRevision, Major major, Category category,
                         String content, String modelAnswer, String hint, List<String> keywords, Source source, Author author,
                         Status status, AnswerStatus modelAnswerStatus, long likeCount, Instant reviewedAt, Instant createdAt,
-                        Instant updatedAt, Capabilities capabilities) {}
+                        Instant updatedAt, Capabilities capabilities, String rubricUnitId) {}
     record Capabilities(boolean canUpdate, boolean canDelete, boolean canReview, boolean canRestore, boolean canRegenerate) {}
     record Category(String id, String name) {}
     record Author(String id, String nickname, String email) {}

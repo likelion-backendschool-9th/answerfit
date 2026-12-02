@@ -20,6 +20,9 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Bank;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCandidate;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
@@ -103,6 +106,44 @@ public class InterviewProgressPersistence implements InterviewStore {
                             document.getExtractedText())).toList(),
                     competencies.stream().map(competency -> new Competency(competency.getId(), competency.getName(),
                             competency.getDescription(), competency.getEvidence())).toList());
+        });
+    }
+
+    @Override
+    public PersonalitySetInput personalitySource(long memberId, Setup setup) {
+        return transaction.execute(status -> {
+            if (setup.groupId() != null) ownedGroup(memberId, setup.groupId());
+            var candidates = em.createQuery("""
+                    select q from Question q where q.major = :major and q.status = :approved and q.deletedAt is null
+                    and q.rubricUnitId is not null order by q.id
+                    """, Question.class).setParameter("major", QuestionMajor.PERSONALITY)
+                    .setParameter("approved", QuestionStatus.APPROVED).getResultList();
+            if (candidates.size() < setup.count()) throw invalid("출제할 수 있는 인성 질문이 부족해요.");
+            List<Long> asked = em.createQuery("""
+                    select distinct q.bankQuestionId from InterviewQuestion q where q.interviewType = :type
+                    and q.bankQuestionId is not null and exists (select i from Interview i where i.session = q.session
+                    and i.usersId = :member)
+                    """, Long.class).setParameter("type", InterviewType.PERSONALITY).setParameter("member", memberId)
+                    .getResultList();
+            return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
+                    candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
+                            question.getContent(), question.getHint())).toList(), asked);
+        });
+    }
+
+    @Override
+    public long createPersonality(long memberId, Setup setup, List<PlannedQuestion> questions) {
+        return transaction.execute(status -> {
+            if (setup.groupId() != null) ownedGroup(memberId, setup.groupId());
+            var session = start(memberId, setup, setup.groupId());
+            short seq = 1;
+            for (var planned : questions) {
+                var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
+                        planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
+                question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
+                em.persist(question);
+            }
+            return session.getId();
         });
     }
 
@@ -285,10 +326,10 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private QuestionView view(InterviewQuestion question) {
         var main = question.isMain() ? question : question.getMainQuestion();
-        String category = EXPERIENCE_CATEGORY;
-        if (main.getInterviewType() == InterviewType.CS && main.getBankQuestionId() != null) {
+        String category = main.getInterviewType() == InterviewType.PERSONALITY ? "인성 면접" : EXPERIENCE_CATEGORY;
+        if (main.getBankQuestionId() != null) {
             var bank = em.find(Question.class, main.getBankQuestionId());
-            category = bank == null || bank.getCategory() == null ? "CS" : bank.getCategory().getName();
+            category = bank == null || bank.getCategory() == null ? category : bank.getCategory().getName();
         }
         return new QuestionView(question.getId(), category, question.getQuestionText(),
                 question.getHint() == null ? "" : question.getHint());

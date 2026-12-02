@@ -8,12 +8,13 @@
 | --- | --- | --- |
 | [#88](https://github.com/likelion-backendschool-9th/answerfit/issues/88) | 면접 생성과 질문·꼬리질문 진행 | [progress.md](progress.md) |
 | [#89](https://github.com/likelion-backendschool-9th/answerfit/issues/89) | 답변 녹화를 글자로 바꾸기 | [stt.md](stt.md) |
+| [#115](https://github.com/likelion-backendschool-9th/answerfit/issues/115) | 인성 면접 생성·진행과 문제은행 능력단위 | [personality.md](personality.md) |
 | [#48](https://github.com/likelion-backendschool-9th/answerfit/issues/48) | 면접 질문 음성 | [tts.md](tts.md) |
 
 ## 정한 것
 
 - API는 프론트 `features/interview/api.ts`의 경로와 형식을 따른다. 값은 소문자(`private`, `practice`, `cs`)이고 ID는 문자열이다. (#88, 2026-12-02)
-- 지금은 사기업의 CS·경험 면접만 만든다. 공기업은 평가 기준이 없고, 인성 면접은 문제은행 질문의 능력단위 저장 방식을 정한 뒤 연다. PT는 #91이다. (#88, 2026-12-02)
+- 지금은 사기업의 CS·경험·인성 면접을 만든다. 공기업은 평가 기준이 없고, PT는 #91이다. (#88, 2026-12-02) (고침 #115: 문제은행 질문에 능력단위를 저장해 인성 면접을 엶)
 - 답변 텍스트(`transcript`)는 선택이다. 있으면 AI 턴 점검으로 꼬리질문을 만들고, 없으면 답변 시간만 기록한다. 텍스트가 없으면 저장된 녹화를 STT로 바꾼다. (#88, 2026-12-02) (고침 #89: 녹화를 글자로 바꿈)
 - 꼬리질문은 메인 질문마다 하나다. 프론트가 꼬리질문에 다시 꼬리질문을 붙이지 않는다. (#88, 2026-12-02)
 - 턴 점검이 실패해도 면접은 다음 질문으로 이어 간다. 평가는 사전 검사 결과가 없으면 `VALID`로 본다. (#88, 2026-12-02)
@@ -25,6 +26,5 @@
 
 ## 아직 정하지 않은 것
 
-- 인성 면접: 문제은행 인성 질문에 능력단위(U1~U4)를 저장하는 방식(계획 문서 99 D5)
 - 하루 면접 이용 한도(#72) 연결
 - 경험 면접에 경험 정리(경험 도메인) 함께 보내기

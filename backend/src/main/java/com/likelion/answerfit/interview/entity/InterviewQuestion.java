@@ -121,11 +121,18 @@ public class InterviewQuestion {
     // 문제 은행 질문 출제. 질문 내용은 출제 시점 스냅샷이다.
     public static InterviewQuestion createFromBank(InterviewSession session, InterviewType interviewType, short seq,
                                                    Long bankQuestionId, String questionText, String hint) {
+        return createFromBank(session, interviewType, seq, bankQuestionId, questionText, hint, null);
+    }
+
+    // 인성 면접은 AI가 고른 은행 질문의 출제 의도를 함께 기록한다.
+    public static InterviewQuestion createFromBank(InterviewSession session, InterviewType interviewType, short seq,
+                                                   Long bankQuestionId, String questionText, String hint, String intent) {
         // (CHECK) BANK일 때만 은행 질문 ID가 있다.
         Assert.notNull(bankQuestionId, "은행 질문 ID는 필수입니다.");
         InterviewQuestion question = new InterviewQuestion(session, interviewType, seq, InterviewQuestionSource.BANK, questionText);
         question.bankQuestionId = bankQuestionId;
         question.hint = hint;
+        question.intent = intent;
         return question;
     }
 

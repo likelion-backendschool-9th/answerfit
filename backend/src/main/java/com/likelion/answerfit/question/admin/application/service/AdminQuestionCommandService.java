@@ -72,6 +72,19 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     }
 
     @Override
+    public UnitAssigned assignRubricUnit(AdminQuestionActor actor, long id, String unitId) {
+        Objects.requireNonNull(actor);
+        return store.inTransaction(() -> {
+            if (lock(id).major() != Major.PERSONALITY) {
+                throw new AdminQuestionRules.RuleViolation(AdminQuestionRules.Kind.INVALID_INPUT, "unitId",
+                        "인성 질문에만 능력단위를 지정할 수 있어요.");
+            }
+            store.assignRubricUnit(id, unitId);
+            return new UnitAssigned(id(id), unitId);
+        });
+    }
+
+    @Override
     public Deleted delete(AdminQuestionActor actor, long id) {
         Objects.requireNonNull(actor);
         return store.inTransaction(() -> {
