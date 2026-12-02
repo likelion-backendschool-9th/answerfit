@@ -53,7 +53,7 @@ export function ResultView({ result, today, likedIds, related }: Props) {
         </section>
         <div className={styles.detail} ref={detail}>
           <QuestionPager items={items} currentId={selected.id} onSelect={select} />
-          <QuestionDetail key={selected.id} interviewId={result.id} items={items} item={selected} liked={likedIds.includes(`${result.id}/${selected.id}`)} related={related} onSelect={showDetail} />
+          <QuestionDetail key={selected.id} interviewId={result.id} items={items} item={selected} liked={(likedIds.includes(selected.id) || likedIds.includes(`${result.id}/${selected.id}`))} related={related} onSelect={showDetail} />
         </div>
         <div className={styles.buttons}>
           <ButtonLink href={PATHS.my} variant="outline" className={styles.my}>

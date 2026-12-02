@@ -118,7 +118,7 @@ export function socialAuthorizeUrl(provider: SocialProvider, { clientId, redirec
 }
 
 /** 제공자로 보내기 전에 쿠키에 남기는 값 */
-export type SocialLoginCookie = { state: string; next: string };
+export type SocialLoginCookie = { state: string; next: string; linkEmail?: string };
 
 export const encodeSocialLoginCookie = (value: SocialLoginCookie) => JSON.stringify(value);
 
@@ -127,9 +127,10 @@ export function decodeSocialLoginCookie(raw: string | undefined): SocialLoginCoo
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
-    const { state, next } = value as Record<string, unknown>;
+    const { state, next, linkEmail } = value as Record<string, unknown>;
     if (typeof state !== "string" || state.length < 16) return null;
-    return { state, next: safeNextPath(next) };
+    if (linkEmail !== undefined && (typeof linkEmail !== "string" || !linkEmail)) return null;
+    return { state, next: safeNextPath(next), ...(typeof linkEmail === "string" ? { linkEmail } : {}) };
   } catch {
     return null;
   }

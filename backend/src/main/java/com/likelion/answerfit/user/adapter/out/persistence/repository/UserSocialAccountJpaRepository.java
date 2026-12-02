@@ -16,6 +16,10 @@ public interface UserSocialAccountJpaRepository extends JpaRepository<UserSocial
 
     List<UserSocialAccountJpaEntity> findAllByUserIdOrderById(Long userId);
 
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserSocialAccountJpaEntity a where a.user.id = :userId and a.provider = :provider")
+    void deleteByUserIdAndProvider(Long userId, SocialProvider provider);
+
     /** 한 번의 DELETE로 지운다 */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from UserSocialAccountJpaEntity a where a.user.id = :userId")

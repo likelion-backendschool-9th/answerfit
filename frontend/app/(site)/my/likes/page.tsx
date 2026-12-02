@@ -19,7 +19,7 @@ export default async function LikesPage({ searchParams }: Props) {
   await requireMember(PATHS.myLikes);
   const [questions, answers] = await Promise.all([getMyLikedQuestions(), getLikedAnswers()]);
   const items: LikedItem[] = [
-    ...answers.map(({ id, interviewId, text, date, typeLabel, score }) => ({ id, source: "interview" as const, category: FROM_INTERVIEW, text, meta: `${date} ${typeLabel} · 내 점수 ${score}`, href: PATHS.interviewResult(interviewId) })),
+    ...answers.map(({ id, interviewId, text, date, typeLabel, score }) => ({ id, source: "interview" as const, category: FROM_INTERVIEW, text, meta: `${date} ${typeLabel} · ${score === null ? "평가 전" : `내 점수 ${score}`}`, href: PATHS.interviewResult(interviewId) })),
     ...questions.filter(({ liked }) => liked).map(({ id, kind, category, text, likes }) => ({ id, source: "archive" as const, category: kind === "personality" ? PERSONALITY : category, text, meta: `좋아요 ${likes}`, href: PATHS.question(id) })),
   ];
   const categories = [...new Set(items.map(({ category }) => category))];

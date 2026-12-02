@@ -2,17 +2,19 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
+import { socialLinkAction } from "@/features/auth/actions";
 import { setLinkAction } from "@/features/member/actions";
 import type { LinkedLogin } from "@/features/member/types";
 import { SettingsCard } from "../SettingsCard/SettingsCard";
 import styles from "./LinkedLogins.module.css";
 
-export function LinkedLogins({ links }: { links: LinkedLogin[] }) {
-  const [error, setError] = useState<string>();
+export function LinkedLogins({ links, initialError }: { links: LinkedLogin[]; initialError?: string }) {
+  const [error, setError] = useState<string | undefined>(initialError);
   const [pending, startTransition] = useTransition();
-  const change = (provider: string, linked: boolean) =>
+  const change = (provider: LinkedLogin["provider"], linked: boolean) =>
     startTransition(async () => {
-      const result = await setLinkAction(provider, linked).catch(() => ({ ok: false, message: "바꾸지 못했어요. 다시 시도해 주세요." }));
+      const result = linked ? await socialLinkAction(provider)
+        : await setLinkAction(provider, false).catch(() => ({ ok: false, message: "바꾸지 못했어요. 다시 시도해 주세요." }));
       setError(result.ok ? undefined : result.message);
     });
 

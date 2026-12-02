@@ -13,12 +13,12 @@ export type ResultItem = {
   /** 목록에 쓰는 짧은 제목 */
   title: string;
   text: string;
-  score: number;
-  accuracy: number;
+  score: number | null;
+  accuracy: number | null;
   accuracyNote: string;
-  gaze: number;
+  gaze: number | null;
   gazeNote: string;
-  seconds: number;
+  seconds: number | null;
   comment: string;
   /** 답변에 꼭 들어가야 할 키워드와 실제로 말했는지 */
   keywordChecks: KeywordCheck[];
@@ -40,7 +40,7 @@ export type InterviewResult = {
   /** 시작한 시각(ISO) */
   startedAt: string;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD) */
-  deleteAfter: string;
+  deleteAfter: string | null;
   items: ResultItem[];
 };
 
@@ -49,7 +49,8 @@ export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { s
 export type Rating = { label: string; tone: "good" | "neutral" | "bad" };
 
 /** 80 이상 우수, 60~79 준수, 60 미만 노력 필요 */
-export function rateScore(score: number): Rating {
+export function rateScore(score: number | null): Rating {
+  if (score === null) return { label: "측정 없음", tone: "neutral" };
   if (score >= 80) return { label: "우수", tone: "good" };
   if (score >= 60) return { label: "준수", tone: "neutral" };
   return { label: "노력 필요", tone: "bad" };
@@ -59,22 +60,28 @@ export const FAST_UNDER = 60;
 export const SLOW_OVER = 150;
 
 /** 1분 미만 빠름, 1분~2분 30초 준수, 2분 30초 초과 느림 */
-export function rateTime(seconds: number): Rating {
+export function rateTime(seconds: number | null): Rating {
+  if (seconds === null) return { label: "측정 없음", tone: "neutral" };
   if (seconds < FAST_UNDER) return { label: "빠름", tone: "bad" };
   if (seconds > SLOW_OVER) return { label: "느림", tone: "bad" };
   return { label: "준수", tone: "good" };
 }
 
 const TIME_NOTE: Record<string, string> = { 빠름: "핵심을 전하기에 조금 짧았어요", 준수: "핵심을 전하기에 알맞은 길이였어요", 느림: "핵심을 전하기에 조금 길었어요" };
-export const timeNote = (seconds: number) => `${TIME_NOTE[rateTime(seconds).label]} · 권장 1분~2분 30초`;
+export const timeNote = (seconds: number | null) => seconds === null ? "측정된 답변 시간이 없어요." : `${TIME_NOTE[rateTime(seconds).label]} · 권장 1분~2분 30초`;
 
 const average = (values: number[]) => (values.length === 0 ? 0 : Math.round(values.reduce((sum, value) => sum + value, 0) / values.length));
 
+const measuredAverage = (values: (number | null)[]) => {
+  const measured = values.filter((value): value is number => value !== null);
+  return measured.length ? average(measured) : null;
+};
+
 export function summarize(items: ResultItem[]) {
   return {
-    score: average(items.map(({ score }) => score)),
-    gaze: average(items.map(({ gaze }) => gaze)),
-    seconds: average(items.map(({ seconds }) => seconds)),
+    score: measuredAverage(items.map(({ score }) => score)),
+    gaze: measuredAverage(items.map(({ gaze }) => gaze)),
+    seconds: measuredAverage(items.map(({ seconds }) => seconds)),
   };
 }
 
@@ -84,7 +91,7 @@ export const mainItems = (items: ResultItem[]) => items.filter(({ parentId }) =>
 export const followUpOf = (items: ResultItem[], { id }: ResultItem) => items.find(({ parentId }) => parentId === id) ?? null;
 
 /** 112 → 1:52 */
-export const duration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+export const duration = (seconds: number | null) => seconds === null ? "–" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /** 1452 → 24분 12초 */
 export function totalDuration(seconds: number) {

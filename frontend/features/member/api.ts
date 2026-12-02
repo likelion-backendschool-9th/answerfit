@@ -60,7 +60,8 @@ export async function changePassword(current: string, next: string): Promise<boo
 export async function setLink(provider: LinkedLogin["provider"], linked: boolean) {
   await requireMember();
   if (await inMock()) return setDemoLink(provider, linked);
-  await call(`/api/v1/members/me/links/${provider}`, linked ? "PUT" : "DELETE");
+  if (linked) throw new ApiError(400, undefined, "소셜 계정 인증을 먼저 진행해 주세요.");
+  await call(`/api/v1/members/me/links/${provider}`, "DELETE");
 }
 
 export async function withdraw() {

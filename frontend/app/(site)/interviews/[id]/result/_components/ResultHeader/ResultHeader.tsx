@@ -13,7 +13,8 @@ import { SectionLabel } from "../SectionLabel/SectionLabel";
 import { TitleEditor } from "../TitleEditor/TitleEditor";
 import styles from "./ResultHeader.module.css";
 
-function deleteNotice(deleteAfter: string, today: string) {
+function deleteNotice(deleteAfter: string | null, today: string) {
+  if (deleteAfter === null) return "녹화 영상 보관 기간 미정";
   const days = daysUntil(deleteAfter, today);
   if (days < 0) return "녹화 영상이 삭제됐어요";
   return `녹화 영상 ${deleteAfter.slice(5).replace("-", ".")} 자동 삭제 ${days === 0 ? "D-DAY" : `D-${days}`}`;
@@ -25,7 +26,7 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
   const followUps = items.length - mainItems(items).length;
   const { score } = summarize(items);
   const rating = rateScore(score);
-  const total = items.reduce((sum, { seconds }) => sum + seconds, 0);
+  const total = items.reduce((sum, { seconds }) => sum + (seconds ?? 0), 0);
 
   function downloadAll() {
     const found = items.flatMap(({ id, label }) => {

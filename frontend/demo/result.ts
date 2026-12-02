@@ -130,6 +130,7 @@ function spread(count: number, index: number) {
 /** 지난 기록의 결과. 질문은 그 유형의 문제 은행에서 가져온다 */
 export function recordResult(record: InterviewRecord, questions: Question[]): InterviewResult {
   const { id, title, mode, type, groupId, groupName, startedAt, deleteAfter, score } = record;
+  if (deleteAfter === null) throw new Error("시연 면접 기록에는 영상 보관 날짜가 필요해요.");
   const items = questions.slice(0, record.count).map((question, index, list) => {
     const item = buildItem({ question, label: `Q${index + 1}`, parentId: null, seconds: 90 + ((index * 17) % 50) });
     const own = score + spread(list.length, index);
