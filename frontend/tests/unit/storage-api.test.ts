@@ -41,3 +41,17 @@ it("시연 모드 영상 저장은 백엔드 없이 로컬 원본을 유지한�
   expect((await fileRequest(new Request("http://frontend.test/video", { method: "PUT", headers: { Origin: "http://frontend.test" } }), "/video", true)).status).toBe(204);
   expect(mock.fetch).not.toHaveBeenCalled();
 });
+it("개발 서버 내부 URL과 달라도 실제 Host와 같은 출처의 등록을 허용한다", async () => {
+  mock.fetch.mockResolvedValue(new Response(null, { status: 201 }));
+  const request = new Request("http://localhost:18801/api/document-groups", {
+    method: "POST", headers: { Host: "127.0.0.1:18801", Origin: "http://127.0.0.1:18801" },
+  });
+  expect((await fileRequest(request, "/api/v1/document-groups")).status).toBe(201);
+});
+it.each(["http://other.test:18801", "http://127.0.0.1:18802", "https://127.0.0.1:18801"])("실제 Host와 다른 출처 %s는 계속 차단한다", async (origin) => {
+  const request = new Request("http://localhost:18801/api/document-groups", {
+    method: "POST", headers: { Host: "127.0.0.1:18801", Origin: origin, "X-Forwarded-Host": "other.test:18801" },
+  });
+  expect((await fileRequest(request, "/api/v1/document-groups")).status).toBe(403);
+  expect(mock.fetch).not.toHaveBeenCalled();
+});
