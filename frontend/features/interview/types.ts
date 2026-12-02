@@ -32,9 +32,15 @@ export type InterviewSetup = {
   type: InterviewType;
   count: number;
   groupId: string | null;
-  /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD). 비우면 30일 뒤 */
+  /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD). 고르기 전에는 null이고, 고르지 않으면 시작할 수 없다 */
   deleteAfter: string | null;
+  /** 질문을 읽는 면접관 목소리와 말하는 속도 */
+  voice: InterviewVoice;
+  speed: SpeechSpeed;
 };
+
+export type InterviewVoice = "male" | "female";
+export type SpeechSpeed = "slow" | "normal" | "fast";
 
 export type Question = { id: string; category: string; text: string; hint: string };
 export type Interview = { id: string; mode: InterviewMode; type: InterviewType; questions: Question[] };

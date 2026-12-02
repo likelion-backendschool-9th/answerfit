@@ -1,3 +1,5 @@
+import type { InterviewVoice, SpeechSpeed } from "./types";
+
 /** 한국어를 읽는 데 걸리는 시간 어림값 */
 const MS_PER_CHARACTER = 130;
 const MIN_MS = 3000;
@@ -8,8 +10,9 @@ export const SERVER_SPEECH_WAIT_MS = 4000;
 export const questionSpeechUrl = (interviewId: string, questionId: string) =>
   `/api/interviews/${encodeURIComponent(interviewId)}/questions/${encodeURIComponent(questionId)}/speech`;
 
-/** 면접 준비 화면에서 목소리를 미리 듣는 서버 음성 주소. 문장은 백엔드와 같다 */
-export const SAMPLE_SPEECH_URL = "/api/interviews/speech-sample";
+/** 면접 준비 화면에서 고른 목소리·속도로 미리 듣는 서버 음성 주소. 문장은 백엔드와 같다 */
+export const sampleSpeechUrl = (voice: InterviewVoice, speed: SpeechSpeed) =>
+  `/api/interviews/speech-sample?voice=${encodeURIComponent(voice)}&speed=${encodeURIComponent(speed)}`;
 
 /**
  * 서버 음성(audioUrl)을 재생하고, 다 읽으면 onEnd를 한 번 부른다. 멈추는 함수를 돌려준다.
