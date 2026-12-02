@@ -112,10 +112,20 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 공기업_CS_면접도_만든다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+
+        call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("cs"))
+                .andExpect(jsonPath("$.data.questions.length()").value(3));
+    }
+
+    @Test
     void 지원하지_않는_설정은_만들지_않는다() throws Exception {
         bank(3);
         for (String body : List.of(
-                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
+                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9}",
                 "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
