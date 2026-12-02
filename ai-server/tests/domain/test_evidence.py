@@ -22,6 +22,9 @@ ANSWER = "슬로우 쿼리 로그를 보니 N+1이었습니다. 그래서 fetch 
         ("Redis를 붙였습니다", False),
         ("", False),
         (" … ", False),
+        # 짧은 단어만 이어 붙이면 어느 원문에나 맞으므로 받지 않는다.
+        ("쿼리 … 바꿨습니다", False),
+        ("슬로우 쿼리 로그를 보니 … join", False),
     ],
 )
 def test_evidence_found(evidence: str, found: bool) -> None:
