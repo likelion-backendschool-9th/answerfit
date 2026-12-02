@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 
 import com.likelion.answerfit.aitoken.application.port.out.ProviderUsagePort;
 
@@ -34,23 +32,6 @@ public class OpenAiAdminUsage implements ProviderUsagePort {
     @Override
     public boolean connected() {
         return connected;
-    }
-
-    @Override
-    public List<TokenBucket> tokens(Instant start, Instant end, boolean hourly) {
-        List<TokenBucket> buckets = new ArrayList<>();
-        String query = "start_time=" + start.getEpochSecond() + "&end_time=" + end.getEpochSecond() + "&bucket_width="
-                + (hourly ? "1h&limit=168" : "1d&limit=31");
-        http.pages("/v1/organization/usage/completions", query, bucket -> {
-            long input = 0;
-            long output = 0;
-            for (JsonNode result : bucket.path("results")) {
-                input += result.path("input_tokens").asLong(0);
-                output += result.path("output_tokens").asLong(0);
-            }
-            buckets.add(new TokenBucket(Instant.ofEpochSecond(bucket.path("start_time").asLong()), input, output));
-        });
-        return buckets;
     }
 
     @Override

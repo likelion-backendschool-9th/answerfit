@@ -4,12 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 
 import com.likelion.answerfit.aitoken.application.port.out.ProviderUsagePort;
 
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -38,24 +35,6 @@ public class AnthropicAdminUsage implements ProviderUsagePort {
     @Override
     public boolean connected() {
         return connected;
-    }
-
-    @Override
-    public List<TokenBucket> tokens(Instant start, Instant end, boolean hourly) {
-        List<TokenBucket> buckets = new ArrayList<>();
-        String query = "starting_at=" + start + "&ending_at=" + end + "&bucket_width=" + (hourly ? "1h&limit=168" : "1d&limit=31");
-        http.pages("/v1/organizations/usage_report/messages", query, bucket -> {
-            long input = 0;
-            long output = 0;
-            for (JsonNode result : bucket.path("results")) {
-                JsonNode cache = result.path("cache_creation");
-                input += result.path("uncached_input_tokens").asLong(0) + result.path("cache_read_input_tokens").asLong(0)
-                        + cache.path("ephemeral_1h_input_tokens").asLong(0) + cache.path("ephemeral_5m_input_tokens").asLong(0);
-                output += result.path("output_tokens").asLong(0);
-            }
-            buckets.add(new TokenBucket(Instant.parse(bucket.path("starting_at").asString()), input, output));
-        });
-        return buckets;
     }
 
     /** amount는 센트 단위의 소수 문자열이다("123.45"는 1.2345달러) */

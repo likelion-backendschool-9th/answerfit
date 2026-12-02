@@ -30,15 +30,16 @@ public class AdminAiTokenController {
     }
 
     @GetMapping
-    public ApiResponse<OverviewResponse> overview(@RequestParam(defaultValue = "day") String range) {
+    public ApiResponse<OverviewResponse> overview(@RequestParam(defaultValue = "week") String range) {
         Range parsed = switch (range) {
-            case "day" -> Range.DAY;
             case "week" -> Range.WEEK;
             case "month" -> Range.MONTH;
-            default -> throw new CustomException(ErrorCode.INVALID_INPUT, "range는 day·week·month 중 하나예요.");
+            case "quarter" -> Range.QUARTER;
+            default -> throw new CustomException(ErrorCode.INVALID_INPUT, "range는 week·month·quarter 중 하나예요.");
         };
         var overview = tokens.overview(parsed);
-        return ApiResponse.ok(new OverviewResponse(overview.range().name().toLowerCase(Locale.ROOT), overview.providers()));
+        return ApiResponse.ok(new OverviewResponse(overview.range().name().toLowerCase(Locale.ROOT), overview.providers(),
+                overview.usage()));
     }
 
     @PutMapping("/{provider}/budget")
@@ -47,7 +48,16 @@ public class AdminAiTokenController {
         return ApiResponse.ok();
     }
 
-    public record OverviewResponse(String range, List<AiTokenUseCase.ProviderView> providers) {
+    @PutMapping("/active-provider")
+    public ApiResponse<Void> changeActiveProvider(@RequestBody ActiveProviderRequest request) {
+        tokens.changeActiveProvider(request.provider());
+        return ApiResponse.ok();
+    }
+
+    public record OverviewResponse(String range, List<AiTokenUseCase.ProviderView> providers, AiTokenUseCase.Usage usage) {
+    }
+
+    public record ActiveProviderRequest(String provider) {
     }
 
     /** null이면 예산을 지운다 */

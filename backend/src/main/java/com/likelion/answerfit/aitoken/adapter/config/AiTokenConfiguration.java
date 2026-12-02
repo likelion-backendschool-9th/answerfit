@@ -2,6 +2,8 @@ package com.likelion.answerfit.aitoken.adapter.config;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -17,9 +19,11 @@ import com.likelion.answerfit.aitoken.adapter.out.ai.AnthropicAdminUsage;
 import com.likelion.answerfit.aitoken.adapter.out.ai.HttpLlmStatus;
 import com.likelion.answerfit.aitoken.adapter.out.ai.OpenAiAdminUsage;
 import com.likelion.answerfit.aitoken.application.port.in.AiTokenUseCase;
+import com.likelion.answerfit.aitoken.application.port.out.ActiveProviderPort;
 import com.likelion.answerfit.aitoken.application.port.out.AdminRecipientsPort;
 import com.likelion.answerfit.aitoken.application.port.out.BudgetPort;
 import com.likelion.answerfit.aitoken.application.port.out.LlmStatusPort;
+import com.likelion.answerfit.aitoken.application.port.out.UsageLedgerPort;
 import com.likelion.answerfit.aitoken.application.service.AiQuotaAlertService;
 import com.likelion.answerfit.aitoken.application.service.AiTokenService;
 import com.likelion.answerfit.notification.application.port.in.PublishNotificationEvent;
@@ -36,9 +40,11 @@ class AiTokenConfiguration {
             @Value("${answerfit.ai-token.openai-admin-key:}") String openAiKey,
             @Value("${answerfit.ai-token.anthropic-url:https://api.anthropic.com}") URI anthropicUrl,
             @Value("${answerfit.ai-token.openai-url:https://api.openai.com}") URI openAiUrl,
-            JsonMapper json, ObjectProvider<LlmStatusPort> statuses, BudgetPort budgets) {
+            JsonMapper json, ObjectProvider<LlmStatusPort> statuses, BudgetPort budgets, ActiveProviderPort active,
+            UsageLedgerPort ledger) {
         return new AiTokenService(List.of(new AnthropicAdminUsage(anthropicUrl, anthropicKey, json),
-                new OpenAiAdminUsage(openAiUrl, openAiKey, json)), statuses::getIfAvailable, budgets, Clock.systemUTC());
+                new OpenAiAdminUsage(openAiUrl, openAiKey, json)), statuses::getIfAvailable, budgets, active, ledger,
+                Clock.systemUTC());
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -47,8 +53,11 @@ class AiTokenConfiguration {
 
         @Bean
         LlmStatusPort llmStatusPort(@Value("${answerfit.interview.ai.url}") URI base,
-                @Value("${answerfit.interview.ai.token:}") String token, JsonMapper json) {
-            return new HttpLlmStatus(base, token, json);
+                @Value("${answerfit.interview.ai.token:}") String token, JsonMapper json, ActiveProviderPort active,
+                UsageLedgerPort ledger) {
+            // 가져온 때의 정시에 더한다. 1분마다 가져오므로 시간 경계에서 많아야 1분 어긋난다.
+            return new HttpLlmStatus(base, token, json, active::activeProvider,
+                    usage -> ledger.add(Instant.now().truncatedTo(ChronoUnit.HOURS), usage));
         }
 
         @Bean

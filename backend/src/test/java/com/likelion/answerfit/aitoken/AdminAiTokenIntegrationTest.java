@@ -1,9 +1,13 @@
 package com.likelion.answerfit.aitoken;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +19,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.likelion.answerfit.aitoken.application.port.out.LlmStatusPort.TaskUsage;
+import com.likelion.answerfit.aitoken.application.port.out.UsageLedgerPort;
+import com.likelion.answerfit.aitoken.application.port.out.UsageLedgerPort.HourUsage;
 import com.likelion.answerfit.auth.application.port.out.AccessTokenPort;
 import com.likelion.answerfit.user.application.port.out.UserPort;
 import com.likelion.answerfit.user.domain.model.User;
@@ -28,6 +35,7 @@ class AdminAiTokenIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private UserPort users;
     @Autowired private AccessTokenPort tokens;
+    @Autowired private UsageLedgerPort ledger;
 
     private String admin;
     private String member;
@@ -52,6 +60,8 @@ class AdminAiTokenIntegrationTest {
         mvc.perform(get("/api/v1/admin/ai-tokens?range=week").header("Authorization", admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.range").value("week"))
+                .andExpect(jsonPath("$.data.usage.providers[0].requests").value(0))
+                .andExpect(jsonPath("$.data.usage.days.length()").value(7))
                 .andExpect(jsonPath("$.data.providers[0].label").value("Claude"))
                 .andExpect(jsonPath("$.data.providers[0].budgetUsd").value(50.25))
                 .andExpect(jsonPath("$.data.providers[0].connected").value(false))
@@ -61,8 +71,20 @@ class AdminAiTokenIntegrationTest {
 
         budget(admin, "anthropic", "{\"monthlyBudgetUsd\":null}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/admin/ai-tokens").header("Authorization", admin))
-                .andExpect(jsonPath("$.data.range").value("day"))
+                .andExpect(jsonPath("$.data.range").value("week"))
                 .andExpect(jsonPath("$.data.providers[0].budgetUsd").isEmpty());
+    }
+
+    @Test
+    void 사용량_기록은_같은_시간_제공자_작업이면_더한다() {
+        var hour = Instant.parse("2026-12-15T10:00:00Z");
+        ledger.add(hour, List.of(new TaskUsage("openai", "turn_check", 2, 1, 0, 200, 30)));
+        ledger.add(hour, List.of(new TaskUsage("openai", "turn_check", 3, 0, 1, 100, 10),
+                new TaskUsage("anthropic", "turn_check", 1, 0, 0, 50, 5)));
+
+        assertThat(ledger.rows(hour, hour.plusSeconds(3600))).extracting(HourUsage::usage).containsExactlyInAnyOrder(
+                new TaskUsage("openai", "turn_check", 5, 1, 1, 300, 40), new TaskUsage("anthropic", "turn_check", 1, 0, 0, 50, 5));
+        assertThat(ledger.rows(hour.plusSeconds(3600), hour.plusSeconds(7200))).isEmpty();
     }
 
     @Test
@@ -73,6 +95,12 @@ class AdminAiTokenIntegrationTest {
         budget(admin, "gemini", "{\"monthlyBudgetUsd\":1}").andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/admin/ai-tokens").header("Authorization", member)).andExpect(status().isForbidden());
         budget(member, "openai", "{\"monthlyBudgetUsd\":1}").andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/admin/ai-tokens/active-provider").header("Authorization", member)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"provider\":\"openai\"}")).andExpect(status().isForbidden());
+        // 테스트는 AI 서버를 끄므로 키를 확인하지 못해 바꾸지 않는다.
+        mvc.perform(put("/api/v1/admin/ai-tokens/active-provider").header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"provider\":\"openai\"}"))
+                .andExpect(status().isBadGateway());
         mvc.perform(get("/api/v1/admin/ai-tokens")).andExpect(status().isUnauthorized());
     }
 }

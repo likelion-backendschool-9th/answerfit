@@ -28,12 +28,12 @@ class AiQuotaAlertServiceTest {
             Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneOffset.UTC));
 
     private static ProviderStatus claude(String outageId) {
-        return new ProviderStatus("anthropic", List.of("claude-model"), outageId);
+        return new ProviderStatus("anthropic", List.of("claude-model"), outageId, true, true);
     }
 
     @Test
     void 장애가_없으면_알리지_않는다() {
-        statuses.set(List.of(claude(null), new ProviderStatus("openai", List.of("gpt-model"), null)));
+        statuses.set(List.of(claude(null), new ProviderStatus("openai", List.of("gpt-model"), null, true, false)));
         assertThat(alerts.check()).isZero();
         assertThat(sent).isEmpty();
     }
@@ -53,7 +53,7 @@ class AiQuotaAlertServiceTest {
 
         statuses.set(List.of(claude(null)));
         alerts.check();
-        statuses.set(List.of(claude("outage-2"), new ProviderStatus("openai", List.of(), "outage-3")));
+        statuses.set(List.of(claude("outage-2"), new ProviderStatus("openai", List.of(), "outage-3", true, false)));
         assertThat(alerts.check()).isEqualTo(2);
         assertThat(sent).hasSize(6);
         assertThat(sent.get(5).targetId()).isEqualTo(2L);
