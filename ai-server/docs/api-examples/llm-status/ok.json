@@ -1,0 +1,29 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/llm-status",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "providers": [
+      {
+        "provider": "openai",
+        "models": [
+          "fake-model"
+        ],
+        "quotaExhausted": false,
+        "outageId": null,
+        "outageSince": null
+      },
+      {
+        "provider": "anthropic",
+        "models": [],
+        "quotaExhausted": false,
+        "outageId": null,
+        "outageSince": null
+      }
+    ]
+  }
+}

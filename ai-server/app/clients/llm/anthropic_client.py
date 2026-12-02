@@ -12,6 +12,7 @@ from app.clients.llm.base import (
     connection_error,
     invalid_response_error,
     parse_json_object,
+    quota_exceeded,
     schema_violation,
     status_error,
     timeout_error,
@@ -48,6 +49,8 @@ class AnthropicClient:
         except anthropic.APIConnectionError as exc:
             raise connection_error() from exc
         except anthropic.APIStatusError as exc:
+            if _out_of_credit(exc):
+                raise quota_exceeded() from exc
             raise status_error(exc.status_code) from exc
         except anthropic.APIError as exc:
             raise invalid_response_error() from exc
@@ -68,3 +71,11 @@ class AnthropicClient:
 
     async def aclose(self) -> None:
         await self._client.close()
+
+
+def _out_of_credit(exc: anthropic.APIStatusError) -> bool:
+    """크레딧 부족은 402 billing_error나, 400과 "credit balance is too low" 문장으로 온다."""
+    error = exc.body.get("error") if isinstance(exc.body, dict) else None
+    kind = error.get("type") if isinstance(error, dict) else None
+    message = str(error.get("message", "")) if isinstance(error, dict) else ""
+    return exc.status_code == 402 or kind == "billing_error" or "credit balance" in message.lower()

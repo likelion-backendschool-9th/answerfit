@@ -37,6 +37,11 @@ def status_error(status: int) -> AppError:
     return AppError(ErrorCode.LLM_UPSTREAM_ERROR, f"LLM 제공자 오류(HTTP {status})", retryable=retryable)
 
 
+def quota_exceeded() -> AppError:
+    """크레딧·사용 한도 소진. 다시 불러도 실패하므로 재시도하지 않는다."""
+    return AppError(ErrorCode.LLM_QUOTA_EXCEEDED, "LLM 제공자의 크레딧이나 사용 한도가 소진됐다")
+
+
 def invalid_response_error() -> AppError:
     return AppError(ErrorCode.LLM_UPSTREAM_ERROR, "LLM 제공자의 응답을 읽지 못했다")
 

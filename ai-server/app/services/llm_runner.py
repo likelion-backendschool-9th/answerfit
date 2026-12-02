@@ -2,12 +2,14 @@
 
 import asyncio
 import logging
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from app.clients.llm.base import LLMClient, LLMResult, schema_violation, timeout_error
-from app.core.errors import AppError
+from app.core.errors import AppError, ErrorCode
 from app.core.providers import LLMProvider, LLMTask, ModelSpec
 from app.domain.schema_builder import StrictSchema, assert_strict, conforms
 from app.prompts.base import RenderedPrompt
@@ -36,6 +38,21 @@ class RunResult:
     meta: LlmMeta
 
 
+@dataclass(frozen=True)
+class Outage:
+    """제공자의 크레딧·한도 소진. 같은 제공자 호출이 다시 성공하면 끝난다. id로 같은 장애인지 가린다."""
+
+    id: str
+    since: datetime
+
+
+@dataclass(frozen=True)
+class ProviderStatus:
+    provider: LLMProvider
+    models: list[str]
+    outage: Outage | None
+
+
 class LLMRunner:
     def __init__(
         self,
@@ -48,6 +65,20 @@ class LLMRunner:
         self._semaphore = asyncio.Semaphore(max_concurrency)
         # 면접이 끝난 뒤의 평가가 몰려도 진행 중인 면접의 턴이 쓸 자리를 남긴다.
         self._background = asyncio.Semaphore(max(1, max_concurrency // 2))
+        # shortcut: 장애 상태를 메모리에 두어 서버를 다시 켜면 같은 장애를 새 장애로 본다.
+        # 여러 대로 늘리면 공용 저장소로 옮긴다.
+        self._outages: dict[LLMProvider, Outage] = {}
+
+    def statuses(self) -> list[ProviderStatus]:
+        """제공자마다 작업에 배치한 모델과 지금의 장애."""
+        return [
+            ProviderStatus(
+                provider,
+                sorted({spec.model for spec in self._task_models.values() if spec.provider is provider}),
+                self._outages.get(provider),
+            )
+            for provider in LLMProvider
+        ]
 
     async def run(self, task: LLMTask, prompt: RenderedPrompt, schema: StrictSchema, *, request_id: str) -> RunResult:
         assert_strict(schema)
@@ -63,7 +94,10 @@ class LLMRunner:
                 prompt.prompt_version,
                 exc.code,
             )
+            if exc.code is ErrorCode.LLM_QUOTA_EXCEEDED:
+                self._outages.setdefault(spec.provider, Outage(uuid.uuid4().hex, datetime.now(UTC)))
             raise
+        self._outages.pop(spec.provider, None)
         meta = LlmMeta(
             provider=spec.provider,
             model=result.model,

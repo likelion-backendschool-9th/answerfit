@@ -12,6 +12,7 @@ from app.clients.llm.base import (
     connection_error,
     invalid_response_error,
     parse_json_object,
+    quota_exceeded,
     schema_violation,
     status_error,
     timeout_error,
@@ -50,6 +51,9 @@ class OpenAIClient:
         except openai.APIConnectionError as exc:
             raise connection_error() from exc
         except openai.APIStatusError as exc:
+            # 크레딧·월 한도 소진은 429 insufficient_quota로 온다. 다른 429는 잠깐 뒤 풀리는 속도 제한이다.
+            if exc.code == "insufficient_quota":
+                raise quota_exceeded() from exc
             raise status_error(exc.status_code) from exc
         except openai.APIError as exc:
             raise invalid_response_error() from exc
