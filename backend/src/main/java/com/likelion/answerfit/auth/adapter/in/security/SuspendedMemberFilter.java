@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 토큰 인증 뒤, 지금 이용 정지 중인 회원의 요청을 SUSPENDED(403)와 사유·해제일로 막는다.
- * 로그인·가입(/api/v1/auth/**)은 막지 않는다. 빈으로 등록하지 않고 SecurityConfig가 기본 체인에만 붙인다
+ * 로그인·가입(/api/v1/auth/**)은 막지 않는다. 빈으로 등록하지 않고 SecurityConfig가 기본 체인에만 붙인다.
+ * 회원은 ActiveMemberJwtAuthenticationConverter가 details에 담아 둔 것을 쓰고, 없을 때만 조회한다
  */
 public class SuspendedMemberFilter extends OncePerRequestFilter {
 
@@ -47,7 +48,8 @@ public class SuspendedMemberFilter extends OncePerRequestFilter {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication instanceof JwtAuthenticationToken token && token.getName() != null
                 && token.getName().matches("[1-9][0-9]{0,18}")) {
-            MemberView member = memberUseCase.findActiveMember(Long.valueOf(token.getName())).orElse(null);
+            MemberView member = token.getDetails() instanceof MemberView found ? found
+                    : memberUseCase.findActiveMember(Long.valueOf(token.getName())).orElse(null);
             if (member != null && member.isSuspended()) {
                 response.setStatus(ErrorCode.SUSPENDED.getHttpStatus().value());
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());
