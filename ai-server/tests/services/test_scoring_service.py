@@ -104,8 +104,8 @@ def test_other_rubric_version_is_rejected() -> None:
     assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
 
 
-def test_public_track_is_422() -> None:
-    assert post([ANSWERED], companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_unregistered_track_is_422() -> None:
+    assert post([ANSWERED], companyType="PUBLIC", interviewType="PT").json()["code"] == "TRACK_NOT_SUPPORTED"
 
 
 def test_needs_internal_token() -> None:

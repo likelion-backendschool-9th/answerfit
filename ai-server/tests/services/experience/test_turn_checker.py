@@ -239,10 +239,6 @@ def test_invalid_request(change: dict[str, Any]) -> None:
     assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
-
-
 def test_needs_internal_token() -> None:
     assert post(make_llm(), token="wrong").status_code == 401
 
