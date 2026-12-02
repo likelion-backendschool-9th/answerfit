@@ -21,7 +21,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `/document-analysis` | [ok](document-analysis/ok.json) | 100초 |
 | `/competency-extractions` | [ok](competency-extractions/ok.json) | 125초(비동기 호출) |
 | `/transcriptions` | [ok](transcriptions/ok.json) | 12초 |
-| `/transcriptions/upload` | [녹음 파일 본문](transcriptions/upload.json) | 30초(파일 전송 포함) |
+| `/transcriptions/upload` | [녹음 파일 본문](transcriptions/upload.json). 용어 힌트는 `phraseHints`를 여러 번(100개, 각 50자까지) | 30초(파일 전송 포함) |
 | `/speech-syntheses` | [ok](speech-syntheses/ok.json) | AI 서버의 `TTS_TIMEOUT_S` + 2초 |
 | `/embeddings` | [ok](embeddings/ok.json) | AI 서버의 `EMBEDDING_TIMEOUT_S` + 2초 |
 | `/experience/question-sets` | [ok](experience-question-sets/ok.json) | 65초 |
