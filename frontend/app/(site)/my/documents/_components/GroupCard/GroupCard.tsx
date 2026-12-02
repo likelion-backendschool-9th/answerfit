@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { Modal } from "@/components/ui/Modal/Modal";
 import { TextField } from "@/components/ui/TextField/TextField";
+import { downloadDocument } from "@/features/document/download";
 import { analyzeGroupAction } from "@/features/document/actions";
 import { removeGroupAction, renameGroupAction } from "@/features/interview/actions";
 import type { InterviewRecord } from "@/features/interview/records";
@@ -34,15 +35,7 @@ export function GroupCard({ group, records, open, onToggle, analysisExpired = fa
   async function download(id: string, name: string, kind: DocumentFile["kind"]) {
     setDownloading(id); setNotice("");
     try {
-      const response = await fetch(`/api/documents/${encodeURIComponent(id)}/download`);
-      if (!response.ok) {
-        const result = await response.json().catch(() => null);
-        throw new Error(result?.error?.detail ?? "원본을 내려받지 못했어요. 실제 API 모드와 연결 상태를 확인해 주세요.");
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url; link.download = `${name}.${kind === "pdf" ? "pdf" : kind === "link" ? "url.txt" : "txt"}`;
-      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadDocument(id, name, kind);
     } catch (error) { setNotice(error instanceof Error ? error.message : "원본을 내려받지 못했어요."); }
     finally { setDownloading(undefined); }
   }

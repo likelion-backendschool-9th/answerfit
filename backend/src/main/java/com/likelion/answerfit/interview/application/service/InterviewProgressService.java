@@ -1,8 +1,14 @@
 package com.likelion.answerfit.interview.application.service;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.likelion.answerfit.global.exception.CustomException;
@@ -13,8 +19,12 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailu
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
+import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public final class InterviewProgressService implements InterviewProgressUseCase {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -22,16 +32,25 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private static final int KEEP_MAX_DAYS = 50;
     private static final int MAX_ANSWER_SECONDS = Short.MAX_VALUE;
     private static final int MAX_TRANSCRIPT_LENGTH = 10_000;
+    // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
+    private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
+    // 프론트 면접 준비 화면(CheckStep)의 미리 듣기 문장과 같다.
+    static final String SAMPLE_TEXT = "안녕하세요. 면접관 목소리가 잘 들리나요?";
 
     private final InterviewStore store;
     private final Supplier<InterviewAi> ai;
     private final MemberUseCase members;
+    private final BlobStoragePort files;
+    private final String voice;
     private final Clock clock;
 
-    public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members, Clock clock) {
+    public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
+            BlobStoragePort files, String voice, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
+        this.files = files;
+        this.voice = voice;
         this.clock = clock;
     }
 
@@ -44,8 +63,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (client == null) {
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "면접 질문 생성이 아직 설정되지 않았어요.");
         }
-        var source = store.experienceSource(memberId, setup.groupId(), setup);
         try {
+            if (setup.type() == InterviewType.PERSONALITY) {
+                var source = store.personalitySource(memberId, setup);
+                return store.createPersonality(memberId, setup, client.planPersonalityQuestions(source));
+            }
+            var source = store.experienceSource(memberId, setup.groupId(), setup);
             return store.createExperience(memberId, setup, client.generateExperienceQuestions(source));
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
@@ -58,10 +81,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
         // 지금 평가 기준은 사기업만 있다(AI 서버 TRACK_NOT_SUPPORTED).
         if (setup.company() != CompanyType.PRIVATE) throw invalid("공기업 면접은 아직 준비 중이에요.");
-        // shortcut: 인성 면접은 문제은행 질문의 능력단위 저장 방식을 정한 뒤 연다(#88).
-        if (setup.type() != InterviewType.CS && setup.type() != InterviewType.EXPERIENCE) {
-            throw invalid("인성 · 컬쳐핏, PT 면접은 아직 준비 중이에요.");
-        }
+        if (setup.type() == InterviewType.PT) throw invalid("PT 면접은 아직 준비 중이에요.");
         if (setup.count() < 3 || setup.count() > 8) throw invalid("질문 수는 3~8개로 골라 주세요.");
         if (setup.type() == InterviewType.EXPERIENCE && setup.groupId() == null) throw invalid("서류 그룹을 골라 주세요.");
         LocalDate today = LocalDate.now(clock.withZone(KST));
@@ -82,6 +102,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         checkMember(memberId);
         if (seconds < 0 || seconds > MAX_ANSWER_SECONDS) throw invalid("답변 시간이 올바르지 않아요.");
         String text = transcript == null || transcript.isBlank() ? null : transcript.strip();
+        if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
         if (record.replay()) return record.existingFollowUp();
@@ -92,6 +113,78 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         } catch (AiFailure failure) {
             // 턴 점검이 실패해도 면접은 다음 질문으로 이어 간다. 평가는 사전 검사를 VALID로 보고 진행한다.
             return null;
+        }
+    }
+
+    /** 저장된 녹화를 글자로 바꾼다. 녹화가 없거나 바꿀 수 없는 녹화면 null, 무음이면 빈 문자열이다. */
+    private String transcribe(long memberId, long sessionId, long questionId) {
+        InterviewAi client = ai.get();
+        if (client == null) return null;
+        var key = store.unansweredVideoKey(memberId, sessionId, questionId);
+        if (key.isEmpty()) return null;
+        byte[] audio;
+        String mediaType;
+        try {
+            var blob = files.find(key.get()).orElse(null);
+            // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
+            if (blob == null || blob.size() > MAX_STT_BYTES) return null;
+            mediaType = blob.mediaType();
+            try (var stream = files.open(key.get())) {
+                audio = stream.readAllBytes();
+            }
+        } catch (IOException failure) {
+            throw new CustomException(ErrorCode.SERVER_ERROR, "저장한 답변 영상을 읽지 못했어요. 다시 시도해 주세요.");
+        }
+        try {
+            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType);
+        } catch (AiFailure failure) {
+            // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
+            if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+            // 브라우저마다 녹화 형식이 달라(Safari는 mp4) 받지 못한 형식을 찾을 수 있게 남긴다. 답변 내용은 남기지 않는다.
+            log.warn("답변 녹화를 글자로 바꾸지 못함: question={}, mediaType={}", questionId, mediaType);
+            return null;
+        }
+    }
+
+    @Override
+    public byte[] speech(long memberId, long sessionId, long questionId) {
+        checkMember(memberId);
+        var question = store.questionText(memberId, sessionId, questionId);
+        return synthesize(question.text(), question.shared());
+    }
+
+    @Override
+    public byte[] sampleSpeech(long memberId) {
+        checkMember(memberId);
+        return synthesize(SAMPLE_TEXT, true);
+    }
+
+    /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. shared인 문장만 음성을 저장해 다시 쓴다. */
+    private byte[] synthesize(String text, boolean shared) {
+        String key = speechKey(voice, text);
+        if (shared) {
+            var saved = store.speech(key);
+            if (saved.isPresent()) return saved.get();
+        }
+        InterviewAi client = ai.get();
+        if (client == null) {
+            throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "질문 음성이 아직 설정되지 않았어요.");
+        }
+        try {
+            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice);
+            if (shared) store.saveSpeech(key, voice, audio);
+            return audio;
+        } catch (AiFailure failure) {
+            throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+        }
+    }
+
+    static String speechKey(String voice, String text) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest((voice + "\n" + text).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 
