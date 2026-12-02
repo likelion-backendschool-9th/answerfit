@@ -23,6 +23,13 @@ Spring의 Java HTTP 클라이언트가 보내는 HTTP/2 업그레이드 요청�
 
 `GET /internal/v1/health`를 뺀 모든 요청에 `X-Internal-Token` 헤더가 필요하다.
 
+## API 더하기
+
+`app/api/v1/`에 모듈을 하나 만들고 `router`와 `install(app, deps)`를 둔다. `install`은 그 API가 쓸 서비스를 만들어 `app.state`에 둔다. `main.py`와 `router.py`는 고치지 않는다. 여러 기능을 동시에 개발해도 두 파일에서 충돌이 나지 않게 하기 위해서다.
+
+- 공용 의존성(설정, LLM runner, 평가 기준, HTTP·임베딩 클라이언트)은 `app/api/deps.py`의 `Deps`로 받는다.
+- 설정은 `app/core/settings.py`에 기능별 주석 아래에 모아 둔다.
+
 ## 검사
 
 ```bash
