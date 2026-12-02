@@ -205,7 +205,8 @@ class InterviewProgressIntegrationTest {
         assertThat(session(Long.parseLong(id)).getStatus()).isEqualTo(SessionStatus.ANALYZING);
         assertThat(jdbc.queryForObject("select count(*) from interview_questions where session_id = ?", Long.class,
                 Long.parseLong(id))).isEqualTo(3);
-        answer(id, main, "{\"seconds\":1}").andExpect(status().isBadRequest());
+        answer(id, main, "{\"seconds\":1}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-601"));
         call(get(INTERVIEWS + "/" + id), member).andExpect(status().isNotFound());
     }
 

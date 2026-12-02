@@ -20,7 +20,7 @@
 
 ## API
 
-`POST /api/v1/interviews/{sessionId}/analysis/retry` — `ANALYSIS_FAILED`인 본인 회차만 받는다. 다른 상태면 400, 본인 회차가 아니면 403이다. 결과와 진행률 조회는 #78의 API를 쓴다.
+`POST /api/v1/interviews/{sessionId}/analysis/retry` — `ANALYSIS_FAILED`인 본인 회차만 받는다. 다른 상태면 409(`INTERVIEW_STATE_CONFLICT`), 본인 회차가 아니면 403이다. 결과와 진행률 조회는 #78의 API를 쓴다.
 
 ## 범위 밖
 
