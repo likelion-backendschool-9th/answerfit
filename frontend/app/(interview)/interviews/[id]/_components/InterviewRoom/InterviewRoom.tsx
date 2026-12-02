@@ -52,8 +52,13 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
   }, [phase, paused, question]);
 
   const analyze = useEffectEvent(async (isCurrent: () => boolean) => {
-    // 업로드에 실패해도 답변은 보낸다. 녹화는 면접을 마치기 전에 다시 올린다
-    await uploadAnswerRecording(interview.id, question.id).catch(() => {});
+    // 서버가 올린 녹화로 답을 글자로 바꾸므로, 올리지 못하면 답을 보내지 않고 다시 시도하게 한다
+    try {
+      await uploadAnswerRecording(interview.id, question.id);
+    } catch (error) {
+      if (isCurrent()) dispatch({ type: "failed", error: error instanceof Error ? error.message : "영상을 저장하지 못했어요. 다시 시도해 주세요." });
+      return;
+    }
     const result = await submitAnswerAction({ interviewId: interview.id, questionId: question.id, seconds: state.answerSeconds }).catch(() => ({
       ok: false as const,
       error: "분석하지 못했어요. 다시 시도해 주세요.",
