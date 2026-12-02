@@ -31,6 +31,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.Turn;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOutcome;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
+import com.likelion.answerfit.interview.application.port.out.InterviewStore.UnansweredVideo;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewQuestionSource;
@@ -226,7 +227,7 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId) {
+    public Optional<UnansweredVideo> unansweredVideo(long memberId, long sessionId, long questionId) {
         return transaction.execute(status -> {
             if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
             var question = em.find(InterviewQuestion.class, questionId);
@@ -234,7 +235,13 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
+            if (question.getAnsweredAt() != null || question.getVideoKey() == null) return Optional.<UnansweredVideo>empty();
+            var main = question.isMain() ? question : question.getMainQuestion();
+            List<String> hints = main.getInterviewType() == InterviewType.CS && main.getBankQuestionId() != null
+                    ? em.createQuery("select k.keyword from QuestionKeyword k where k.question.id = :id order by k.sortOrder",
+                            String.class).setParameter("id", main.getBankQuestionId()).getResultList()
+                    : List.of();
+            return Optional.of(new UnansweredVideo(question.getVideoKey(), hints));
         });
     }
 

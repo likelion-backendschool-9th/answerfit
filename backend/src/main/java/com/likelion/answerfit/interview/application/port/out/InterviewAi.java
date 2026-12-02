@@ -17,7 +17,8 @@ public interface InterviewAi {
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
     /** 무음이면 빈 문자열이다. */
-    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+    /** phraseHints는 인식을 돕는 용어(Azure phrase list)다. */
+    String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure;
 
     /** 문장을 읽은 MP3 */
     byte[] synthesize(String requestId, String text, String voice) throws AiFailure;

@@ -120,23 +120,23 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private String transcribe(long memberId, long sessionId, long questionId) {
         InterviewAi client = ai.get();
         if (client == null) return null;
-        var key = store.unansweredVideoKey(memberId, sessionId, questionId);
-        if (key.isEmpty()) return null;
+        var video = store.unansweredVideo(memberId, sessionId, questionId).orElse(null);
+        if (video == null) return null;
         byte[] audio;
         String mediaType;
         try {
-            var blob = files.find(key.get()).orElse(null);
+            var blob = files.find(video.key()).orElse(null);
             // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
             if (blob == null || blob.size() > MAX_STT_BYTES) return null;
             mediaType = blob.mediaType();
-            try (var stream = files.open(key.get())) {
+            try (var stream = files.open(video.key())) {
                 audio = stream.readAllBytes();
             }
         } catch (IOException failure) {
             throw new CustomException(ErrorCode.SERVER_ERROR, "저장한 답변 영상을 읽지 못했어요. 다시 시도해 주세요.");
         }
         try {
-            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType);
+            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType, video.sttHints());
         } catch (AiFailure failure) {
             // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
             if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
