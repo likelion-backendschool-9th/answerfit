@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { bankHref, shortTime } from "@/features/admin/rules";
+import { bankHref, partialListNotice, shortTime } from "@/features/admin/rules";
 import type { PendingQuestion } from "@/features/admin/types";
 import { daysUntil } from "@/features/interview/result";
 import { todayInSeoul } from "@/features/interview/setup";
@@ -9,13 +9,19 @@ import styles from "./PendingList.module.css";
 
 const ALL = { kind: null, category: null, page: 1 };
 
-export function PendingList({ questions, today }: { questions: PendingQuestion[]; today: string }) {
+export function PendingList({ items: questions, total, today }: { items: PendingQuestion[]; total: number; today: string }) {
+  const partial = partialListNotice(questions.length, total);
   const oldest = questions.reduce((days, { createdAt }) => Math.max(days, daysUntil(today, todayInSeoul(new Date(createdAt)))), 0);
   return (
     <>
       <p className={styles.notice}>
         <Icon name="info" size={18} /> 승인하면 AI가 모범답안과 핵심 키워드를 만들고, 문제 은행과 질문 아카이브에 바로 반영돼요. 승인 뒤에는 등록한 사용자가 수정 · 삭제할 수 없어요.
       </p>
+      {partial && (
+        <p className={styles.notice} role="status">
+          <Icon name="info" size={18} /> {partial} 처리하면 다음 질문이 이어서 보여요.
+        </p>
+      )}
       <ul className={styles.list}>
         {questions.map(({ id, code, revision, category, text, nickname, email, createdAt, similar }) => (
           <li key={id} className={styles.card}>

@@ -27,6 +27,10 @@ function paginate<T>(items: T[], page: number, size: number) {
 // ---------- 문제 은행 ----------
 export const PERSONALITY_CATEGORIES = ["협업", "성장", "지원 동기", "문제 해결"];
 export const BANK_PAGE_SIZE = 10;
+/** 승인 대기·신고 목록은 쪽을 나누지 않고 최근 것부터 이만큼만 받는다 */
+export const LIST_LIMIT = 100;
+/** 받은 것보다 전체가 많으면 일부만 보인다고 알린다. 다 받았으면 null */
+export const partialListNotice = (shown: number, total: number) => (total > shown ? `전체 ${total}건 중 최근 ${shown}건만 보여요.` : null);
 export const ANSWER_MAX = 2000;
 export const HINT_MAX = 2000;
 export const KEYWORD_MAX = 20;

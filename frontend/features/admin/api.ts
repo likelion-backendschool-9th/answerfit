@@ -7,7 +7,7 @@ import { getAccessToken } from "@/features/session/session";
 import { toQuestionCategories, type CategoryResponse } from "@/features/question/read-model";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import { BANK_PAGE_SIZE, changedFields, KIND_NAME, MOCK_CATEGORIES, reasonLabel, searchBank, sortReasons, type BankQuery } from "./rules";
+import { BANK_PAGE_SIZE, changedFields, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, sortReasons, type BankQuery } from "./rules";
 import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
@@ -39,7 +39,7 @@ type ReportGroupDto = {
 };
 type ReportEntryDto = { id: string; reasonType: string; detail: string | null; status: "PENDING" | "ACCEPTED" | "DISMISSED"; createdAt: string };
 type ReportsDto = {
-  items: ReportGroupDto[]; counts: { pendingQuestionCount: number };
+  items: ReportGroupDto[]; totalCount: number; counts: { pendingQuestionCount: number };
   detail: { entries: ReportEntryDto[] } | null;
 };
 
@@ -113,24 +113,27 @@ export async function getBankPage(bankQuery: BankQuery): Promise<BankPage> {
   return { items: result.items.map(toBankQuestion), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
 }
 
-/** 승인을 기다리는 사용자 CS 질문. 오래된 것까지 한 번에 본다(최대 100개) */
-export async function getPending(): Promise<PendingQuestion[]> {
-  if (await inMock()) return listDemoPending();
-  const result = await call<AdminQuestions>(`/questions?${query({ major: "CS", source: "USER", status: "PENDING", sort: "LATEST", pageSize: 100 })}`);
-  return result.items.map((item) => ({
+/** 승인을 기다리는 사용자 CS 질문. 최근 것부터 LIST_LIMIT개를 받고, 전체 수(total)를 함께 준다 */
+export async function getPending(): Promise<{ items: PendingQuestion[]; total: number }> {
+  if (await inMock()) return whole(await listDemoPending());
+  const result = await call<AdminQuestions>(`/questions?${query({ major: "CS", source: "USER", status: "PENDING", sort: "LATEST", pageSize: LIST_LIMIT })}`);
+  return { total: result.totalCount, items: result.items.map((item) => ({
     id: item.id, code: item.code, revision: item.revision, category: item.category?.name ?? "CS", text: item.content,
     nickname: item.author?.nickname ?? "탈퇴한 회원", email: item.author?.email ?? "", createdAt: item.createdAt, similar: null,
-  }));
+  })) };
 }
 
-/** 질문별 신고 묶음(최근 신고 순, 최대 100개). selected 질문은 개별 신고까지 채운다 */
-export async function getReports(selected: string | null): Promise<ReportedQuestion[]> {
-  if (await inMock()) return listDemoReports();
-  const list = await call<ReportsDto>(`/question-reports?${query({ status: "ALL", pageSize: 100 })}`);
+/** 질문별 신고 묶음(최근 신고 순, LIST_LIMIT개까지)과 전체 묶음 수. selected 질문은 개별 신고까지 채운다 */
+export async function getReports(selected: string | null): Promise<{ items: ReportedQuestion[]; total: number }> {
+  if (await inMock()) return whole(await listDemoReports());
+  const list = await call<ReportsDto>(`/question-reports?${query({ status: "ALL", pageSize: LIST_LIMIT })}`);
   const target = list.items.find((group) => group.questionId === selected) ?? list.items.find((group) => group.pendingCount > 0) ?? list.items[0];
   const detail = target ? await call<ReportsDto>(`/question-reports?${query({ questionId: target.questionId, entryPageSize: 100 })}`) : null;
-  return list.items.map((group) => toReport(group, group === target ? (detail?.detail?.entries ?? []) : []));
+  return { total: list.totalCount, items: list.items.map((group) => toReport(group, group === target ? (detail?.detail?.entries ?? []) : [])) };
 }
+
+/** 목업은 전부 준다 */
+const whole = <T,>(items: T[]) => ({ items, total: items.length });
 
 /** before가 없으면 등록이다. 수정은 바뀐 칸만 조회한 버전과 함께 보낸다. 바뀐 것이 없으면 아무것도 보내지 않는다 */
 export async function saveBank(before: BankQuestion | null, draft: QuestionDraft): Promise<boolean> {

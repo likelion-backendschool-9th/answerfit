@@ -25,8 +25,8 @@ export default async function AdminQuestionsPage({ searchParams }: Props) {
     <AdminPage title="질문 관리" description="문제 은행 질문과 모범답안, 사용자가 올린 질문, 신고를 한곳에서 처리해요." today={today}>
       <AdminTabs current={tab} counts={{ bank: counts.bank, pending: counts.pending, reports: counts.reports }} />
       {tab === "bank" && <Bank params={params} counts={counts} categories={categories} />}
-      {tab === "pending" && <PendingList questions={await getPending()} today={today} />}
-      {tab === "reports" && <ReportView reports={await getReports(selected)} selected={params.report} />}
+      {tab === "pending" && <PendingList {...await getPending()} today={today} />}
+      {tab === "reports" && <ReportView {...await getReports(selected)} selected={params.report} />}
     </AdminPage>
   );
 }
