@@ -57,9 +57,9 @@ public class AdminMemberController {
         return ApiResponse.ok();
     }
 
-    @PutMapping("/{memberId}/daily-limit")
-    public ApiResponse<Void> changeDailyLimit(@PathVariable String memberId, @RequestBody DailyLimitRequest request) {
-        adminMemberUseCase.changeDailyLimit(id(memberId), request.dailyLimit());
+    @PutMapping("/{memberId}/interview-limit")
+    public ApiResponse<Void> changeInterviewLimit(@PathVariable String memberId, @RequestBody InterviewLimitRequest request) {
+        adminMemberUseCase.changeInterviewLimit(id(memberId), request.interviewLimit(), Boolean.TRUE.equals(request.unlimited()));
         return ApiResponse.ok();
     }
 
@@ -81,8 +81,8 @@ public class AdminMemberController {
         }
     }
 
-    /** dailyLimit이 null이면 기본값으로 돌아간다 */
-    public record DailyLimitRequest(Integer dailyLimit) {
+    /** unlimited가 true면 무제한. 아니고 interviewLimit이 null이면 기본값으로 돌아간다 */
+    public record InterviewLimitRequest(Integer interviewLimit, Boolean unlimited) {
     }
 
     /** releaseOn이 null이면 영구 정지 */
@@ -91,8 +91,8 @@ public class AdminMemberController {
 
     /** 프론트 AdminMember 형식. id는 문자열, provider는 local·kakao·google·github, 날짜는 YYYY-MM-DD */
     public record MemberResponse(String id, String nickname, String email, String provider, String joinedOn,
-            String lastSeenOn, long interviews, long questions, SuspensionResponse suspension, int dailyLimit,
-            boolean customDailyLimit) {
+            String lastSeenOn, long interviews, long questions, SuspensionResponse suspension,
+            Integer interviewLimit, boolean customInterviewLimit) {
 
         static MemberResponse from(AdminMemberView view) {
             var suspension = view.suspension();
@@ -101,7 +101,7 @@ public class AdminMemberController {
                     view.joinedOn().toString(), view.lastSeenOn().toString(), view.interviews(), view.questions(),
                     suspension == null ? null : new SuspensionResponse(
                             suspension.releaseOn() == null ? null : suspension.releaseOn().toString(), suspension.reason()),
-                    view.dailyLimit(), view.customDailyLimit());
+                    view.interviewLimit(), view.customInterviewLimit());
         }
     }
 

@@ -62,7 +62,7 @@ public enum ErrorCode {
 
     // 6xx: 면접 진행·평가
     INTERVIEW_STATE_CONFLICT(ErrorDomain.BUSINESS, "601", HttpStatus.CONFLICT, "면접 상태가 바뀌었어요. 다시 확인해 주세요."),
-    INTERVIEW_DAILY_LIMIT_REACHED(ErrorDomain.BUSINESS, "602", HttpStatus.CONFLICT, "오늘 볼 수 있는 면접을 모두 봤어요."),
+    INTERVIEW_LIMIT_REACHED(ErrorDomain.BUSINESS, "602", HttpStatus.CONFLICT, "볼 수 있는 면접을 모두 봤어요."),
 
     // ===== INFRA: 외부 연동 =====
     // 1xx: 소셜 로그인 제공자(카카오·구글·GitHub). detail에 제공자 이름을 넣은 문장을 쓴다

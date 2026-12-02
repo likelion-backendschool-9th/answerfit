@@ -67,9 +67,13 @@ public class UserJpaEntity {
     @Column(name = "suspension_released_at")
     private Instant suspensionReleasedAt;
 
-    /** 회원별 하루 면접 한도. null이면 설정의 기본값. UserPort.changeDailyInterviewLimit으로만 바꾼다 */
-    @Column(name = "daily_interview_limit")
-    private Integer dailyInterviewLimit;
+    /** 회원별 계정당 면접 한도. null이면 설정의 기본값. UserPort.changeInterviewLimit으로만 바꾼다 */
+    @Column(name = "interview_limit")
+    private Integer interviewLimit;
+
+    /** true면 면접 횟수를 제한하지 않는다. UserPort.changeInterviewLimit으로만 바꾼다 */
+    @Column(name = "interview_unlimited", nullable = false)
+    private boolean interviewUnlimited;
 
     /** 마지막으로 로그인한 시각. 도메인 모델은 모르고, 로그인할 때 UserPort.recordLogin으로만 바꾼다 */
     @Column(name = "last_login_at")

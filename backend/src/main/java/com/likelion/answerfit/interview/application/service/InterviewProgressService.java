@@ -60,12 +60,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
-    /** 하루 이용 한도(#72). 시작하면 음성·AI 비용이 들어 화면뿐 아니라 여기서도 막는다. */
+    /** 계정당 면접 한도(#124). 시작하면 음성·AI 비용이 들어 화면뿐 아니라 여기서도 막는다. */
     private void requireRemaining(long memberId) {
         var usage = usages.getUsage(memberId);
-        if (usage.remainingToday() <= 0) {
-            throw new CustomException(ErrorCode.INTERVIEW_DAILY_LIMIT_REACHED,
-                    "오늘 볼 수 있는 면접을 모두 봤어요(하루 %d회). 내일 다시 시작해 주세요.".formatted(usage.dailyLimit()));
+        if (usage.exhausted()) {
+            throw new CustomException(ErrorCode.INTERVIEW_LIMIT_REACHED,
+                    "볼 수 있는 면접을 모두 봤어요(계정당 %d회). 더 보려면 관리자에게 문의해 주세요.".formatted(usage.interviewLimit()));
         }
     }
 
