@@ -93,7 +93,7 @@ auth/
 - [ ] 리프레시 토큰과 로그아웃할 때 토큰을 무효로 만드는 방법
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
 - [ ] 탈퇴 회원의 서류·경험·질문·면접 기록을 지울지, 언제 지울지 (각 도메인)
-- [ ] 한도를 넘긴 면접 시작을 백엔드에서 막기. 면접 시작 API가 `UsageUseCase.getUsage`로 확인한다(면접 도메인)
 - [ ] 계정 설정의 소셜 계정 연결·해제
+- [ ] **운영 배포 전 면접 생성 API에서 하루 한도 확인(#72).** 지금은 화면 버튼만 막는다. 면접 생성 API가 `UsageUseCase.getUsage`로 확인한다(면접 도메인). [daily-limit.md](daily-limit.md#아직-안-되는-것)
 - [ ] **운영 배포 전 임시 관리자 로그인(#69) 삭제.** 누구나 관리자가 된다. 첫 관리자를 정하는 운영 방식(예: DB에서 직접 지정)도 그때 정한다
 - [ ] application 계층이 `global`의 `CustomException`·`ErrorCode`(HTTP 상태 포함)에 의존한다. `global`을 정리할 때 도메인 예외와 HTTP 변환을 나눌지 같이 본다. (#51 리뷰)
