@@ -20,6 +20,12 @@ public interface EvaluationJobs {
     /** result가 null이면 평가할 수 없는 스레드로 저장한다. */
     void complete(ThreadClaim claim, JsonNode result);
 
+    /** 판정하지 못한 스레드를 점수 없이 message와 함께 끝낸다. 회차는 계속 진행한다. */
+    void skip(ThreadClaim claim, String message);
+
+    /** 다시 받은 턴 판정을 질문의 사전 검사 결과와 rubric_meta에 저장한다. */
+    void saveJudgment(long questionId, String precheck, JsonNode meta);
+
     void retryAt(ThreadClaim claim, Instant at);
 
     /** 스레드를 실패로 두고 회차를 ANALYSIS_FAILED로 바꾼다. */

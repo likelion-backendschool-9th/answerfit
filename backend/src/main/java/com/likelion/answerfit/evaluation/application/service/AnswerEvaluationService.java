@@ -1,22 +1,31 @@
 package com.likelion.answerfit.evaluation.application.service;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.likelion.answerfit.evaluation.application.port.in.AnswerEvaluationUseCase;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.EvaluationFailure;
+import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.ThreadInput;
+import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.Turn;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs.SectionClaim;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs.ThreadClaim;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+
+import tools.jackson.databind.node.ObjectNode;
 
 public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
 
     static final int MAX_ATTEMPTS = 3;
     private static final long RETRY_DELAY_SECONDS = 15;
+    private static final String NOT_JUDGED = "답변 판정을 받지 못해 이 질문은 평가하지 않았어요.";
 
     private final EvaluationJobs jobs;
     private final Supplier<EvaluationClient> clients;
@@ -55,8 +64,20 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             jobs.complete(claim, null);
             return;
         }
+        ThreadInput input;
         try {
-            jobs.complete(claim, client.evaluateThread(claim.input()));
+            input = fillJudgments(claim.input(), client);
+        } catch (EvaluationFailure failure) {
+            // 다시 판정도 못 하면 이 질문만 평가하지 않고 회차는 계속 집계한다.
+            if (failure.retryable() && claim.attempt() < MAX_ATTEMPTS) {
+                jobs.retryAt(claim, clock.instant().plusSeconds(RETRY_DELAY_SECONDS * claim.attempt()));
+            } else {
+                jobs.skip(claim, NOT_JUDGED);
+            }
+            return;
+        }
+        try {
+            jobs.complete(claim, client.evaluateThread(input));
         } catch (EvaluationFailure failure) {
             if (failure.retryable() && claim.attempt() < MAX_ATTEMPTS) {
                 jobs.retryAt(claim, clock.instant().plusSeconds(RETRY_DELAY_SECONDS * claim.attempt()));
@@ -64,6 +85,31 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
                 jobs.fail(claim, failure.getMessage());
             }
         }
+    }
+
+    /**
+     * CS 스레드 판정은 사전 검사를 통과한 턴마다 턴 판정이 있어야 한다. 턴 점검이 시간 초과·실패해 빠진 판정을
+     * 다시 받아 저장한다. 다시 받은 결과가 사전 검사에 걸리면 그 결과를 그대로 쓴다.
+     */
+    private ThreadInput fillJudgments(ThreadInput input, EvaluationClient client) throws EvaluationFailure {
+        if (input.type() != InterviewType.CS) return input;
+        List<Turn> turns = new ArrayList<>(input.turns());
+        boolean changed = false;
+        for (int index = 0; index < turns.size(); index++) {
+            Turn turn = turns.get(index);
+            boolean passed = turn.precheck() == null || "VALID".equals(turn.precheck());
+            if (!passed || turn.meta().hasNonNull("judgment")) continue;
+            var judged = client.judgeCsTurn(UUID.randomUUID().toString(), input.companyType(),
+                    input.bank(), turns.subList(0, index + 1));
+            ObjectNode meta = (ObjectNode) turn.meta().deepCopy();
+            meta.set("judgment", judged.judgment());
+            meta.set("similarity", judged.similarity());
+            jobs.saveJudgment(turn.questionId(), judged.precheck(), meta);
+            turns.set(index, new Turn(turn.questionId(), turn.main(), turn.text(), turn.answerText(), judged.precheck(), meta));
+            changed = true;
+        }
+        return changed ? new ThreadInput(input.requestId(), input.type(), input.companyType(), input.mainQuestionId(),
+                input.intent(), turns, input.bank(), input.hasJobDescription(), input.coreValues()) : input;
     }
 
     /** 기록했거나 회차를 실패로 바꿨으면 true, 일시 오류로 다음 주기에 다시 할 일이면 false */

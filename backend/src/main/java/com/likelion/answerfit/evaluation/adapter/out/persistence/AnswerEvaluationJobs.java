@@ -131,12 +131,28 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
 
     @Override
     public void complete(ThreadClaim claim, JsonNode result) {
+        complete(claim, result, NO_ANSWER);
+    }
+
+    @Override
+    public void skip(ThreadClaim claim, String message) {
+        complete(claim, null, message);
+    }
+
+    @Override
+    public void saveJudgment(long questionId, String precheck, JsonNode meta) {
+        transaction.executeWithoutResult(status ->
+                em.find(InterviewQuestion.class, questionId).recordAiMeta(precheck, json.writeValueAsString(meta)));
+    }
+
+    /** result가 null이면 점수 없이 message를 남긴다. */
+    private void complete(ThreadClaim claim, JsonNode result, String message) {
         transaction.executeWithoutResult(status -> {
             if (!owns(claim)) return;
             var main = em.find(AnswerEvaluation.class, claim.mainQuestionId());
             if (!analyzing(main.getQuestion().getSession())) return;
             if (result == null) {
-                main.complete(null, null, null, NO_ANSWER, List.of(), null, null, List.of(), List.of(), null, null);
+                main.complete(null, null, null, message, List.of(), null, null, List.of(), List.of(), null, null);
             } else {
                 complete(main, result, true);
                 ObjectNode stored = ((ObjectNode) result.deepCopy());
@@ -153,7 +169,7 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 if (evaluation.getStatus() != EvaluationStatus.RUNNING) evaluation.start();
                 // 꼬리질문은 메인 질문과 한 스레드로 판정하므로 같은 점수와 코멘트를 보여 준다.
                 if (result == null) {
-                    evaluation.complete(null, null, null, NO_ANSWER, List.of(), null, null, List.of(), List.of(), null, null);
+                    evaluation.complete(null, null, null, message, List.of(), null, null, List.of(), List.of(), null, null);
                 } else {
                     complete(evaluation, result, false);
                 }
