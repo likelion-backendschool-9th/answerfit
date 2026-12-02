@@ -8,6 +8,9 @@ import { readStore, writeStore } from "./store";
 
 const SUSPENSIONS = "suspensions";
 const RELEASES = "releases";
+const LIMITS = "daily-limits";
+/** 목업의 하루 면접 한도 기본값. 백엔드 기본값과 같다 */
+export const DEMO_DAILY_LIMIT = 3;
 
 type Row = [id: string, nickname: string, email: string, provider: LoginProvider, joined: string, seen: string, interviews: number, questions: number];
 
@@ -34,12 +37,19 @@ const defaults = (): Record<string, Suspension | null> => ({
 });
 const readSuspensions = () => readStore(SUSPENSIONS, defaults());
 
+const readLimits = () => readStore<Record<string, number | null>>(LIMITS, { yejun: 1 });
+
 export async function listDemoMembers(): Promise<AdminMember[]> {
-  const suspensions = await readSuspensions();
+  const [suspensions, limits] = await Promise.all([readSuspensions(), readLimits()]);
   const today = todayInSeoul(new Date());
   return ROWS.map(([id, nickname, email, provider, joined, seen, interviews, questions]) => {
     const found = suspensions[id] ?? null;
-    return { id, nickname, email, provider, joinedOn: demoDate(joined), lastSeenOn: demoDate(seen), interviews, questions, suspension: found && isSuspended(found.releaseOn, today) ? found : null };
+    const custom = limits[id] ?? null;
+    return {
+      id, nickname, email, provider, joinedOn: demoDate(joined), lastSeenOn: demoDate(seen), interviews, questions,
+      suspension: found && isSuspended(found.releaseOn, today) ? found : null,
+      dailyLimit: custom ?? DEMO_DAILY_LIMIT, customDailyLimit: custom !== null,
+    };
   });
 }
 
@@ -56,6 +66,10 @@ export async function demoMemberSummary(): Promise<MemberSummary> {
 
 export async function suspendDemoMember(id: string, suspension: Suspension) {
   await writeStore(SUSPENSIONS, { ...(await readSuspensions()), [id]: suspension });
+}
+
+export async function setDemoDailyLimit(id: string, limit: number | null) {
+  await writeStore(LIMITS, { ...(await readLimits()), [id]: limit });
 }
 
 export async function releaseDemoMember(id: string) {

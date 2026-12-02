@@ -1,0 +1,21 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/transcriptions",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "audioUrl": "https://bucket.s3.ap-northeast-2.amazonaws.com/answer.webm?X-Amz-Signature=example",
+    "contentType": "video/webm;codecs=vp8,opus",
+    "locale": "ko-KR",
+    "phraseHints": [
+      "B+Tree",
+      "카디널리티"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "text": "인덱스는 B+Tree로 정렬되어 조회가 빠릅니다.",
+    "durationSec": 74.2,
+    "phraseHintsApplied": true
+  }
+}
