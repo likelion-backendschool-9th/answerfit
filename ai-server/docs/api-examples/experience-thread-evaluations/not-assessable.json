@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/experience/thread-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "hasJobDescription": true,
+    "thread": {
+      "mainQuestionId": 101,
+      "intent": "문제를 관찰 가능한 현상으로 정의하고 원인을 검증했는지 확인",
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U2"
+        ],
+        "targetCriteriaIds": [
+          "U2-C1",
+          "U2-C2",
+          "U2-C3",
+          "U2-C4"
+        ]
+      },
+      "turns": [
+        {
+          "questionId": 101,
+          "kind": "MAIN",
+          "text": "주문 조회가 느려진 원인을 어떻게 찾으셨나요?",
+          "answerText": "시청해주셔서 감사합니다",
+          "precheck": "STT_NOISE",
+          "probeId": null
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "mainQuestionId": 101,
+    "rubricVersion": "private-v4-2026-12-01/private-experience-v4-2026-12-01",
+    "status": "NOT_ASSESSABLE",
+    "criteria": [],
+    "delivery": [],
+    "scores": {
+      "units": [],
+      "jobScore": null,
+      "basicScore": null,
+      "totalScore": null,
+      "partial": false,
+      "zeroReason": null
+    },
+    "feedback": {
+      "summary": "답변 음성을 알아듣지 못해 이 질문은 평가하지 않았습니다.",
+      "strengths": [],
+      "improvements": [],
+      "questionIntent": "",
+      "betterAnswerDirection": "",
+      "studyKeywords": [],
+      "notVerified": []
+    },
+    "blindViolations": [],
+    "warnings": [],
+    "llm": null
+  }
+}
