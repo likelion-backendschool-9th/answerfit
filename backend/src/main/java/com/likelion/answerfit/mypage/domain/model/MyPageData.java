@@ -33,7 +33,9 @@ public final class MyPageData {
             boolean reported,
             String createdOn,
             String approvedOn,
-            String answer) {}
+            String answer,
+            String categoryId,
+            String reviewedOn) {}
 
     public record LikedAnswer(
             String id,

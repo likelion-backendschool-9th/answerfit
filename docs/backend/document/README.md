@@ -8,6 +8,7 @@
 
 | 이슈 | 내용 | 문서 |
 | --- | --- | --- |
+| [#87](https://github.com/likelion-backendschool-9th/answerfit/issues/87) | 서류 본문·JD 역량 분석 | [분석](analysis.md) |
 | [#17](https://github.com/likelion-backendschool-9th/answerfit/issues/17) | 경험 정리 API | - |
 
 ## 정한 것
@@ -40,3 +41,7 @@
 - `GET /api/v1/document-groups`는 본인의 그룹과 삭제하지 않은 서류를 반환한다. 기존 N:1 관계를 그대로 사용하며 N:M 전환은 하지 않는다.
 - `POST /api/v1/document-groups/{id}/name`으로 이름을 변경하고, `DELETE /api/v1/document-groups/{id}`로 그룹과 포함 서류를 soft delete한다. 변경·삭제는 본인 그룹만 가능하다. 이름은 화면과 같은 1~30자다.
 - 그룹 삭제는 면접 회차와 평가를 삭제하지 않는다. 파일 원본 저장과 신규 그룹 등록은 기존 화면에도 준비 중인 별도 기능이다.
+
+## 서류 분석 (#87)
+
+- [분석 계약과 입력 정책](analysis.md)에 따라 기존 본문·역량 상태를 연결한다. JD 역량 완료 전에는 그룹을 준비 완료로 표시하지 않는다.

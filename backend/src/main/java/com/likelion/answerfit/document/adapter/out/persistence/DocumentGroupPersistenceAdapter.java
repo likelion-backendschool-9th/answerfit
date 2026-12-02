@@ -4,7 +4,6 @@ import com.likelion.answerfit.document.application.port.out.DocumentGroupPort;
 import com.likelion.answerfit.document.domain.model.DocumentGroupView;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentGroup;
-import com.likelion.answerfit.document.entity.ExtractStatus;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -13,9 +12,11 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -28,7 +29,7 @@ public class DocumentGroupPersistenceAdapter implements DocumentGroupPort {
         var groups =
                 em.createQuery(
                                 "select g from DocumentGroup g where g.userId = :member order by"
-                                        + " g.createdAt desc, g.id desc",
+                                    + " g.createdAt desc, g.id desc",
                                 DocumentGroup.class)
                         .setParameter("member", memberId)
                         .getResultList();
@@ -49,21 +50,27 @@ order by d.createdAt, d.id
                 .map(
                         g -> {
                             var docs = documents.getOrDefault(g.getId(), List.of());
-                            String error =
+                            var analysisStartedAt =
                                     docs.stream()
-                                                    .anyMatch(
-                                                            d ->
-                                                                    d.getExtractStatus()
-                                                                            == ExtractStatus.FAILED)
-                                            ? "서류 처리에 실패했어요."
+                                            .filter(d -> d.getAnalysisToken() != null)
+                                            .map(Document::getAnalysisStartedAt)
+                                            .filter(Objects::nonNull)
+                                            .max(Instant::compareTo)
+                                            .orElse(null);
+                            boolean analyzing =
+                                    analysisStartedAt != null
+                                            && analysisStartedAt.isAfter(
+                                                    Instant.now().minusSeconds(180));
+                            String error =
+                                    analyzing
+                                            ? "서류를 분석하고 있어요."
                                             : docs.stream()
-                                                            .anyMatch(
-                                                                    d ->
-                                                                            d.getExtractStatus()
-                                                                                    == ExtractStatus
-                                                                                            .PENDING)
-                                                    ? "원본은 저장됐어요. 문서 분석 연동이 필요해요."
-                                                    : null;
+                                                    .filter(d -> d.getAnalysisError() != null)
+                                                    .map(Document::getAnalysisError)
+                                                    .findFirst()
+                                                    .orElse(null);
+                            if (error == null && docs.stream().anyMatch(d -> !d.analysisComplete()))
+                                error = "서류 본문·역량 분석이 필요해요. 서류 관리에서 분석해 주세요.";
                             var files =
                                     docs.stream()
                                             .map(
@@ -91,7 +98,9 @@ order by d.createdAt, d.id
                                             .atZone(ZoneId.of("Asia/Seoul"))
                                             .toLocalDate()
                                             .toString(),
-                                    files);
+                                    files,
+                                    analyzing,
+                                    analysisStartedAt);
                         })
                 .toList();
     }
@@ -118,7 +127,7 @@ order by d.createdAt, d.id
         if (group.isEmpty()) return false;
         em.createQuery(
                         "select d from Document d where d.documentGroup.id = :id and d.userId ="
-                                + " :member",
+                            + " :member",
                         Document.class)
                 .setParameter("id", id)
                 .setParameter("member", memberId)

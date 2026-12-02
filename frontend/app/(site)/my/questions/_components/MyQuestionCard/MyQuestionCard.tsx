@@ -8,7 +8,7 @@ import styles from "./MyQuestionCard.module.css";
 
 const dots = (date: string) => date.replaceAll("-", ".");
 
-export function MyQuestionCard({ question: { id, category, categoryId, text, status, likes, createdOn, approvedOn } }: { question: ArchiveQuestion }) {
+export function MyQuestionCard({ question: { id, category, categoryId, text, status, likes, createdOn, approvedOn, reviewedOn } }: { question: ArchiveQuestion }) {
   const pending = status === "pending" || status === "rejected";
   return (
     <article className={cn(styles.card, pending && styles.pending)}>
@@ -22,7 +22,8 @@ export function MyQuestionCard({ question: { id, category, categoryId, text, sta
         </Link>
         <p className={styles.date}>
           {createdOn && `${dots(createdOn)} 등록`}
-          {approvedOn && ` · ${dots(approvedOn).slice(5)} 승인`}
+          {status === "approved" && approvedOn && ` · ${dots(approvedOn).slice(5)} 승인`}
+          {status === "rejected" && reviewedOn && ` · ${dots(reviewedOn).slice(5)} 반려`}
         </p>
       </div>
       {pending ? (

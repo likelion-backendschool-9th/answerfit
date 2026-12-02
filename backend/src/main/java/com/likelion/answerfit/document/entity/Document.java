@@ -67,6 +67,13 @@ public class Document {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "analysis_token", length = 36)
+    private String analysisToken;
+    @Column(name = "analysis_started_at")
+    private Instant analysisStartedAt;
+    @Column(name = "analysis_error", length = 300)
+    private String analysisError;
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
@@ -159,4 +166,23 @@ public class Document {
         Assert.state(deletedAt == null, "이미 삭제된 서류입니다.");
         this.deletedAt = Instant.now();
     }
+    public boolean analysisComplete() {
+        return extractStatus == ExtractStatus.SUCCESS && (docType != DocType.JOB_DESCRIPTION || competencyStatus == CompetencyStatus.DONE);
+    }
+    public void beginAnalysis(String token, Instant now) {
+        this.analysisToken = token; this.analysisStartedAt = now; this.analysisError = null;
+        if (extractStatus != ExtractStatus.SUCCESS) extractStatus = ExtractStatus.PENDING;
+        if (docType == DocType.JOB_DESCRIPTION) competencyStatus = CompetencyStatus.RUNNING;
+    }
+    public void finishAnalysis(String text) {
+        if (extractStatus != ExtractStatus.SUCCESS) completeExtraction(text);
+        if (docType == DocType.JOB_DESCRIPTION) completeCompetencyExtraction();
+        analysisToken = null; analysisStartedAt = null; analysisError = null;
+    }
+    public void analysisFailed(String message) {
+        if (extractStatus == ExtractStatus.PENDING) failExtraction();
+        if (docType == DocType.JOB_DESCRIPTION && competencyStatus == CompetencyStatus.RUNNING) failCompetencyExtraction();
+        analysisToken = null; analysisStartedAt = null; analysisError = message;
+    }
+
 }

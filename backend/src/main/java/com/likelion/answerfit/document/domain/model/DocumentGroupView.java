@@ -11,6 +11,8 @@ public record DocumentGroupView(
         String interviewDate,
         String error,
         String createdOn,
-        List<File> files) {
+        List<File> files,
+        boolean analyzing,
+        Instant analysisStartedAt) {
     public record File(String id, String name, String kind, Instant uploadedAt) {}
 }
