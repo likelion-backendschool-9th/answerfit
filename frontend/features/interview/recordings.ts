@@ -1,5 +1,7 @@
 /** 로컬 재생을 유지하고, 면접 종료 전에 서버 저장을 확인한다. */
 const recordings = new Map<string, Blob>();
+/** 답변하는 동안 따로 녹음한 WAV. 서버가 글자로 바꾸는 데만 쓴다(#137) */
+const audios = new Map<string, Blob>();
 const urls = new Map<string, string>();
 const uploading = new Map<string, Promise<void>>();
 const uploaded = new Set<string>();
@@ -7,6 +9,25 @@ const capturing = new Map<string, Promise<void>>();
 const complete = new Map<string, () => void>();
 const failures = new Set<string>();
 const key = (interviewId: string, questionId: string) => `${interviewId}/${questionId}`;
+
+export function saveAnswerAudio(interviewId: string, questionId: string, audio: Blob) {
+  audios.set(key(interviewId, questionId), audio);
+}
+
+/** 답변 음성을 올린다. 올린 뒤에는 브라우저에서 지운다 */
+async function uploadAnswerAudio(interviewId: string, questionId: string) {
+  const name = key(interviewId, questionId);
+  const audio = audios.get(name);
+  if (!audio) return;
+  const body = new FormData();
+  body.append("audio", audio, "answer.wav");
+  const response = await fetch(`/api/interviews/${encodeURIComponent(interviewId)}/questions/${encodeURIComponent(questionId)}/audio`, { method: "PUT", body });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error?.detail ?? "답변 음성을 저장하지 못했어요. 다시 시도해 주세요.");
+  }
+  audios.delete(name);
+}
 
 export function saveRecording(interviewId: string, questionId: string, recording: Blob) {
   forget(key(interviewId, questionId));
@@ -39,7 +60,7 @@ export async function discardRecordings(interviewId: string) {
   const response = await fetch(`/api/interviews/${encodeURIComponent(interviewId)}/videos`, { method: "DELETE" });
   if (!response.ok) throw new Error("면접 영상을 정리하지 못했어요. 다시 시도해 주세요.");
   for (const name of new Set([...recordings.keys(), ...capturing.keys()])) if (name.startsWith(`${interviewId}/`)) {
-    forget(name); complete.get(name)?.(); capturing.delete(name); complete.delete(name); failures.delete(name);
+    forget(name); audios.delete(name); complete.get(name)?.(); capturing.delete(name); complete.delete(name); failures.delete(name);
   }
 }
 
@@ -77,7 +98,8 @@ export function uploadRecording(interviewId: string, questionId: string): Promis
 /** 문항 녹화가 끝나 서버에 올라갈 때까지 기다린다. 서버가 저장된 녹화로 답변을 글자로 바꾼다 */
 export async function uploadAnswerRecording(interviewId: string, questionId: string) {
   await capturing.get(key(interviewId, questionId));
-  // 일시적인 실패는 한 번 더 올린다. 녹화 없이 답을 보내면 글자 없는 답으로 남으므로 그래도 실패하면 알린다
+  // 일시적인 실패는 한 번 더 올린다. 녹음 없이 답을 보내면 글자 없는 답으로 남으므로 그래도 실패하면 알린다
+  await uploadAnswerAudio(interviewId, questionId).catch(() => uploadAnswerAudio(interviewId, questionId));
   await uploadRecording(interviewId, questionId).catch(() => uploadRecording(interviewId, questionId));
 }
 
