@@ -194,4 +194,75 @@ class ProfileControllerTest {
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
         return new MockMultipartFile("photo", "profile.png", "image/png", image.toByteArray());
     }
+    @Test
+    void 저장한_사진을_본인만_조회하고_버전과_비공개_헤더를_반환한다() throws Exception {
+        User owner = local("photo-owner@example.test", "사진회원");
+        User other = local("photo-other@example.test", "다른회원");
+        MockMultipartFile image = photo();
+        mvc.perform(profileForm(owner, "사진회원").file(image)).andExpect(status().isOk());
+        String version = reload(owner).getProfileImageKey();
+        mvc.perform(get("/api/v1/members/me/profile").with(as(owner)))
+                .andExpect(jsonPath("$.data.photoVersion").value(version));
+        mvc.perform(get("/api/v1/members/me/profile/photo").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(image.getBytes()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("image/png"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("private"), org.hamcrest.Matchers.containsString("no-store"))))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"));
+        mvc.perform(get("/api/v1/members/me/profile/photo").param("imageKey", version).with(as(other)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/members/me/profile/photo")).andExpect(status().isUnauthorized());
+    }
+    @Test
+    void 사진_교체와_기본사진_복귀를_조회에도_반영한다() throws Exception {
+        User owner = local("photo-replace@example.test", "교체회원");
+        mvc.perform(profileForm(owner, "교체회원").file(photo())).andExpect(status().isOk());
+        String first = reload(owner).getProfileImageKey();
+        mvc.perform(profileForm(owner, "교체회원").file(photo())).andExpect(status().isOk());
+        String second = reload(owner).getProfileImageKey();
+        assertThat(second).isNotEqualTo(first);
+        mvc.perform(get("/api/v1/members/me/profile").with(as(owner)))
+                .andExpect(jsonPath("$.data.photoVersion").value(second));
+        mvc.perform(profileForm(owner, "교체회원").param("useDefaultPhoto", "true")).andExpect(status().isOk());
+        reload(owner);
+        mvc.perform(get("/api/v1/members/me/profile/photo").with(as(owner))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/members/me/profile").with(as(owner)))
+                .andExpect(jsonPath("$.data.photoVersion").isEmpty());
+    }
+    @Test
+    void JPG도_원본으로_조회하고_원본이_없으면_빈_응답이다() throws Exception {
+        User owner = local("photo-jpeg@example.test", "사진회원");
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "jpeg", output);
+        byte[] jpeg = output.toByteArray();
+        mvc.perform(profileForm(owner, "사진회원").file(new MockMultipartFile("photo", "profile.jpg", "image/jpeg", jpeg)))
+                .andExpect(status().isOk());
+        String key = reload(owner).getProfileImageKey();
+        mvc.perform(get("/api/v1/members/me/profile/photo").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("image/jpeg"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(jpeg));
+        images.deleteById(key);
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/v1/members/me/profile/photo").with(as(owner))).andExpect(status().isNoContent());
+    }
+    @Test
+    void 정지와_탈퇴_회원은_저장한_사진을_조회하지_못한다() throws Exception {
+        User suspended = local("photo-suspended@example.test", "정지회원");
+        mvc.perform(profileForm(suspended, "정지회원").file(photo())).andExpect(status().isOk());
+        suspended = reload(suspended);
+        suspended.suspend("테스트 정지");
+        users.save(suspended);
+        suspended = reload(suspended);
+        mvc.perform(get("/api/v1/members/me/profile/photo").with(as(suspended))).andExpect(status().isForbidden());
+        User withdrawn = local("photo-withdrawn@example.test", "탈퇴회원");
+        mvc.perform(profileForm(withdrawn, "탈퇴회원").file(photo())).andExpect(status().isOk());
+        withdrawn = reload(withdrawn);
+        withdrawn.withdraw();
+        users.save(withdrawn);
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/v1/members/me/profile/photo").with(as(withdrawn))).andExpect(status().isUnauthorized());
+    }
 }
