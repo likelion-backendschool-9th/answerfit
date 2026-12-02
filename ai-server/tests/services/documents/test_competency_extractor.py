@@ -1,5 +1,6 @@
 """라우터부터 가짜 LLM 응답까지 이어서 확인한다."""
 
+import asyncio
 import logging
 from typing import Any
 
@@ -37,10 +38,10 @@ def make_llm(job_skills: list[dict[str, str]], core_values: list[dict[str, str]]
     return FakeLLMClient([LLMResult(data, "actual-model", 11, 7, 120)])
 
 
-def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, **change: Any) -> httpx2.Response:
+def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, timeout_s: float = 120, **change: Any) -> httpx2.Response:
     app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
-    app.state.competency_extractor = CompetencyExtractor(runner, app.state.rubrics)
+    app.state.competency_extractor = CompetencyExtractor(runner, app.state.rubrics, timeout_s)
     body = {
         "requestId": REQUEST_ID,
         "companyType": "PRIVATE",
@@ -189,3 +190,13 @@ def test_schema_fixes_document_ids() -> None:
     assert_strict(schema)
     skill = schema["schema"]["properties"]["job_skills"]["items"]
     assert skill["properties"]["source_document_id"]["enum"] == ["12", "13"]
+
+
+def test_total_timeout_is_504() -> None:
+    class SlowClient(FakeLLMClient):
+        async def generate_json(self, **kwargs: Any) -> LLMResult:
+            await asyncio.sleep(5)
+            return await super().generate_json(**kwargs)
+
+    response = post(SlowClient([]), timeout_s=0.1)
+    assert (response.status_code, response.json()["code"]) == (504, "LLM_TIMEOUT")
