@@ -20,4 +20,7 @@ public interface AdminMemberUseCase {
 
     /** 정지를 푼다. 정지 중이 아니면 NOT_SUSPENDED */
     void release(Long memberId);
+
+    /** 하루 면접 한도를 정한다. null이면 기본값으로 돌아간다. 0~20이 아니면 INVALID_INPUT, 없는 회원은 USER_NOT_FOUND */
+    void changeDailyLimit(Long memberId, Integer dailyLimit);
 }

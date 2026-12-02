@@ -52,6 +52,10 @@ export type AdminMember = {
   interviews: number;
   questions: number;
   suspension: Suspension | null;
+  /** 실제로 적용되는 하루 면접 한도 */
+  dailyLimit: number;
+  /** 관리자가 따로 정한 한도면 true, 기본값이면 false */
+  customDailyLimit: boolean;
 };
 export type MemberSummary = { joinedThisWeek: number; seenToday: number; interviewsThisMonth: number; releasedThisWeek: number };
 

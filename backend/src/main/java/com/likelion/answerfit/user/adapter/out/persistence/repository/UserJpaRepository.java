@@ -24,4 +24,9 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
     @Modifying(flushAutomatically = true)
     @Query("update UserJpaEntity u set u.lastLoginAt = :at where u.id = :id")
     void updateLastLoginAt(Long id, Instant at);
+
+    /** 바꾼 뒤 같은 트랜잭션에서 회원을 다시 읽어도 새 한도가 보이게 영속성 컨텍스트를 비운다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update UserJpaEntity u set u.dailyInterviewLimit = :limit where u.id = :id")
+    void updateDailyInterviewLimit(Long id, Integer limit);
 }

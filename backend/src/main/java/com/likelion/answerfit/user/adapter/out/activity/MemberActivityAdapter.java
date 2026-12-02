@@ -60,4 +60,14 @@ public class MemberActivityAdapter implements MemberActivityPort {
                 """, Map.of("from", Timestamp.from(from)), Long.class);
         return count == null ? 0 : count;
     }
+
+    /** 하루 이용 한도용. 시작한 회차는 취소했거나 지웠어도 센다(시작하면 비용이 들고, 지워서 횟수를 되돌리지 못하게) */
+    @Override
+    public long countInterviewsSince(Long userId, Instant from) {
+        Long count = jdbc.queryForObject("""
+                select count(distinct s.id) from interview i join interview_sessions s on s.id = i.session_id
+                where i.users_id = :user and s.started_at >= :from
+                """, Map.of("user", userId, "from", Timestamp.from(from)), Long.class);
+        return count == null ? 0 : count;
+    }
 }

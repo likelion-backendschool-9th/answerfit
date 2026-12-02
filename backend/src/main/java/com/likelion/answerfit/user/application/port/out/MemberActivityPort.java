@@ -14,4 +14,7 @@ public interface MemberActivityPort {
 
     /** from 이후 시작한 면접 회차 수. 취소했거나 지운 회차는 빠진다 */
     long countInterviewsSince(Instant from);
+
+    /** 회원이 from 이후 시작한 면접 회차 수. 하루 이용 한도에 쓴다. 취소했거나 지운 회차도 센다 */
+    long countInterviewsSince(Long userId, Instant from);
 }

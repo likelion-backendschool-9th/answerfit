@@ -1,5 +1,5 @@
 import "server-only";
-import { demoMemberSummary, listDemoMembers, releaseDemoMember, suspendDemoMember } from "@/demo/members";
+import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoDailyLimit, suspendDemoMember } from "@/demo/members";
 import { getDataMode } from "@/demo/mode";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, removeDemoBank, removeDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
@@ -106,5 +106,13 @@ export async function release(id: string): Promise<boolean> {
   if (!member?.suspension) return false;
   if (await inMock()) await releaseDemoMember(id);
   else await call(`/members/${segment(id)}/suspension`, "DELETE");
+  return true;
+}
+
+/** 없는 회원이면 false. limit이 null이면 기본값으로 돌린다 */
+export async function changeDailyLimit(id: string, limit: number | null): Promise<boolean> {
+  if (!(await findMember(id))) return false;
+  if (await inMock()) await setDemoDailyLimit(id, limit);
+  else await call(`/members/${segment(id)}/daily-limit`, "PUT", { dailyLimit: limit });
   return true;
 }
