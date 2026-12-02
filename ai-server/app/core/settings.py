@@ -17,6 +17,31 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
+    # 비우면 서버는 뜨고 STT·TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
+    azure_speech_key: SecretStr = SecretStr("")
+    azure_speech_region: str = Field(default="", pattern=r"^[a-z0-9]*$")
+    # 목록은 쉼표로 구분한다.
+    azure_tts_voices: str = ""
+    stt_content_types: str = "audio/webm,video/webm,audio/ogg,audio/wav,audio/mpeg,audio/flac"
+    audio_max_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
+    audio_fetch_timeout_s: float = Field(default=5, gt=0)
+    # 다운로드를 포함한 STT 전체 시간
+    stt_timeout_s: float = Field(default=10, gt=0)
+    tts_timeout_s: float = Field(default=5, gt=0)
+    embedding_timeout_s: float = Field(gt=0)
+
+    @property
+    def tts_voice_names(self) -> frozenset[str]:
+        return _split(self.azure_tts_voices)
+
+    @property
+    def stt_content_type_names(self) -> frozenset[str]:
+        return _split(self.stt_content_types)
+
+
+def _split(value: str) -> frozenset[str]:
+    return frozenset(item.strip() for item in value.split(",") if item.strip())
+
 
 def load_settings() -> Settings:
     try:
