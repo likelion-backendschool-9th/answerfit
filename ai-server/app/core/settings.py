@@ -17,17 +17,6 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
-    # 비우면 서버는 뜨고 STT·TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
-    azure_speech_key: SecretStr = SecretStr("")
-    azure_speech_region: str = Field(default="", pattern=r"^[a-z0-9]*$")
-    # 목록은 쉼표로 구분한다.
-    azure_tts_voices: str = ""
-    stt_content_types: str = "audio/webm,video/webm,audio/ogg,audio/wav,audio/mpeg,audio/flac"
-    audio_max_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
-    audio_fetch_timeout_s: float = Field(default=5, gt=0)
-    # 다운로드를 포함한 STT 전체 시간
-    stt_timeout_s: float = Field(default=10, gt=0)
-    tts_timeout_s: float = Field(default=5, gt=0)
     embedding_timeout_s: float = Field(gt=0)
 
     # 경험 질문 생성과 검증 (10_experience 3장)
@@ -53,6 +42,19 @@ class Settings(BaseSettings):
     cs_similarity_timeout_s: float = Field(default=8, gt=0)
     # 대기와 재시도를 포함한 역량 추출 전체 시간. Spring은 125초를 기다린다.
     competency_timeout_s: float = Field(default=120, gt=0)
+
+    # 비우면 서버는 뜨고 STT·TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
+    azure_speech_key: SecretStr = SecretStr("")
+    azure_speech_region: str = Field(default="", pattern=r"^[a-z0-9]*$")
+    # 목록은 쉼표로 구분한다.
+    azure_tts_voices: str = ""
+    stt_content_types: str = "audio/webm,video/webm,audio/ogg,audio/wav,audio/mpeg,audio/flac"
+    audio_max_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
+    audio_fetch_timeout_s: float = Field(default=5, gt=0)
+    # 다운로드를 포함한 STT 전체 시간
+    stt_timeout_s: float = Field(default=10, gt=0)
+    tts_timeout_s: float = Field(default=5, gt=0)
+    embedding_timeout_s: float = Field(gt=0)
 
     @property
     def tts_voice_names(self) -> frozenset[str]:

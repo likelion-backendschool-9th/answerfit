@@ -16,7 +16,8 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 import app.main as main_module
-from app.api.v1 import cs, documents, embeddings, experience, personality, questions, scoring, speech
+from app.api.v1 import speech
+from app.api.v1.router import api_modules
 from app.clients.audio_fetcher import AudioFetcher
 from app.clients.azure_speech import AzureSpeechClient
 from app.clients.embedding_client import EmbeddingClient
@@ -31,10 +32,9 @@ EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "<임베딩 모델 ID>")
 EXAMPLES = Path(__file__).parents[2] / "docs" / "api-examples"
 IS_UPDATE = os.environ.get("UPDATE_API_EXAMPLES") == "1"
 AUDIO_TYPE = "video/webm;codecs=vp8,opus"
-ROUTERS = (documents, speech, embeddings, experience, cs, personality, questions, scoring)
 ENDPOINTS = {
     route.path.removeprefix("/"): route.endpoint  # pyright: ignore[reportAttributeAccessIssue]
-    for module in ROUTERS
+    for module in api_modules()
     for route in module.router.routes
 }
 
@@ -74,8 +74,9 @@ def run_case(case: Case, rubric_dir: Path, monkeypatch: pytest.MonkeyPatch) -> d
     http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(handle), timeout=None)
     llm = FakeLLMClient(LLMResult(data, "<모델 ID>", 1200, 300, 1500) for data in case.llm)
     monkeypatch.setattr(main_module, "build_clients", lambda *_: {LLMProvider.OPENAI: llm})
-    monkeypatch.setattr(main_module, "AudioFetcher", lambda _, *args: AudioFetcher(http_client, *args))
-    monkeypatch.setattr(main_module, "AzureSpeechClient", lambda _, *args: AzureSpeechClient(http_client, *args))
+    # 음성 클라이언트는 speech 모듈의 install이 만든다.
+    monkeypatch.setattr(speech, "AudioFetcher", lambda _, *args: AudioFetcher(http_client, *args))
+    monkeypatch.setattr(speech, "AzureSpeechClient", lambda _, *args: AzureSpeechClient(http_client, *args))
     monkeypatch.setattr(main_module, "EmbeddingClient", _embedding_client(http_client))
     client = TestClient(main_module.create_app(make_settings(), TASK_MODELS, EMBEDDING, rubric_dir))
     headers = {"X-Internal-Token": INTERNAL_TOKEN}
