@@ -9,9 +9,9 @@ public interface MemberActivityPort {
     /** 지우지 않은, 회원이 등록한 질문 수 */
     Map<Long, Long> questionCountsByMember();
 
-    /** 회원이 본 면접 수. 면접 회차에 회원 연결이 생기기 전까지는 비어 있다 */
+    /** 회원이 본 면접 회차 수. 취소했거나 지운 회차는 빠진다 */
     Map<Long, Long> interviewCountsByMember();
 
-    /** from 이후 시작한 면접 수. 면접 회차에 회원 연결이 생기기 전까지는 0이다 */
+    /** from 이후 시작한 면접 회차 수. 취소했거나 지운 회차는 빠진다 */
     long countInterviewsSince(Instant from);
 }

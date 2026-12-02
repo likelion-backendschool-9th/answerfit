@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.adapter.out.activity;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -13,8 +14,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 다른 도메인의 테이블에서 회원 활동 수를 센다. 읽기만 한다.
- * 질문은 questions.author_id로 센다. 면접 회차(interview_sessions)에는 아직 회원 연결이 없어 면접 수는 0이다.
- * 면접에 회원이 연결되면 이 어댑터만 바꾼다
+ * 질문은 questions.author_id, 면접은 회차(interview_sessions)의 섹션(interview)에 있는 users_id로 센다.
+ * 한 회차에 섹션이 여럿이어도 회차 하나를 면접 1회로 본다. 취소했거나 지운 회차는 세지 않는다
  */
 @Component
 @RequiredArgsConstructor
@@ -37,11 +38,24 @@ public class MemberActivityAdapter implements MemberActivityPort {
 
     @Override
     public Map<Long, Long> interviewCountsByMember() {
-        return Map.of();
+        Map<Long, Long> counts = new HashMap<>();
+        jdbc.query("""
+                select i.users_id, count(distinct s.id) as total
+                from interview i join interview_sessions s on s.id = i.session_id
+                where s.status <> 'CANCELLED' and s.deleted_at is null
+                group by i.users_id
+                """, Map.of(), rs -> {
+            counts.put(rs.getLong("users_id"), rs.getLong("total"));
+        });
+        return counts;
     }
 
     @Override
     public long countInterviewsSince(Instant from) {
-        return 0;
+        Long count = jdbc.queryForObject("""
+                select count(*) from interview_sessions s
+                where s.status <> 'CANCELLED' and s.deleted_at is null and s.started_at >= :from
+                """, Map.of("from", Timestamp.from(from)), Long.class);
+        return count == null ? 0 : count;
     }
 }
