@@ -33,6 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
@@ -44,6 +45,7 @@ import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionMajor;
+import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.SocialMemberUseCase;
 import com.likelion.answerfit.user.application.port.in.SocialSignupCommand;
 import com.likelion.answerfit.user.domain.model.Role;
@@ -77,6 +79,7 @@ class InterviewSttIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
+    @MockitoSpyBean private BlobStoragePort files;
     private TransactionTemplate tx;
     private long member;
 
@@ -153,6 +156,25 @@ class InterviewSttIntegrationTest {
         call(delete(INTERVIEWS + "/" + id + "/videos")).andExpect(status().isOk());
         assertThat(STORAGE.resolve(unanswered)).doesNotExist();
         assertThat(question(questions.get(1)).getAudioKey()).isNull();
+    }
+
+    @Test
+    void 음성을_지우지_못하면_키를_남겨_나갈_때_다시_지운다() throws Exception {
+        String id = create();
+        long question = firstQuestion(id);
+        uploadVideoWithAudio(id, question);
+        String audioKey = question(question).getAudioKey();
+        org.mockito.Mockito.doThrow(new IOException("디스크 오류")).doCallRealMethod().when(files).delete(audioKey);
+
+        answer(id, question, "{\"seconds\":40}").andExpect(status().isOk());
+
+        assertThat(question(question).getAnswerText()).isEqualTo("B+Tree로 정렬됩니다.");
+        assertThat(STORAGE.resolve(audioKey)).exists();
+        assertThat(question(question).getAudioKey()).isEqualTo(audioKey);
+
+        call(delete(INTERVIEWS + "/" + id + "/videos")).andExpect(status().isOk());
+        assertThat(STORAGE.resolve(audioKey)).doesNotExist();
+        assertThat(question(question).getAudioKey()).isNull();
     }
 
     @Test
