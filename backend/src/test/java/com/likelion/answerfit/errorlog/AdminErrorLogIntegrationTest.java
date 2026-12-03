@@ -93,6 +93,22 @@ class AdminErrorLogIntegrationTest {
     }
 
     @Test
+    void 라이브러리가_본문에_넣은_DB_값과_요청_본문은_남기지_않는다() {
+        LoggerFactory.getLogger("org.hibernate.engine.jdbc.spi.SqlExceptionHelper").error(
+                "ERROR: duplicate key value violates unique constraint \"users_email_key\"\n  Detail: Key (email)=(jiwoo@kakao.com) already exists.");
+        LoggerFactory.getLogger("org.hibernate.engine.jdbc.spi.SqlExceptionHelper").error(
+                "ERROR: new row violates check constraint \"ck\"\n  Detail: Failing row contains (1, 지원자 답변 원문).");
+        LoggerFactory.getLogger("org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver").warn(
+                "Resolved [org.springframework.http.converter.HttpMessageNotReadableException: JSON parse error: Unrecognized token '지원자']");
+
+        var messages = appender.drain().stream().map(Entry::message).toList();
+
+        assertThat(messages).containsExactly("ERROR: duplicate key value violates unique constraint \"users_email_key\"",
+                "ERROR: new row violates check constraint \"ck\"",
+                "Resolved [org.springframework.http.converter.HttpMessageNotReadableException]");
+    }
+
+    @Test
     void 수준_서버_서울_날짜로_거르고_최근_것부터_나눠_보여_준다() throws Exception {
         logs.save(List.of(entry("2026-12-01T15:00:00Z", "BACKEND", "ERROR", "12월 2일 0시(서울)"),
                 entry("2026-12-02T14:59:59Z", "AI", "ERROR", "12월 2일 23시 59분(서울)"),
