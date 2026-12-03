@@ -1,5 +1,5 @@
 import "server-only";
-import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoDailyLimit, suspendDemoMember } from "@/demo/members";
+import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
 import { getDataMode } from "@/demo/mode";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
@@ -7,7 +7,7 @@ import { getAccessToken } from "@/features/session/session";
 import { toQuestionCategories, type CategoryResponse } from "@/features/question/read-model";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import { BANK_PAGE_SIZE, changedFields, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, sortReasons, type BankQuery } from "./rules";
+import { BANK_PAGE_SIZE, changedFields, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, sortReasons, type BankQuery, type LimitSetting } from "./rules";
 import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
@@ -233,10 +233,10 @@ export async function release(id: string): Promise<boolean> {
   return true;
 }
 
-/** 없는 회원이면 false. limit이 null이면 기본값으로 돌린다 */
-export async function changeDailyLimit(id: string, limit: number | null): Promise<boolean> {
+/** 없는 회원이면 false. setting이 null이면 기본값, "unlimited"면 무제한 */
+export async function changeInterviewLimit(id: string, setting: LimitSetting): Promise<boolean> {
   if (!(await findMember(id))) return false;
-  if (await inMock()) await setDemoDailyLimit(id, limit);
-  else await call(`/members/${segment(id)}/daily-limit`, "PUT", { dailyLimit: limit });
+  if (await inMock()) await setDemoInterviewLimit(id, setting);
+  else await call(`/members/${segment(id)}/interview-limit`, "PUT", setting === "unlimited" ? { unlimited: true } : { interviewLimit: setting });
   return true;
 }

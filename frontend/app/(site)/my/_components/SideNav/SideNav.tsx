@@ -1,6 +1,7 @@
 "use client";
 
-import Image from "next/image";
+import { ProfilePhoto } from "@/app/(site)/my/_components/ProfilePhoto/ProfilePhoto";
+import { profilePhotoUrl } from "@/features/member/photo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PATHS } from "@/app/_lib/paths";
@@ -16,7 +17,7 @@ const MENU: { href: string; label: string; icon: IconName }[] = [
   { href: PATHS.myLikes, label: "좋아요한 질문", icon: "heart" },
 ];
 
-export function SideNav({ nickname, email }: { nickname: string; email: string }) {
+export function SideNav({ nickname, email, photoVersion }: { nickname: string; email: string; photoVersion: string | null }) {
   const pathname = usePathname();
   const item = (href: string, label: string, icon: IconName) => (
     <li key={href}>
@@ -28,7 +29,7 @@ export function SideNav({ nickname, email }: { nickname: string; email: string }
   return (
     <nav aria-label="마이페이지 메뉴">
       <div className={styles.profile}>
-        <Image src="/brand/logo-light.png" alt="" width={48} height={48} className={styles.avatar} />
+        <ProfilePhoto src={profilePhotoUrl(photoVersion)} alt="" size={48} className={styles.avatar} />
         <div className={styles.who}>
           <p className={styles.name}>{nickname}</p>
           <p className={styles.email}>{email}</p>

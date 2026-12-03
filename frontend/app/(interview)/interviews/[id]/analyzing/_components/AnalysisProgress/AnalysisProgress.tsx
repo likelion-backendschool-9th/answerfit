@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { PATHS } from "@/app/_lib/paths";
 import { Button, ButtonLink } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { analysisProgressAction } from "@/features/interview/actions";
+import { analysisProgressAction, retryAnalysisAction } from "@/features/interview/actions";
 import { ANALYSIS_STEPS, COMMENT_STEP, type AnalysisProgress as Progress } from "@/features/interview/analysis";
 import { cn } from "@/lib/cn";
 import styles from "./AnalysisProgress.module.css";
@@ -18,10 +18,11 @@ export function AnalysisProgress({ id, initial }: { id: string; initial: Progres
   const router = useRouter();
   const [progress, setProgress] = useState(initial);
   const [error, setError] = useState<string>();
-  const { percent, step, total, commented, done } = progress;
+  const [retrying, setRetrying] = useState(false);
+  const { percent, step, total, commented, done, failed } = progress;
 
   useEffect(() => {
-    if (done || error) return;
+    if (done || error || failed) return;
     let left = false;
     const timer = setTimeout(async () => {
       const result = await analysisProgressAction(id).catch(() => ({ error: "진행 상황을 확인하지 못했어요." }));
@@ -33,7 +34,18 @@ export function AnalysisProgress({ id, initial }: { id: string; initial: Progres
       left = true;
       clearTimeout(timer);
     };
-  }, [id, progress, done, error]);
+  }, [id, progress, done, error, failed]);
+
+  async function retry() {
+    setRetrying(true);
+    const result = await retryAnalysisAction(id).catch(() => ({ error: "다시 분석을 요청하지 못했어요." }));
+    setRetrying(false);
+    if (result.error) setError(result.error);
+    else {
+      setError(undefined);
+      setProgress({ ...progress, failed: false });
+    }
+  }
 
   useEffect(() => {
     if (done) router.replace(PATHS.interviewResult(id));
@@ -75,7 +87,14 @@ export function AnalysisProgress({ id, initial }: { id: string; initial: Progres
           );
         })}
       </ol>
-      {error ? (
+      {failed ? (
+        <div className={styles.error} role="alert">
+          <p>{error ?? "결과를 정리하지 못했어요. 다시 분석해 주세요."}</p>
+          <Button variant="outline" onClick={retry} disabled={retrying}>
+            {retrying ? "요청하는 중" : "다시 분석"}
+          </Button>
+        </div>
+      ) : error ? (
         <div className={styles.error} role="alert">
           <p>{error}</p>
           <Button variant="outline" onClick={() => setError(undefined)}>
