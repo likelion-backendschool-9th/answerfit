@@ -3,6 +3,8 @@ package com.likelion.answerfit.interview.application.port.out;
 import java.util.List;
 import java.util.Optional;
 
+import com.likelion.answerfit.interview.entity.SpeechVoice;
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.InterviewView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
@@ -38,7 +40,7 @@ public interface InterviewStore {
      */
     QuestionText questionText(long memberId, long sessionId, long questionId);
 
-    record QuestionText(String text, boolean shared) {}
+    record QuestionText(String text, boolean shared, SpeechVoice voice, SpeechRate rate) {}
 
     Optional<byte[]> speech(String speechKey);
 

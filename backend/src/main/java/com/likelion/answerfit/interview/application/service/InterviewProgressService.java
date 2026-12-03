@@ -8,11 +8,14 @@ import java.util.HexFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.interview.entity.SpeechVoice;
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailure;
@@ -41,16 +44,17 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final Supplier<InterviewAi> ai;
     private final MemberUseCase members;
     private final BlobStoragePort files;
-    private final String voice;
+    /** 목소리마다 AI 서버(Azure)의 음성 이름 */
+    private final Map<SpeechVoice, String> voices;
     private final Clock clock;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
-            BlobStoragePort files, String voice, Clock clock) {
+            BlobStoragePort files, Map<SpeechVoice, String> voices, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
         this.files = files;
-        this.voice = voice;
+        this.voices = Map.copyOf(voices);
         this.clock = clock;
     }
 
@@ -150,18 +154,19 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     public byte[] speech(long memberId, long sessionId, long questionId) {
         checkMember(memberId);
         var question = store.questionText(memberId, sessionId, questionId);
-        return synthesize(question.text(), question.shared());
+        return synthesize(question.text(), question.shared(), question.voice(), question.rate());
     }
 
     @Override
-    public byte[] sampleSpeech(long memberId) {
+    public byte[] sampleSpeech(long memberId, SpeechVoice voice, SpeechRate rate) {
         checkMember(memberId);
-        return synthesize(SAMPLE_TEXT, true);
+        return synthesize(SAMPLE_TEXT, true, voice, rate);
     }
 
     /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. shared인 문장만 음성을 저장해 다시 쓴다. */
-    private byte[] synthesize(String text, boolean shared) {
-        String key = speechKey(voice, text);
+    private byte[] synthesize(String text, boolean shared, SpeechVoice choice, SpeechRate rate) {
+        String voice = voices.get(choice);
+        String key = speechKey(voice, rate, text);
         if (shared) {
             var saved = store.speech(key);
             if (saved.isPresent()) return saved.get();
@@ -171,7 +176,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "질문 음성이 아직 설정되지 않았어요.");
         }
         try {
-            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice);
+            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice, rate);
             if (shared) store.saveSpeech(key, voice, audio);
             return audio;
         } catch (AiFailure failure) {
@@ -179,9 +184,11 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
-    static String speechKey(String voice, String text) {
+    /** 보통 속도는 속도를 고르기 전에 저장한 음성과 키가 같다. */
+    static String speechKey(String voice, SpeechRate rate, String text) {
+        String source = rate == SpeechRate.NORMAL ? voice + "\n" + text : voice + "\n" + rate + "\n" + text;
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest((voice + "\n" + text).getBytes(StandardCharsets.UTF_8));
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
