@@ -1,5 +1,8 @@
 package com.likelion.answerfit.user.adapter.out.persistence;
 
+import java.util.Optional;
+import com.likelion.answerfit.user.domain.model.ProfilePhoto;
+
 import org.springframework.stereotype.Component;
 
 import com.likelion.answerfit.user.adapter.out.persistence.entity.UserProfileImageJpaEntity;
@@ -13,6 +16,11 @@ import lombok.RequiredArgsConstructor;
 public class ProfileImagePersistenceAdapter implements ProfileImagePort {
 
     private final UserProfileImageJpaRepository repository;
+
+    @Override
+    public Optional<ProfilePhoto> find(String imageKey) {
+        return repository.findById(imageKey).map(UserProfileImageJpaEntity::toDomain);
+    }
 
     @Override
     public void save(String imageKey, String mediaType, byte[] contents) {

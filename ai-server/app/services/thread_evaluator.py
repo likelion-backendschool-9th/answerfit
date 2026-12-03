@@ -105,14 +105,14 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
         units = _target_units(thread, bundle)
         main = thread.turns[0].precheck
         if main is PrecheckResult.EVASIVE:
-            feedback = _evasive_feedback(self.evasive_goal(thread, units), thread.intent)
+            feedback = evasive_feedback(self.evasive_goal(thread, units), thread.intent)
             return self._respond(request, bundle, units, zero_reason="EVASIVE", feedback=feedback)
         if main is PrecheckResult.STT_NOISE:
-            return self._respond(request, bundle, units, feedback=_unscored("답변 음성을 알아듣지 못해"))
+            return self._respond(request, bundle, units, feedback=unscored("답변 음성을 알아듣지 못해"))
         has_valid_turn = any(turn.precheck is PrecheckResult.VALID for turn in thread.turns)
         # 질문이 지원자의 경험과 맞지 않았을 수 있어 0점 대신 평가에서 뺀다 (99 8장).
         if main is PrecheckResult.NO_EXPERIENCE and not has_valid_turn:
-            return self._respond(request, bundle, units, feedback=_unscored("관련 경험이 없다고 답해"))
+            return self._respond(request, bundle, units, feedback=unscored("관련 경험이 없다고 답해"))
 
         turns = [turn for turn in thread.turns if turn.precheck is not PrecheckResult.STT_NOISE]
         answers = [normalize_terms(turn.answer_text, bundle.stt_glossary) for turn in turns]
@@ -249,7 +249,7 @@ def _target_units(thread: Thread, bundle: RubricBundle) -> list[Unit]:
     return units
 
 
-def _evasive_feedback(goal: str, intent: str) -> Feedback:
+def evasive_feedback(goal: str, intent: str) -> Feedback:
     """_feedback_rules의 0점 답변 규칙에 맞춘 문장. 모를 때 말하는 법은 99 Q-R2 기본안이다."""
     return EMPTY_FEEDBACK.model_copy(
         update={
@@ -261,5 +261,5 @@ def _evasive_feedback(goal: str, intent: str) -> Feedback:
     )
 
 
-def _unscored(reason: str) -> Feedback:
+def unscored(reason: str) -> Feedback:
     return EMPTY_FEEDBACK.model_copy(update={"summary": f"{reason} 이 질문은 평가하지 않았습니다."})

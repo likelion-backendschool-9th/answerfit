@@ -7,6 +7,8 @@ import org.springframework.util.Assert;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -41,6 +43,10 @@ public class DocumentCompetency {
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, length = 20)
+    private CompetencyKind kind;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -50,7 +56,8 @@ public class DocumentCompetency {
     private Document document;
 
     @Builder
-    private DocumentCompetency(Document document, String name, String description, String evidence, Integer sortOrder) {
+    private DocumentCompetency(Document document, String name, String description, String evidence, Integer sortOrder,
+                               CompetencyKind kind) {
         Assert.notNull(document, "서류는 필수입니다.");
         Assert.hasText(name, "역량 이름은 필수입니다.");
         Assert.notNull(sortOrder, "정렬 순서는 필수입니다.");
@@ -59,5 +66,6 @@ public class DocumentCompetency {
         this.description = description;
         this.evidence = evidence;
         this.sortOrder = sortOrder;
+        this.kind = kind == null ? CompetencyKind.JOB_SKILL : kind;
     }
 }

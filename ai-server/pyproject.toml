@@ -36,6 +36,10 @@ extend-exclude = ["docs"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.per-file-ignores]
+# 기준 소유자가 준 공기업 프롬프트 문장은 줄을 나누면 원본과 달라진다.
+"app/prompts/public/*" = ["E501"]
+
 [tool.pyright]
 include = ["app", "scripts", "tests"]
 typeCheckingMode = "basic"

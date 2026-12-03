@@ -44,7 +44,7 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
               <th className={styles.seen}>최근 접속</th>
               <th className={styles.interviews}>면접</th>
               <th className={styles.questions}>올린 질문</th>
-              <th className={styles.limit}>하루 한도</th>
+              <th className={styles.limit}>면접 한도</th>
               <th className={styles.status}>상태</th>
               <th className={styles.tools}>
                 <span className={styles.hidden}>관리</span>
@@ -53,7 +53,7 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
           </thead>
           <tbody>
             {items.map((member) => {
-              const { id, nickname, email, provider, joinedOn, lastSeenOn, interviews, questions, suspension, dailyLimit, customDailyLimit } = member;
+              const { id, nickname, email, provider, joinedOn, lastSeenOn, interviews, questions, suspension, interviewLimit, customInterviewLimit } = member;
               const seen = seenLabel(lastSeenOn, today);
               return (
                 <tr key={id} className={suspension ? styles.suspended : undefined}>
@@ -72,8 +72,8 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
                   <td className={styles.number}>{interviews}</td>
                   <td className={questions >= MANY_QUESTIONS ? styles.many : styles.number}>{questions}</td>
                   <td>
-                    <button type="button" className={styles.limitButton} aria-label={`${nickname} 하루 면접 한도 바꾸기`} onClick={() => setLimitTarget(member)}>
-                      {dailyLimit}회{customDailyLimit ? "" : " (기본)"}
+                    <button type="button" className={styles.limitButton} aria-label={`${nickname} 면접 한도 바꾸기`} onClick={() => setLimitTarget(member)}>
+                      {limitLabel(interviewLimit, customInterviewLimit)}
                     </button>
                   </td>
                   <td>{suspension ? <StateBadge tone="danger">{suspendedLabel(suspension.releaseOn)}</StateBadge> : <StateBadge tone="success">정상</StateBadge>}</td>
@@ -98,4 +98,10 @@ export function MemberTable({ items, today }: { items: AdminMember[]; today: str
       <LimitModal member={limitTarget} onClose={() => setLimitTarget(null)} />
     </>
   );
+}
+
+/** 무제한이면 "무제한", 기본값이면 "(기본)"을 붙인다 */
+function limitLabel(limit: number | null, custom: boolean) {
+  if (limit === null) return "무제한";
+  return `${limit}회${custom ? "" : " (기본)"}`;
 }

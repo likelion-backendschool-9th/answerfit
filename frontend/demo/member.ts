@@ -42,7 +42,7 @@ async function readLinks(): Promise<LinkedLogin[]> {
 export async function demoProfile(): Promise<Profile | null> {
   const session = await readDemoSession();
   // 시연 회원은 이메일로도 로그인할 수 있어 비밀번호가 있다
-  return session && { nickname: session.nickname, email: session.email, hasPassword: true, links: await readLinks() };
+  return session && { nickname: session.nickname, email: session.email, hasPassword: true, links: await readLinks(), photoVersion: null };
 }
 
 export async function updateDemoNickname(nickname: string) {

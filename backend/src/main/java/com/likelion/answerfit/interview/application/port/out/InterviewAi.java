@@ -17,7 +17,8 @@ public interface InterviewAi {
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
     /** 무음이면 빈 문자열이다. */
-    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+    /** phraseHints는 인식을 돕는 용어(Azure phrase list)다. */
+    String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure;
 
     /** 문장을 읽은 MP3 */
     byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
@@ -26,20 +27,33 @@ public interface InterviewAi {
 
     record Competency(long competencyId, String name, String description, String evidence) {}
 
+    /** 경험 정리에 등록한 경험. activityType·organization·role은 없을 수 있다. */
+    record RegisteredExperience(long experienceId, String title, String activityType, String organization, String role,
+                                List<ExperienceDetail> details) {}
+
+    record ExperienceDetail(List<String> keywords, String content, String performance) {}
+
     record QuestionSetInput(String requestId, CompanyType companyType, int questionCount,
-                            List<SourceDocument> documents, List<Competency> competencies) {}
+                            List<SourceDocument> documents, List<Competency> competencies,
+                            List<RegisteredExperience> experiences) {}
 
     /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
     record GeneratedQuestion(String text, String intent, String hint, Long competencyId, JsonNode meta) {}
 
     record BankCandidate(long bankQuestionId, String unitId, String text, String hint) {}
 
-    /** excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다. */
-    record PersonalitySetInput(String requestId, CompanyType companyType, int questionCount, List<BankCandidate> candidates,
-                               List<Long> excludedBankQuestionIds) {}
+    /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치. id는 document_competencies의 ID다(#132). */
+    record CoreValue(long id, String name) {}
 
-    /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
-    record PlannedQuestion(long bankQuestionId, String text, String hint, String intent, JsonNode meta) {}
+    /**
+     * excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다.
+     * coreValues가 있으면 AI가 가치 질문을 섞는다.
+     */
+    record PersonalitySetInput(String requestId, CompanyType companyType, int questionCount, List<BankCandidate> candidates,
+                               List<Long> excludedBankQuestionIds, List<CoreValue> coreValues) {}
+
+    /** bankQuestionId가 null이면 핵심가치 질문이다. meta는 interview_questions.rubric_meta에 그대로 저장한다. */
+    record PlannedQuestion(Long bankQuestionId, String text, String hint, String intent, JsonNode meta) {}
 
     record Turn(long questionId, boolean main, String text, String answerText) {}
 

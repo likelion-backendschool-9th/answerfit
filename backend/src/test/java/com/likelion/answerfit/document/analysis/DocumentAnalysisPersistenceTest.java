@@ -22,7 +22,8 @@ class DocumentAnalysisPersistenceTest {
         em.persist(Document.createFromText(1L,group,DocType.JOB_DESCRIPTION,"JD","Java 개발")); em.flush(); return group;
     }
     private DocumentAnalysisPort.Result result() {
-        return new DocumentAnalysisPort.Result("Java 개발", List.of(new DocumentAnalysisPort.Competency("Java","개발 역량","Java")));
+        return new DocumentAnalysisPort.Result("Java 개발", List.of(new DocumentAnalysisPort.Competency("Java","개발 역량","Java")),
+            List.of(new DocumentAnalysisPort.Competency("고객 중심","고객 가치","개발")));
     }
     @Test void 본인만_요청하고_완료시_본문과_역량상태를_저장한다() {
         var group=group();
@@ -31,7 +32,9 @@ class DocumentAnalysisPersistenceTest {
         assertThat(data.start(input,Instant.now())).isTrue(); data.complete(input,result()); data.complete(input,result()); em.flush();
         var document=em.find(Document.class,input.id());
         assertThat(document.analysisComplete()).isTrue(); assertThat(document.getAnalysisToken()).isNull();
-        assertThat(em.createQuery("select count(c) from DocumentCompetency c",Long.class).getSingleResult()).isEqualTo(1);
+        assertThat(em.createQuery("select c.kind from DocumentCompetency c",com.likelion.answerfit.document.entity.CompetencyKind.class)
+            .getResultList()).containsExactlyInAnyOrder(com.likelion.answerfit.document.entity.CompetencyKind.JOB_SKILL,
+                com.likelion.answerfit.document.entity.CompetencyKind.CORE_VALUE);
         assertThat(data.claim(1,group.getId(),Instant.now())).isEmpty();
     }
     @Test void 실패후_재시도는_기존요청의_늦은_완료를_무시한다() {
@@ -40,7 +43,7 @@ class DocumentAnalysisPersistenceTest {
         var retry=data.claim(1,group.getId(),Instant.now()).getFirst();
         data.complete(first,result()); assertThat(em.find(Document.class,first.id()).getAnalysisToken()).isEqualTo(retry.token());
         data.complete(retry,result()); em.flush();
-        assertThat(em.createQuery("select count(c) from DocumentCompetency c",Long.class).getSingleResult()).isEqualTo(1);
+        assertThat(em.createQuery("select count(c) from DocumentCompetency c",Long.class).getSingleResult()).isEqualTo(2);
     }
     @Test void 삭제한_그룹은_늦은_성공이나_실패로_되살리지_않는다() {
         var group=group(); var input=data.claim(1,group.getId(),Instant.now()).getFirst();

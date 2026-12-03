@@ -6,13 +6,18 @@ from pydantic import Field
 
 from app.schemas.base import RequestIdModel
 
+MAX_PHRASE_HINTS = 100
+MAX_PHRASE_HINT_LENGTH = 50
+
 
 class TranscriptionRequest(RequestIdModel):
     audio_url: str = Field(min_length=1)
     content_type: str = Field(min_length=1)
     locale: str = Field(min_length=1)
     # Azure 구문 목록 한도 안에서 문제은행 용어만 보낸다.
-    phrase_hints: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(default=[], max_length=100)
+    phrase_hints: list[Annotated[str, Field(min_length=1, max_length=MAX_PHRASE_HINT_LENGTH)]] = Field(
+        default=[], max_length=MAX_PHRASE_HINTS
+    )
 
 
 class TranscriptionResponse(RequestIdModel):
