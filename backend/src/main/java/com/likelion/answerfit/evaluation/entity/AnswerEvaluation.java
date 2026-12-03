@@ -34,6 +34,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AnswerEvaluation {
 
+    public static final String MISSING_CS_JUDGMENT = "CS_TURN_JUDGMENT_MISSING";
     private static final int MAX_SCORE = 100;
     private static final int MAX_ERROR_LENGTH = 500;
 
@@ -154,6 +155,12 @@ public class AnswerEvaluation {
         this.promptVersion = promptVersion;
         this.evaluatedAt = Instant.now();
         this.leaseToken = null;
+    }
+
+    /** 점수 없는 완료와 보충 판정 실패를 구분해 재분석 대상을 남긴다. */
+    public void markMissingCsJudgment() {
+        Assert.state(status == EvaluationStatus.DONE, "평가를 마친 답변에만 보충 실패를 표시합니다.");
+        this.errorMessage = MISSING_CS_JUDGMENT;
     }
 
     public void recordThreadResult(String rubricVersion, String threadResult) {
