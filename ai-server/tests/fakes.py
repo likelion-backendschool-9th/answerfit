@@ -33,6 +33,7 @@ def make_settings(openai_api_key: str = "sk-openai", anthropic_api_key: str = "s
         llm_max_concurrency=2,
         openai_api_key=SecretStr(openai_api_key),
         anthropic_api_key=SecretStr(anthropic_api_key),
+        groq_api_key=SecretStr("groq-key"),
         azure_speech_key=SecretStr("azure-key"),
         azure_speech_region="koreacentral",
         azure_tts_voices="ko-KR-SunHiNeural, ko-KR-InJoonNeural",

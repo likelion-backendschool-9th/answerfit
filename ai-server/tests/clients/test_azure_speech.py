@@ -1,11 +1,10 @@
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
-from typing import Any
 
 import httpx2
 import pytest
 
-from app.clients.azure_speech import AzureSpeechClient, Transcription
+from app.clients.azure_speech import AzureSpeechClient
 from app.core.errors import AppError, ErrorCode
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -13,74 +12,6 @@ Handler = Callable[[httpx2.Request], httpx2.Response]
 
 def azure(handler: Handler) -> AzureSpeechClient:
     return AzureSpeechClient(httpx2.AsyncClient(transport=httpx2.MockTransport(handler)), "azure-key", "koreacentral")
-
-
-def stt_body(*texts: str) -> dict[str, Any]:
-    return {"durationMilliseconds": 74200, "combinedPhrases": [{"text": text} for text in texts], "phrases": []}
-
-
-async def transcribe(handler: Handler, hints: tuple[str, ...] = ()) -> Transcription:
-    return await azure(handler).transcribe(b"AUDIO", "video/webm", "ko-KR", hints)
-
-
-async def test_transcribe_sends_audio_and_definition() -> None:
-    sent: list[httpx2.Request] = []
-
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        sent.append(request)
-        return httpx2.Response(200, json=stt_body("안녕하세요.", "반갑습니다."))
-
-    assert await transcribe(handler, ("뮤텍스",)) == Transcription("안녕하세요. 반갑습니다.", 74.2)
-    request = sent[0]
-    assert request.url.host == "koreacentral.api.cognitive.microsoft.com"
-    assert request.url.path == "/speechtotext/transcriptions:transcribe"
-    assert request.url.params["api-version"] == "2025-10-15"
-    assert request.headers["Ocp-Apim-Subscription-Key"] == "azure-key"
-    content = request.content.decode()
-    assert 'name="audio"' in content and "Content-Type: video/webm" in content and "AUDIO" in content
-    assert '{"locales": ["ko-KR"], "phraseList": {"phrases": ["뮤텍스"]}}' in content
-
-
-async def test_transcribe_without_hints_omits_phrase_list() -> None:
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        assert "phraseList" not in request.content.decode()
-        return httpx2.Response(200, json=stt_body("네"))
-
-    await transcribe(handler)
-
-
-@pytest.mark.parametrize("texts", [(), ("",), ("  ",)])
-async def test_silence_is_empty_text(texts: tuple[str, ...]) -> None:
-    assert (await transcribe(lambda _: httpx2.Response(200, json=stt_body(*texts)))).text == ""
-
-
-@pytest.mark.parametrize(
-    "response",
-    [
-        httpx2.Response(400, text="원문"),
-        httpx2.Response(429),
-        httpx2.Response(503),
-        httpx2.Response(200, text="not json"),
-        httpx2.Response(200, json={"durationMilliseconds": 1}),
-        httpx2.Response(200, json={"combinedPhrases": []}),
-        httpx2.Response(200, json=[]),
-        httpx2.Response(200, json={"durationMilliseconds": 1, "combinedPhrases": [{"text": None}]}),
-    ],
-)
-async def test_stt_failures(response: httpx2.Response) -> None:
-    with pytest.raises(AppError) as caught:
-        await transcribe(lambda _: response)
-    assert caught.value.code is ErrorCode.STT_FAILED
-    assert "원문" not in caught.value.message
-
-
-async def test_connection_error() -> None:
-    def refuse(_: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ConnectError("refused")
-
-    with pytest.raises(AppError) as caught:
-        await transcribe(refuse)
-    assert caught.value.code is ErrorCode.STT_FAILED
 
 
 async def test_synthesize_sets_rate() -> None:
