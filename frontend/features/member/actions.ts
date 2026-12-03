@@ -13,19 +13,21 @@ function messageOf(error: unknown) {
   throw error;
 }
 
-export async function updateProfileAction(form: FormData): Promise<SaveResult<{ nickname?: string; photo?: string }>> {
+export async function updateProfileAction(form: FormData): Promise<SaveResult<{ nickname?: string; photo?: string }> & { preservePhotoPreview?: boolean }> {
   const nickname = String(form.get("nickname") ?? "").trim();
   const file = form.get("photo");
   const photo = file instanceof File && file.size > 0 ? file : null;
   const errors = { nickname: nicknameError(nickname), photo: photo ? photoError(photo) : undefined };
   if (errors.nickname || errors.photo) return { ok: false, errors };
+  let preservePhotoPreview = false;
   try {
-    await updateProfile(nickname, form.get("useDefault") === "true" ? "default" : photo);
+    const result = await updateProfile(nickname, form.get("useDefault") === "true" ? "default" : photo);
+    preservePhotoPreview = result.preservePhotoPreview;
   } catch (error) {
     return { ok: false, message: messageOf(error) };
   }
   refresh();
-  return { ok: true, message: "변경 사항을 저장했어요." };
+  return { ok: true, message: "변경 사항을 저장했어요.", preservePhotoPreview };
 }
 
 export async function changePasswordAction(input: PasswordInput): Promise<SaveResult<PasswordErrors>> {

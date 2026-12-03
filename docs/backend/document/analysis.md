@@ -1,6 +1,6 @@
 # 서류 본문·JD 역량 분석
 
-관련: [이슈 #87](https://github.com/likelion-backendschool-9th/answerfit/issues/87), [서류 도메인](README.md), [원본 저장](../storage/README.md), [마이페이지](../../frontend/my.md)
+관련: [이슈 #87](https://github.com/likelion-backendschool-9th/answerfit/issues/87), [이슈 #108](https://github.com/likelion-backendschool-9th/answerfit/issues/108), [서류 도메인](README.md), [원본 저장](../storage/README.md), [마이페이지](../../frontend/my.md)
 
 ## 사용자 흐름
 
@@ -9,8 +9,9 @@
 ## 계약과 경계
 
 - 브라우저는 Spring의 `POST /api/v1/document-groups/{id}/analysis`를 호출한다. 본인·정지 여부를 검사하고 분석 작업을 접수한 뒤 202를 반환한다. 키와 원문은 브라우저가 AI 서버에 직접 보내지 않는다.
-- Spring은 `/internal/v1/document-analysis`에 `X-Internal-Token`과 requestId, source, docType 및 해당 원문(text/pdfBase64/url)을 보낸다. AI 서버는 text와 competencies(name/description/evidence)를 반환한다.
-- 기존 `LLMRunner`의 COMPETENCY_EXTRACTION을 JD에만 사용한다. 다른 서류는 본문만 추출한다. 근거는 추출 본문의 연속 인용이어야 하며 중복 역량과 근거 없는 결과는 거절한다. 기존 제공자·모델 배치를 재사용하며 모델 이름을 새로 정하지 않는다.
+- Spring은 `/internal/v1/document-analysis`에 `X-Internal-Token`과 requestId, source, docType 및 해당 원문(text/pdfBase64/url)을 보낸다. AI 서버는 text와 competencies(직무역량)·coreValues(핵심가치)를 name/description/evidence로 반환한다. coreValues가 없는 응답은 빈 목록으로 받는다.
+- 역량은 공고 역량 추출 API와 같은 공통 추출기(`CompetencyExtractor`)로 JD에서만 뽑는다. 다른 서류는 본문만 추출하고 LLM을 부르지 않는다. 추출기가 공백·문장부호를 맞춰 인용을 대조하고, 인용이 본문에 없는 항목만 뺀다(이전에는 응답 전체를 502로 거절했다). Spring은 값의 길이·빈 값·이름 중복만 검사하고 인용 대조는 다시 하지 않는다.
+- 직무역량은 20개, 핵심가치는 10개까지 저장한다. `document_competencies.kind`로 둘을 나눈다. 인성 판정(`/personality/thread-evaluations`)은 섹션 서류 그룹의 CORE_VALUE 이름을 `coreValues`로 보낸다.
 - 클레임/시작/완료/실패는 짧은 DB 트랜잭션으로, 외부 추출·LLM 호출은 트랜잭션 밖에서 실행한다. 그룹 잠금 순서를 기존 삭제와 맞춘다. 삭제한 그룹이나 다른 작업 토큰의 늦은 완료는 반영하지 않는다.
 - 그룹 목록은 토큰이 남은 작업의 가장 최근 `analysisStartedAt`을 함께 반환한다. 화면은 이 시각부터 180초까지만 3초 간격으로 조회하며, 만료되면 조회를 중단하고 재시도를 허용한다. 새로고침·재방문으로 상한을 연장하지 않고 재시도한 새 작업은 새 시작 시각을 사용한다. 시작 시각이 없는 비정상 응답도 무한 조회하지 않는다.
 - 프로세스 중단·큐 유실은 180초 클레임 만료 후 사용자가 재시도할 수 있다. 실행 시 토큰을 다시 확인한다. 작업기는 2개와 대기 20개로 제한하고 초과 요청은 실패 상태로 돌린다. DB와 작업 큐 사이에 분산 원자성을 보장하는 작업 시스템은 두지 않았다.
@@ -30,14 +31,14 @@
 
 ## 적용과 확인
 
-- 기존 데이터베이스에서는 `backend/sql/document-analysis-postgresql.sql`을 먼저 적용한다.
+- 기존 데이터베이스에서는 `backend/sql/document-analysis-postgresql.sql`과 `backend/sql/document-competency-kind-postgresql.sql`을 먼저 적용한다.
 - Spring의 `DOCUMENT_AI_URL`과 `DOCUMENT_AI_TOKEN`, AI 서버의 기존 제공자 키·INTERNAL_TOKEN을 설정한다. 링크를 지원할 출처만 DOCUMENT_URL_HOSTS에 넣는다.
 - 자동 검사: PDF 정상/손상/암호/스캔, URL 허용·차단·리다이렉트·크기, 내부 인증, 역량 근거, 소유권, 중복 요청, 실패 재시도, 클레임 만료, 삭제 후 늦은 결과, 응답 상한을 검증한다.
 - 실제 제공자 키를 사용하는 JD 분석의 품질·지연과 실제 브라우저 화면은 별도로 검증한다. 가짜 LLM 테스트를 실제 제공자 호출 성공으로 기록하지 않는다.
 
-## 후속 역량 추출 교체
+## 역량 추출 교체(#108)
 
-#107은 Spring 연결·DB 저장·화면·PDF/링크 본문 추출을 유지한다. #96과 함께 병합된 뒤 #108에서 `/document-analysis`의 역량 추출만 `CompetencyExtractor`로 교체한다. 핵심가치·공백을 허용하는 인용 검사·문서 지시 방어와 평가 기준 버전 통합은 그 후속 범위이며 이 변경에서 미리 교체하지 않는다. 중복 분석 요청의 INVALID_INPUT(400)은 공통 오류 코드 유지 방침에 따라 그대로 둔다.
+`/document-analysis`의 역량 추출을 `CompetencyExtractor`로 바꿨다. 핵심가치, 공백을 허용하는 인용 검사, 문서 지시 방어가 함께 들어왔다. 회사 유형은 서류 분석 요청에 없어 민간(PRIVATE)으로 고정한다. 공공 기관 공고의 NCS 판단은 질문 생성 단계가 맡는다. 인성 질문 생성도 이 핵심가치를 쓴다([인성 면접](../interview/personality.md), #132). 중복 분석 요청의 INVALID_INPUT(400)은 공통 오류 코드 유지 방침에 따라 그대로 둔다.
 
 ## 참고
 

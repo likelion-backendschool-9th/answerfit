@@ -11,6 +11,7 @@ from app.domain.precheck import PrecheckConfig
 from app.domain.scoring import ScoreConfig
 from app.enums import CompanyType, InterviewType
 from app.rubrics.models import CommonRubric, RubricBundle, Task, TypeRubric
+from app.rubrics.public_experience import load_public_experience, public_bundle
 from app.rubrics.rules import check_rules
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -50,7 +51,22 @@ def load_bundles(data_dir: Path = DATA_DIR) -> dict[tuple[InterviewType, Company
             except (OSError, ValueError, TypeError, AttributeError) as exc:
                 message = f"평가 기준 {company_type}/{interview_type}을 읽지 못했다: {exc}"
                 raise AppError(ErrorCode.CONFIG_INVALID, message) from exc
+    _add_public(bundles, data_dir)
     return bundles
+
+
+def _add_public(bundles: dict[tuple[InterviewType, CompanyType], RubricBundle], data_dir: Path) -> None:
+    """공기업은 경험면접만 자기 평가 기준이 있다. CS·인성은 공기업 기준이 없어 사기업 기준으로 진행·평가한다."""
+    for interview_type in (InterviewType.CS, InterviewType.PERSONALITY):
+        if (private := bundles.get((interview_type, CompanyType.PRIVATE))) is not None:
+            bundles.setdefault((interview_type, CompanyType.PUBLIC), private)
+    private = bundles.get((InterviewType.EXPERIENCE, CompanyType.PRIVATE))
+    if private is None or not (data_dir / "public" / "exp_guide.json").exists():
+        return
+    try:
+        bundles[InterviewType.EXPERIENCE, CompanyType.PUBLIC] = public_bundle(private, load_public_experience())
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise AppError(ErrorCode.CONFIG_INVALID, f"공기업 경험면접 기준을 읽지 못했다: {exc}") from exc
 
 
 def _load_bundle(path: Path, interview_type: InterviewType, company_type: CompanyType) -> RubricBundle:

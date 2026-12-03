@@ -16,7 +16,7 @@ from app.prompts.personality import STAR_ELEMENTS, turn_check_schema
 from app.schemas.personality import PersonalityTurnCheckResponse
 from app.services.llm_runner import LLMRunner
 from app.services.personality.turn_checker import PersonalityTurnChecker
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 ANSWER = "배포 방식으로 의견이 갈렸을 때 제가 지표를 모아 비교표를 만들었고 결국 합의했습니다"
@@ -39,7 +39,7 @@ def make_llm(present: dict[str, str] | None = None, **change: Any) -> FakeLLMCli
 
 
 def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, **change: Any) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     app.state.personality_turn_checker = PersonalityTurnChecker(
         LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2), app.state.rubrics, 2, 1
     )
@@ -192,8 +192,9 @@ def test_invalid_request(change: dict[str, Any]) -> None:
     assert post(make_llm(), **change).json()["code"] == "INVALID_INPUT"
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_public_track_uses_private_rubric() -> None:
+    """공기업 인성 기준이 없어 사기업 기준으로 진행·평가한다."""
+    assert post(make_llm(), companyType="PUBLIC").status_code == 200
 
 
 def test_needs_internal_token() -> None:

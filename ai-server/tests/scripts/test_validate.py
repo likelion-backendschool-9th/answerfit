@@ -17,7 +17,7 @@ from app.prompts.blocks import DELIVERY_KEYS
 from app.rubrics.loader import load_bundles
 from scripts import validate
 from scripts.validate import CaseResult, Judge, grades, read_cases, report, run_cases, write_results
-from tests.fakes import EMBEDDING, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, PROVIDER_MODELS, FakeLLMClient, make_settings
 
 BUNDLES = {key[0]: bundle for key, bundle in load_bundles().items() if key[1] is CompanyType.PRIVATE}
 COLUMNS = [
@@ -92,7 +92,7 @@ def judge_with(monkeypatch: pytest.MonkeyPatch, outcomes: Sequence[dict[str, Any
         LLMResult(item, "actual-model", 1, 1, 1) if isinstance(item, dict) else item for item in outcomes
     )
     monkeypatch.setattr(main_module, "build_clients", lambda *_: {LLMProvider.OPENAI: llm})
-    return Judge(create_app(make_settings(), TASK_MODELS, EMBEDDING), BUNDLES)
+    return Judge(create_app(make_settings(), PROVIDER_MODELS, EMBEDDING), BUNDLES)
 
 
 def run(judge: Judge, cases: Sequence[Any], repeats: int = 1) -> list[CaseResult]:

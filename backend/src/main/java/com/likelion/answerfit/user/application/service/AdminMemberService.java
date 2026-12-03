@@ -19,6 +19,7 @@ import com.likelion.answerfit.user.application.port.out.AdminMemberReadPort;
 import com.likelion.answerfit.user.application.port.out.AdminMemberReadPort.MemberRow;
 import com.likelion.answerfit.user.application.port.out.MemberActivityPort;
 import com.likelion.answerfit.user.application.port.out.UserPort;
+import com.likelion.answerfit.user.application.port.out.UserPort.InterviewLimitSetting;
 import com.likelion.answerfit.user.domain.model.KoreanDate;
 import com.likelion.answerfit.user.domain.model.User;
 import com.likelion.answerfit.user.domain.model.UserStatus;
@@ -34,17 +35,17 @@ public class AdminMemberService implements AdminMemberUseCase {
     private final UserPort userPort;
     private final AdminMemberReadPort readPort;
     private final MemberActivityPort activityPort;
-    private final DailyLimits limits;
+    private final InterviewLimits limits;
     private final Clock clock;
 
     @Autowired
     public AdminMemberService(UserPort userPort, AdminMemberReadPort readPort, MemberActivityPort activityPort,
-            DailyLimits limits) {
+            InterviewLimits limits) {
         this(userPort, readPort, activityPort, limits, Clock.systemUTC());
     }
 
     AdminMemberService(UserPort userPort, AdminMemberReadPort readPort, MemberActivityPort activityPort,
-            DailyLimits limits, Clock clock) {
+            InterviewLimits limits, Clock clock) {
         this.userPort = userPort;
         this.readPort = readPort;
         this.activityPort = activityPort;
@@ -60,7 +61,7 @@ public class AdminMemberService implements AdminMemberUseCase {
         Map<Long, Long> interviews = activityPort.interviewCountsByMember();
         return readPort.findAllActive().stream()
                 .map(row -> view(row, today, questions.getOrDefault(row.id(), 0L), interviews.getOrDefault(row.id(), 0L),
-                        limits.effective(row.dailyInterviewLimit())))
+                        limits.effective(new InterviewLimitSetting(row.interviewLimit(), row.interviewUnlimited()))))
                 .toList();
     }
 
@@ -107,19 +108,20 @@ public class AdminMemberService implements AdminMemberUseCase {
     }
 
     @Override
-    public void changeDailyLimit(Long memberId, Integer dailyLimit) {
-        if (dailyLimit != null && (dailyLimit < DailyLimits.MIN || dailyLimit > DailyLimits.MAX)) {
-            throw new CustomException(ErrorCode.INVALID_INPUT, "하루 한도는 0~20회로 정해 주세요.");
+    public void changeInterviewLimit(Long memberId, Integer limit, boolean unlimited) {
+        if (!unlimited && limit != null && (limit < InterviewLimits.MIN || limit > InterviewLimits.MAX)) {
+            throw new CustomException(ErrorCode.INVALID_INPUT,
+                    "면접 한도는 %d~%d회로 정해 주세요.".formatted(InterviewLimits.MIN, InterviewLimits.MAX));
         }
         member(memberId);
-        userPort.changeDailyInterviewLimit(memberId, dailyLimit);
+        userPort.changeInterviewLimit(memberId, limit, unlimited);
     }
 
     private User member(Long memberId) {
         return userPort.findActiveById(memberId).orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
     }
 
-    private static AdminMemberView view(MemberRow row, LocalDate today, long questions, long interviews, int dailyLimit) {
+    private static AdminMemberView view(MemberRow row, LocalDate today, long questions, long interviews, Integer limit) {
         LocalDate joinedOn = LocalDate.ofInstant(row.createdAt(), KoreanDate.ZONE);
         LocalDate lastSeenOn = row.lastLoginAt() == null ? joinedOn : LocalDate.ofInstant(row.lastLoginAt(), KoreanDate.ZONE);
         boolean suspended = row.status() == UserStatus.SUSPENDED
@@ -127,6 +129,6 @@ public class AdminMemberService implements AdminMemberUseCase {
         return new AdminMemberView(row.id(), row.nickname(), row.email(), row.hasPassword() ? null : row.firstProvider(),
                 joinedOn, lastSeenOn, interviews, questions,
                 suspended ? new AdminMemberView.Suspension(row.suspendedUntil(), row.suspendedReason()) : null,
-                dailyLimit, row.dailyInterviewLimit() != null);
+                limit, row.interviewUnlimited() || row.interviewLimit() != null);
     }
 }
