@@ -1,9 +1,6 @@
 .create {
-  width: auto;
   margin-right: auto;
   min-height: 3.25rem;
-  padding-inline: var(--space-5);
-  font-size: var(--text-md);
 }
 
 .filters {
