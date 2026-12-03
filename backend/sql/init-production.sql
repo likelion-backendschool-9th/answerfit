@@ -6,6 +6,12 @@ BEGIN;
 \i /answerfit/sql/interview-limit-postgresql-draft.sql
 \i /answerfit/sql/answer-evaluation-postgresql.sql
 \i /answerfit/sql/personality-rubric-unit-postgresql.sql
+\i /answerfit/sql/document-competency-kind-postgresql.sql
+\i /answerfit/sql/question-speech-choice-postgresql.sql
+\i /answerfit/sql/interview-core-values-postgresql.sql
+\i /answerfit/sql/question-embedding-postgresql.sql
+\i /answerfit/sql/answer-experience-fits-postgresql.sql
+\i /answerfit/sql/ai-token-budget-postgresql.sql
 COMMIT;
 
 -- 알림 SQL은 자체 트랜잭션으로 실행된다.
