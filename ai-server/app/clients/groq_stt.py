@@ -25,9 +25,9 @@ _EXTENSIONS = {
 }
 # prompt는 224토큰까지다. 한국어는 한 글자가 한 토큰 가까이 되므로 글자 수로 넉넉히 줄인다.
 _MAX_PROMPT_CHARS = 200
-# Whisper 원본 구현의 무음 판정 기준. 무음에서 지어낸 문장("시청해 주셔서 감사합니다")을 버린다.
+# 무음에서 지어낸 문장("감사합니다")을 버린다. 실제로 재 보니 무음은 0.70, 짧은 실제 답("네.")도 0.12 이하였다.
+# Whisper 원본은 avg_logprob < -1도 함께 보지만, 무음 환각의 확신도가 -0.31이라 그 조건이면 걸러지지 않는다.
 _NO_SPEECH_PROB = 0.6
-_LOW_LOGPROB = -1.0
 
 
 @dataclass(frozen=True)
@@ -113,11 +113,7 @@ def _read(body: dict[str, Any]) -> Transcription:
     if segments is None:
         text = str(body["text"])
     else:
-        spoken = [
-            segment["text"]
-            for segment in segments
-            if not (segment["no_speech_prob"] > _NO_SPEECH_PROB and segment["avg_logprob"] < _LOW_LOGPROB)
-        ]
+        spoken = [segment["text"] for segment in segments if segment["no_speech_prob"] <= _NO_SPEECH_PROB]
         text = "".join(spoken)
     duration = body.get("duration")
     if not isinstance(duration, int | float):
