@@ -272,6 +272,60 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 경험_정리는_0개_10개_11개에서도_최근_열개까지만_전달한다() throws Exception {
+        experiences.create(Experience.create(member(), new Profile("다른 회원 경험", null, null, null, null, null),
+                List.of(ExperienceDetail.of(null, List.of(), "비공개", null))), null);
+        for (int count : List.of(0, 10, 11)) {
+            long owner = member();
+            long group = documents(owner);
+            for (int i = 0; i < count; i++) {
+                experiences.create(Experience.create(owner, new Profile("경험" + i, null, null, null, null, null),
+                        List.of(ExperienceDetail.of(null, List.of(), "내용", null))), null);
+            }
+            CALLS.clear();
+            create(owner, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}");
+            JsonNode sent = CALLS.getFirst().body().path("experiences");
+            assertThat(sent.size()).isEqualTo(Math.min(count, 10));
+            for (int i = 0; i < sent.size(); i++) {
+                assertThat(sent.get(i).path("title").asString()).isEqualTo("경험" + (count - i - 1));
+            }
+        }
+    }
+
+    @Test
+    void 긴_경험_정리도_전체_텍스트_예산을_지키고_원본은_유지한다() throws Exception {
+        long group = documents(member);
+        String longText = "😀".repeat(2500);
+        var details = java.util.stream.IntStream.range(0, 20)
+                .mapToObj(i -> ExperienceDetail.of(null, List.of("키워드"), longText, longText)).toList();
+        long first = 0;
+        for (int i = 0; i < 10; i++) {
+            var saved = experiences.create(Experience.create(member, new Profile("긴 경험" + i, null, null, null, "기관", "역할"), details), null);
+            if (i == 0) first = saved.getId();
+        }
+        create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}");
+        JsonNode sent = CALLS.getFirst().body().path("experiences");
+        assertThat(sent.size()).isEqualTo(10);
+        assertThat(textLength(sent)).isLessThanOrEqualTo(15_000);
+        assertThat(textLength(sent)).isGreaterThan(14_900);
+        long firstId = first;
+        String original = tx.execute(status -> experiences.findByIdAndUserId(firstId, member).orElseThrow()
+                .getDetails().getFirst().getContent());
+        assertThat(original).isEqualTo(longText);
+    }
+
+    private static int textLength(JsonNode node) {
+        if (node.isString()) {
+            String text = node.asString();
+            if (!text.isEmpty()) assertThat(Character.isHighSurrogate(text.charAt(text.length() - 1))).isFalse();
+            return text.length();
+        }
+        int total = 0;
+        for (JsonNode child : node) total += textLength(child);
+        return total;
+    }
+
+    @Test
     void 남의_서류_그룹으로는_경험_면접을_만들_수_없다() throws Exception {
         long group = documents(member());
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
