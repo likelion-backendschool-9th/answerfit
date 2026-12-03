@@ -13,14 +13,9 @@
   border-radius: var(--radius-md);
 }
 
-/* 화면 높이에 맞춰 크게 그린다. 위에 얹어 카메라 화면 크기는 바꾸지 않는다 */
 .guide {
-  position: absolute;
-  top: 7%;
-  left: 50%;
-  height: 86%;
-  max-width: 80%;
-  transform: translateX(-50%);
+  position: relative;
+  width: 26%;
   fill: none;
   stroke: var(--color-dark-accent);
   stroke-width: 2;
