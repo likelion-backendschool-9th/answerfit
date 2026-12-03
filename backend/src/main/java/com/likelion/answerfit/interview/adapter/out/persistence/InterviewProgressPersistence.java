@@ -161,8 +161,17 @@ public class InterviewProgressPersistence implements InterviewStore {
                     .getResultList();
             return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
                     candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
-                            question.getContent(), question.getHint())).toList(), asked, coreValues(setup.groupId()));
+                            question.getContent(), question.getHint())).toList(), asked, personalityValues(setup));
         });
+    }
+
+    private List<CoreValue> personalityValues(Setup setup) {
+        var values = new ArrayList<CoreValue>();
+        setup.coreValues().forEach(name -> values.add(new CoreValue(null, name)));
+        for (var value : coreValues(setup.groupId())) {
+            if (values.stream().noneMatch(existing -> existing.name().equals(value.name()))) values.add(value);
+        }
+        return values;
     }
 
     /** 서류 그룹의 직무기술서에서 뽑은 핵심가치(#108). 그룹이 없으면 비어 있다 */
@@ -183,7 +192,8 @@ public class InterviewProgressPersistence implements InterviewStore {
             // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다. 묶어도 1회로 센다.
             usages.requireRemainingForUpdate(memberId);
             var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                    .interviewDate(setup.deleteAfter()).speechVoice(setup.voice()).speechRate(setup.rate()).build();
+                    .interviewDate(setup.deleteAfter()).coreValues(setup.coreValues()).speechVoice(setup.voice())
+                    .speechRate(setup.rate()).build();
             em.persist(session);
             short order = 1;
             short seq = 1;

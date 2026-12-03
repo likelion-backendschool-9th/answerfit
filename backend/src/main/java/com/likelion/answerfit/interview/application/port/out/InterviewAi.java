@@ -47,7 +47,7 @@ public interface InterviewAi {
     record BankCandidate(long bankQuestionId, String unitId, String text, String hint) {}
 
     /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치. id는 document_competencies의 ID다(#132). */
-    record CoreValue(long id, String name) {}
+    record CoreValue(Long id, String name) {}
 
     /**
      * excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다.

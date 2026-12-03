@@ -2,8 +2,9 @@
 
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import type { IconName } from "@/components/ui/Icon/Icon";
-import { chooseMode, chooseType, COMPANY_LABEL, COUNTS, KEEP_MAX_DAYS, MAX_SECTIONS, sectionsNeedDocuments, SPEED_LABEL, TYPE_LABEL, VOICE_LABEL } from "@/features/interview/setup";
+import { chooseMode, chooseType, COMPANY_LABEL, COUNTS, hasPersonality, KEEP_MAX_DAYS, MAX_SECTIONS, sectionsNeedDocuments, SPEED_LABEL, TYPE_LABEL, VOICE_LABEL } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup, InterviewType, SpeechSpeed, SpeechVoice } from "@/features/interview/types";
+import { CoreValueField } from "../CoreValueField/CoreValueField";
 import { DocumentSection } from "../DocumentSection/DocumentSection";
 import { KeepDateField } from "../KeepDateField/KeepDateField";
 import { Section } from "../Section/Section";
@@ -104,6 +105,11 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
         <KeepDateField value={setup.deleteAfter} today={today} onChange={(deleteAfter) => set({ deleteAfter })} />
       </Section>
       {sectionsNeedDocuments(sections) && <DocumentSection setup={setup} groups={groups} today={today} onChange={set} />}
+      {hasPersonality(sections) && (
+        <Section title="회사 핵심가치 (선택)" description="지원하는 회사의 인재상이나 핵심가치를 적으면 가치 질문과 컬처핏 평가에 활용해요. 직접 입력하거나 서류에서 추출한 핵심가치가 없으면 컬처핏은 평가하지 않아요.">
+          <CoreValueField values={setup.coreValues} onChange={(coreValues) => set({ coreValues })} />
+        </Section>
+      )}
     </>
   );
 }

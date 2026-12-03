@@ -43,6 +43,9 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
     private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
     private static final int MAX_SECTIONS = 3;
+    /** 가치 질문이 질문 수(3~8개)를 다 차지하지 않을 만큼 받는다. */
+    private static final int MAX_CORE_VALUES = 5;
+    private static final int MAX_CORE_VALUE_LENGTH = 30;
     // 프론트 면접 준비 화면(CheckStep)의 미리 듣기 문장과 같다.
     static final String SAMPLE_TEXT = "안녕하세요. 면접관 목소리가 잘 들리나요?";
 
@@ -120,6 +123,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
         if (sections.stream().anyMatch(section -> section.type() == InterviewType.EXPERIENCE) && setup.groupId() == null) {
             throw invalid("서류 그룹을 골라 주세요.");
+        }
+        if (!setup.coreValues().isEmpty() && sections.stream().noneMatch(section -> section.type() == InterviewType.PERSONALITY)) {
+            throw invalid("핵심가치는 인성 면접에서만 입력할 수 있어요.");
+        }
+        if (setup.coreValues().size() > MAX_CORE_VALUES || setup.coreValues().stream().anyMatch(value -> value.length() > MAX_CORE_VALUE_LENGTH)) {
+            throw invalid("핵심가치는 %d개까지, 각 %d자 이내로 입력해 주세요.".formatted(MAX_CORE_VALUES, MAX_CORE_VALUE_LENGTH));
         }
         LocalDate today = LocalDate.now(clock.withZone(KST));
         LocalDate keep = setup.deleteAfter();

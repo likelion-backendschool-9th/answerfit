@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 import org.springframework.http.MediaType;
@@ -107,14 +108,16 @@ public final class HttpInterviewAi implements InterviewAi {
         input.candidates().forEach(candidate -> candidates.addObject().put("bankQuestionId", candidate.bankQuestionId())
                 .put("unitId", candidate.unitId()).put("text", candidate.text()).put("hint", candidate.hint()));
         ArrayNode coreValues = body.putArray("coreValues");
-        input.coreValues().forEach(value -> coreValues.addObject().put("coreValueId", value.id()).put("name", value.name()));
+        input.coreValues().forEach(value -> {
+            ObjectNode item = coreValues.addObject().put("name", value.name());
+            if (value.id() != null) item.put("coreValueId", value.id());
+        });
         input.excludedBankQuestionIds().forEach(body.putArray("excludedBankQuestionIds")::add);
         JsonNode response = post(turns, "/personality/question-sets", body, "인성 면접 질문을 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         // 보낸 후보만 받고 문장·힌트는 DB 값을 쓴다. AI가 고친 문장이나 모르는 ID는 저장하지 않는다.
         Map<Long, BankCandidate> sent = new HashMap<>();
         input.candidates().forEach(candidate -> sent.put(candidate.bankQuestionId(), candidate));
-        Map<Long, CoreValue> values = new HashMap<>();
-        input.coreValues().forEach(value -> values.put(value.id(), value));
+        List<CoreValue> values = new ArrayList<>(input.coreValues());
         List<PlannedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
             ObjectNode meta = json.createObjectNode();
@@ -124,9 +127,13 @@ public final class HttpInterviewAi implements InterviewAi {
             String intent = question.path("intent").asString(null);
             if ("GENERATED".equals(question.path("source").asString())) {
                 // 가치 질문은 AI 서버가 정해 둔 틀에 값 이름을 넣어 만든다. 보낸 값마다 한 번만 받는다.
-                CoreValue value = question.path("coreValueId").isNumber() ? values.remove(question.path("coreValueId").asLong()) : null;
+                Long valueId = question.path("coreValueId").isNumber() ? question.path("coreValueId").asLong() : null;
                 String text = question.path("text").asString("").strip();
-                if (value == null || text.isEmpty() || text.length() > 500 || !text.contains(value.name())) continue;
+                if (text.isEmpty() || text.length() > 500) continue;
+                CoreValue value = values.stream().filter(item -> Objects.equals(item.id(), valueId)
+                        && text.contains(item.name())).findFirst().orElse(null);
+                if (value == null) continue;
+                values.remove(value);
                 questions.add(new PlannedQuestion(null, text, null, intent, meta));
                 continue;
             }

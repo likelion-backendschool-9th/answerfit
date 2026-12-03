@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { StepBar } from "@/components/ui/StepBar/StepBar";
 import { startInterviewAction } from "@/features/interview/actions";
-import { sectionsNeedDocuments, setupError } from "@/features/interview/setup";
+import { hasPersonality, sectionsNeedDocuments, setupError } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup as Setup } from "@/features/interview/types";
 import type { Usage } from "@/features/member/types";
 import { CheckStep } from "../CheckStep/CheckStep";
@@ -30,8 +30,12 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
     window.scrollTo(0, 0);
   }, [step]);
 
-  // 서류는 경험·인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
-  const effective: Setup = sectionsNeedDocuments(setup.sections) ? setup : { ...setup, groupId: null };
+  // 서류는 경험·인성 면접에서만, 핵심가치는 인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
+  const effective: Setup = {
+    ...setup,
+    groupId: sectionsNeedDocuments(setup.sections) ? setup.groupId : null,
+    coreValues: hasPersonality(setup.sections) ? setup.coreValues : [],
+  };
 
   function goNext() {
     const problem = setupError(effective, groups, today);
