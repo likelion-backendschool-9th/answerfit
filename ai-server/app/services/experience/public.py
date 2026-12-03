@@ -16,7 +16,7 @@ from app.domain.feedback import has_score_words
 from app.domain.precheck import precheck
 from app.domain.schema_builder import object_to_items
 from app.domain.scoring import question_score
-from app.domain.text import normalize_terms, unescape_data
+from app.domain.text import escape_data, normalize_terms, unescape_data
 from app.enums import (
     AnswerBasis,
     CompanyType,
@@ -193,7 +193,10 @@ class PublicTurnChecker:
 
 def _conversation(turns: Sequence[Turn], answers: Sequence[str]) -> list[dict[str, str]]:
     """원본 프롬프트의 대화 형식: 면접관 질문과 지원자 답변(STT)."""
-    return [{"question": turn.text, "answer": answer} for turn, answer in zip(turns, answers, strict=True)]
+    return [
+        {"question": escape_data(turn.text), "answer": escape_data(answer)}
+        for turn, answer in zip(turns, answers, strict=True)
+    ]
 
 
 def _follow_up(probe_id: str, text: str) -> FollowUp:
