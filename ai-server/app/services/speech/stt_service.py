@@ -6,7 +6,7 @@ from collections.abc import Collection, Sequence
 from uuid import UUID
 
 from app.clients.audio_fetcher import AudioFetcher
-from app.clients.azure_speech import AzureSpeechClient
+from app.clients.groq_stt import GroqSttClient
 from app.core.errors import AppError, ErrorCode
 from app.schemas.speech import TranscriptionRequest, TranscriptionResponse
 
@@ -15,15 +15,15 @@ logger = logging.getLogger(__name__)
 
 class SttService:
     def __init__(
-        self, fetcher: AudioFetcher, azure: AzureSpeechClient, content_types: Collection[str], timeout_s: float
+        self, fetcher: AudioFetcher, stt: GroqSttClient, content_types: Collection[str], timeout_s: float
     ) -> None:
         self._fetcher = fetcher
-        self._azure = azure
+        self._stt = stt
         self._content_types = content_types
         self._timeout_s = timeout_s
 
     async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResponse:
-        self._azure.require_configured()
+        self._stt.require_configured()
         content_type = self._content_type(request.content_type)
         try:
             async with asyncio.timeout(self._timeout_s):
@@ -32,13 +32,14 @@ class SttService:
                     request.request_id, audio, content_type, request.locale, request.phrase_hints
                 )
         except TimeoutError as exc:
+            logger.warning("stt_timeout requestId=%s timeoutSec=%.0f", request.request_id, self._timeout_s)
             raise AppError(ErrorCode.STT_FAILED, "STT 시간이 초과되었다") from exc
 
     async def transcribe_audio(
         self, request_id: UUID, audio: bytes, content_type: str, locale: str, phrase_hints: Sequence[str]
     ) -> TranscriptionResponse:
         """S3를 쓰지 않는 Spring이 저장한 녹음을 본문으로 보낼 때 쓴다."""
-        self._azure.require_configured()
+        self._stt.require_configured()
         content_type = self._content_type(content_type)
         if not audio:
             raise AppError(ErrorCode.INVALID_INPUT, "녹음 파일이 비어 있다")
@@ -46,6 +47,7 @@ class SttService:
             async with asyncio.timeout(self._timeout_s):
                 return await self._transcribe(request_id, audio, content_type, locale, phrase_hints)
         except TimeoutError as exc:
+            logger.warning("stt_timeout requestId=%s bytes=%d timeoutSec=%.0f", request_id, len(audio), self._timeout_s)
             raise AppError(ErrorCode.STT_FAILED, "STT 시간이 초과되었다") from exc
 
     def _content_type(self, value: str) -> str:
@@ -58,8 +60,14 @@ class SttService:
     async def _transcribe(
         self, request_id: UUID, audio: bytes, content_type: str, locale: str, phrase_hints: Sequence[str]
     ) -> TranscriptionResponse:
-        result = await self._azure.transcribe(audio, content_type, locale, phrase_hints)
-        logger.info("stt_done requestId=%s bytes=%d durationSec=%.1f", request_id, len(audio), result.duration_sec)
+        result = await self._stt.transcribe(audio, content_type, locale, phrase_hints)
+        logger.info(
+            "stt_done requestId=%s bytes=%d durationSec=%.1f dropped=%d",
+            request_id,
+            len(audio),
+            result.duration_sec,
+            result.dropped,
+        )
         return TranscriptionResponse(
             request_id=request_id,
             text=result.text,

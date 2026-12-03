@@ -23,6 +23,8 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -216,6 +218,21 @@ class InterviewSttIntegrationTest {
         answer(id, question, "{\"seconds\":40}").andExpect(status().isOk());
 
         assertThat(CALLS).hasSize(1);
+        assertThat(question(question).getAnsweredAt()).isNotNull();
+        assertThat(question(question).getAnswerText()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"code\":\"SPEECH_NOT_CONFIGURED\"}", "{\"code\":\"STT_REJECTED\"}"})
+    void STT_키가_없거나_STT가_녹음을_거절하면_다시_시도하게_하지_않고_글자_없이_넘어간다(String body) throws Exception {
+        String id = create();
+        long question = firstQuestion(id);
+        uploadVideo(id, question);
+        int status = body.contains("NOT_CONFIGURED") ? 503 : 422;
+        REPLY.set(call -> new Reply(status, body));
+
+        answer(id, question, "{\"seconds\":40}").andExpect(status().isOk());
+
         assertThat(question(question).getAnsweredAt()).isNotNull();
         assertThat(question(question).getAnswerText()).isNull();
     }

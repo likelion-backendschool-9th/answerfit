@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 
 from pydantic import SecretStr
 
+from app.clients.edge_speech import EdgeSpeechClient
 from app.clients.embedding_client import EmbeddingResult
 from app.clients.llm.base import LLMResult
 from app.core.providers import EmbeddingProvider, EmbeddingSpec, LLMProvider, LLMTask, ModelSpec
@@ -33,12 +34,23 @@ def make_settings(openai_api_key: str = "sk-openai", anthropic_api_key: str = "s
         llm_max_concurrency=2,
         openai_api_key=SecretStr(openai_api_key),
         anthropic_api_key=SecretStr(anthropic_api_key),
-        azure_speech_key=SecretStr("azure-key"),
-        azure_speech_region="koreacentral",
-        azure_tts_voices="ko-KR-SunHiNeural, ko-KR-InJoonNeural",
+        groq_api_key=SecretStr("groq-key"),
         tts_timeout_s=3,
         embedding_timeout_s=5,
     )
+
+
+class FakeSpeechClient(EdgeSpeechClient):
+    """Edge TTS 대신 정해 둔 mp3를 돌려준다. delay_s만큼 늦게 답한다."""
+
+    def __init__(self, delay_s: float = 0) -> None:
+        self.delay_s = delay_s
+        self.calls: list[tuple[str, str, str | None]] = []
+
+    async def synthesize(self, text: str, voice: str, rate: str | None = None) -> bytes:
+        self.calls.append((text, voice, rate))
+        await asyncio.sleep(self.delay_s)
+        return b"MP3"
 
 
 class FakeLLMClient:

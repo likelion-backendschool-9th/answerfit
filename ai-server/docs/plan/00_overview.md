@@ -17,7 +17,7 @@
 ## 2. 시스템 구성과 책임
 
 ```
-[React, 기구현] ──HTTPS──> [Spring Boot] ──내부 HTTP(X-Internal-Token)──> [Python AI 서버] ──> OpenAI / Anthropic / Azure Speech
+[React, 기구현] ──HTTPS──> [Spring Boot] ──내부 HTTP(X-Internal-Token)──> [Python AI 서버] ──> OpenAI / Anthropic / Groq(STT) / Edge(TTS)
                         │                                               (DB 연결 없음, 상태 없음)
                         ├── PostgreSQL(+pgvector)
                         └── S3 (영상·음성·서류 원본)
@@ -32,7 +32,7 @@
 | 직무역량·핵심가치 추출 | 저장 | ✅ LLM 호출 + 인용 검증 |
 | 경험면접 메인 질문 생성 | 저장 | ✅ |
 | 인성면접 질문 구성(은행 질문 선택 + 가치 질문) | 후보 전달·저장 | ✅ (LLM 없음) |
-| STT, TTS (Azure Speech) | 오디오 업로드·URL 발급·결과 저장 | ✅ |
+| STT(Groq Whisper), TTS(Edge 소리 내어 읽기) | 오디오 업로드·URL 발급·결과 저장 | ✅ |
 | 답변 사전 검사, 턴 점검, 꼬리질문 결정 | 실전: 자동 적용 / 연습: 선택지 표시 | ✅ 추천 행동 반환 |
 | 최종 판정, 근거 검증, 점수 계산, 피드백 | 작업 등록·상태 관리·저장 | ✅ |
 | 임베딩 생성 | 벡터 저장 | ✅ |
@@ -83,8 +83,8 @@ sequenceDiagram
 | 경로 | 용도 | 유형 | LLM | 우선 |
 |---|---|---|---|---|
 | `POST /competency-extractions` | JD에서 직무역량(JOB_SKILL)·핵심가치(CORE_VALUE) 추출 | 공통 | ✅ | P0 |
-| `POST /transcriptions` | Azure STT | 공통 | | P0 |
-| `POST /speech-syntheses` | Azure TTS | 공통 | | P0 |
+| `POST /transcriptions` | Groq Whisper STT | 공통 | | P0 |
+| `POST /speech-syntheses` | Edge TTS(키 없음, 비공식) | 공통 | | P0 |
 | `POST /embeddings` | 텍스트 임베딩 (CS 모범답안 등) | 공통 | 임베딩 | P0 |
 | `POST /section-scores` | 스레드 결과들 → 유형별 점수 | 공통 | | P0 |
 | `POST /experience/question-sets` | 경험면접 메인 질문 생성·검증 | 경험 | ✅ | P0 |

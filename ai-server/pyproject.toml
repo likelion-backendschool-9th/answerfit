@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
     "uvicorn>=0.55.0",
+    "edge-tts>=7.4.2",
 ]
 
 [dependency-groups]

@@ -12,13 +12,13 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.clients.audio_fetcher import AudioFetcher
-from app.clients.azure_speech import AzureSpeechClient
 from app.clients.embedding_client import EmbeddingClient
+from app.clients.groq_stt import GroqSttClient
 from app.main import create_app
 from app.services.embedding_service import EmbeddingService
 from app.services.speech.stt_service import SttService
 from app.services.speech.tts_service import TtsService
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, FakeSpeechClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 STT = {
@@ -37,9 +37,7 @@ def handle(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, content=b"AUDIO")
     if "transcriptions" in request.url.path:
         assert "Content-Type: video/webm\r\n" in request.content.decode()
-        return httpx2.Response(200, json={"durationMilliseconds": 1500, "combinedPhrases": [{"text": "답변 원문"}]})
-    if "tts" in str(request.url.host):
-        return httpx2.Response(200, content=b"MP3")
+        return httpx2.Response(200, json={"text": " 답변 원문", "duration": 1.5})
     return embedding_response([(1, [0.3, 0.4]), (0, [0.1, 0.2])])
 
 
@@ -49,14 +47,16 @@ def embedding_response(items: list[tuple[int, list[float]]]) -> httpx2.Response:
     return httpx2.Response(200, json={"object": "list", "data": data, "model": "actual-embedding", "usage": usage})
 
 
-def make_client(handler: Callable[[httpx2.Request], Any] = handle, timeout_s: float = 5) -> TestClient:
+def make_client(
+    handler: Callable[[httpx2.Request], Any] = handle, timeout_s: float = 5, tts: FakeSpeechClient | None = None
+) -> TestClient:
     settings = make_settings()
     app = create_app(settings, PROVIDER_MODELS, EMBEDDING)
     http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(handler), timeout=None)
-    azure = AzureSpeechClient(http_client, "key", "koreacentral")
     fetcher = AudioFetcher(http_client, settings.audio_max_bytes, settings.audio_fetch_timeout_s)
-    app.state.stt_service = SttService(fetcher, azure, settings.stt_content_type_names, timeout_s)
-    app.state.tts_service = TtsService(azure, settings.tts_voice_names, timeout_s)
+    groq = GroqSttClient(http_client, "key", "whisper-large-v3")
+    app.state.stt_service = SttService(fetcher, groq, settings.stt_content_type_names, timeout_s)
+    app.state.tts_service = TtsService(tts or FakeSpeechClient(), settings.tts_voice_names, timeout_s)
     app.state.embedding_service = EmbeddingService(EmbeddingClient("key", "model", timeout_s, http_client))
     return TestClient(app)
 
@@ -111,15 +111,14 @@ async def slow(_: httpx2.Request) -> httpx2.Response:
     return httpx2.Response(200)
 
 
-async def slow_azure(request: httpx2.Request) -> httpx2.Response:
+async def slow_stt(request: httpx2.Request) -> httpx2.Response:
     return handle(request) if request.method == "GET" else await slow(request)
 
 
 @pytest.mark.parametrize(
     ("path", "body", "handler", "code"),
     [
-        ("transcriptions", STT, slow_azure, "STT_FAILED"),
-        ("speech-syntheses", TTS, slow, "TTS_FAILED"),
+        ("transcriptions", STT, slow_stt, "STT_FAILED"),
         ("embeddings", EMBED, slow, "EMBEDDING_FAILED"),
     ],
 )
@@ -129,14 +128,21 @@ def test_timeouts(path: str, body: dict[str, Any], handler: Callable[[httpx2.Req
     assert response.json()["requestId"] == REQUEST_ID
 
 
+def test_tts_timeout() -> None:
+    response = post(make_client(timeout_s=0.05, tts=FakeSpeechClient(delay_s=5)), "speech-syntheses", TTS)
+    assert (response.status_code, response.json()["code"]) == (502, "TTS_FAILED")
+
+
 def test_fetch_failure_is_reported_separately() -> None:
     response = post(make_client(lambda _: httpx2.Response(403)), "transcriptions", STT)
     assert (response.status_code, response.json()["code"]) == (502, "AUDIO_FETCH_FAILED")
 
 
 def test_speech_synthesis() -> None:
-    response = post(make_client(), "speech-syntheses", TTS)
+    tts = FakeSpeechClient()
+    response = post(make_client(tts=tts), "speech-syntheses", {**TTS, "rate": "slow"})
     assert (response.status_code, response.content) == (200, b"MP3")
+    assert tts.calls == [("자기소개를 해 주세요.", "ko-KR-InJoonNeural", "-15%")]
     assert response.headers["content-type"] == "audio/mpeg"
     assert response.headers["x-request-id"] == REQUEST_ID
 
@@ -206,7 +212,7 @@ def test_uploaded_audio_sends_phrase_hints() -> None:
         make_client(capture), b"AUDIO", path=f"{UPLOAD}&phraseHints=B%2BTree&phraseHints=%EC%B9%B4%EB%94%94"
     )
     assert response.json()["phraseHintsApplied"] is True
-    assert '"phraseList": {"phrases": ["B+Tree", "카디"]}' in seen[0]
+    assert 'name="prompt"\r\n\r\nB+Tree, 카디\r\n' in seen[0]
 
 
 def test_uploaded_audio_limits() -> None:
@@ -233,12 +239,11 @@ def test_uploaded_audio_needs_internal_token() -> None:
     assert response.status_code == 401
 
 
-def test_speech_without_azure_settings_is_503() -> None:
-    settings = make_settings().model_copy(update={"azure_speech_key": SecretStr(""), "azure_speech_region": ""})
+def test_stt_without_key_is_503() -> None:
+    settings = make_settings().model_copy(update={"groq_api_key": SecretStr("")})
     client = TestClient(create_app(settings, PROVIDER_MODELS, EMBEDDING))
     for response in (
         client.post("/internal/v1/transcriptions", json=STT, headers={"X-Internal-Token": INTERNAL_TOKEN}),
-        client.post("/internal/v1/speech-syntheses", json=TTS, headers={"X-Internal-Token": INTERNAL_TOKEN}),
         upload(client, b"AUDIO"),
     ):
         assert (response.status_code, response.json()["code"]) == (503, "SPEECH_NOT_CONFIGURED")

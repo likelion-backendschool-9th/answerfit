@@ -1,6 +1,6 @@
 # AnswerFit AI 서버 (Python) — Claude Code 작업 지침
 
-이 저장소는 AnswerFit 모의 면접 서비스의 **AI 서버**다. Spring Boot 백엔드만 이 서버를 호출하고, 이 서버는 외부 AI API(LLM·임베딩·Azure Speech)만 호출한다. **DB에 연결하지 않는다.**
+이 저장소는 AnswerFit 모의 면접 서비스의 **AI 서버**다. Spring Boot 백엔드만 이 서버를 호출하고, 이 서버는 외부 AI API(LLM·임베딩·Groq STT·Edge TTS)만 호출한다. **DB에 연결하지 않는다.**
 
 ## 읽는 순서 (작업 전 필수)
 1. `docs/conventions/python.md` — 코드 스타일·작성 규칙 (Java 규칙 문서와 같은 원칙)

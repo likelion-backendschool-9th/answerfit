@@ -19,14 +19,14 @@ import app.main as main_module
 from app.api.v1 import speech
 from app.api.v1.router import api_modules
 from app.clients.audio_fetcher import AudioFetcher
-from app.clients.azure_speech import AzureSpeechClient
 from app.clients.embedding_client import EmbeddingClient
+from app.clients.groq_stt import GroqSttClient
 from app.clients.llm.base import LLMResult
 from app.core.providers import EmbeddingProvider, EmbeddingSpec, LLMProvider
 from app.rubrics.loader import DATA_DIR
 from app.schemas.base import ErrorResponse
 from tests.contract.cases import CASES, Case
-from tests.fakes import INTERNAL_TOKEN, PROVIDER_MODELS, FakeLLMClient, make_settings
+from tests.fakes import INTERNAL_TOKEN, PROVIDER_MODELS, FakeLLMClient, FakeSpeechClient, make_settings
 
 EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "<임베딩 모델 ID>")
 EXAMPLES = Path(__file__).parents[2] / "docs" / "api-examples"
@@ -44,9 +44,7 @@ def handle(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, content=b"AUDIO")
     if "transcriptions" in request.url.path:
         text = "인덱스는 B+Tree로 정렬되어 조회가 빠릅니다."
-        return httpx2.Response(200, json={"durationMilliseconds": 74200, "combinedPhrases": [{"text": text}]})
-    if "tts" in str(request.url.host):
-        return httpx2.Response(200, content=b"MP3")
+        return httpx2.Response(200, json={"text": text, "duration": 74.2})
     texts = json.loads(request.content)["input"]
     data = [{"object": "embedding", "index": index, "embedding": [0.6, 0.8]} for index in range(len(texts))]
     usage = {"prompt_tokens": 1, "total_tokens": 1}
@@ -76,7 +74,8 @@ def run_case(case: Case, rubric_dir: Path, monkeypatch: pytest.MonkeyPatch) -> d
     monkeypatch.setattr(main_module, "build_clients", lambda *_: {LLMProvider.OPENAI: llm})
     # 음성 클라이언트는 speech 모듈의 install이 만든다.
     monkeypatch.setattr(speech, "AudioFetcher", lambda _, *args: AudioFetcher(http_client, *args))
-    monkeypatch.setattr(speech, "AzureSpeechClient", lambda _, *args: AzureSpeechClient(http_client, *args))
+    monkeypatch.setattr(speech, "EdgeSpeechClient", FakeSpeechClient)
+    monkeypatch.setattr(speech, "GroqSttClient", lambda _, *args: GroqSttClient(http_client, *args))
     monkeypatch.setattr(main_module, "EmbeddingClient", _embedding_client(http_client))
     client = TestClient(main_module.create_app(make_settings(), PROVIDER_MODELS, EMBEDDING, rubric_dir))
     headers = {"X-Internal-Token": INTERNAL_TOKEN}
