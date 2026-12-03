@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
@@ -25,6 +26,18 @@ public class UsageService implements UsageUseCase {
         this.userPort = userPort;
         this.activityPort = activityPort;
         this.limits = limits;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireRemainingForUpdate(Long userId) {
+        userPort.findActiveByIdForUpdate(userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+        var usage = getUsage(userId);
+        if (usage.exhausted()) {
+            throw new CustomException(ErrorCode.INTERVIEW_LIMIT_REACHED,
+                    "볼 수 있는 면접을 모두 봤어요(계정당 %d회). 더 보려면 관리자에게 문의해 주세요.".formatted(usage.interviewLimit()));
+        }
     }
 
     @Override

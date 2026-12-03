@@ -42,6 +42,7 @@ import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionKeyword;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.entity.QuestionStatus;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -57,11 +58,14 @@ public class InterviewProgressPersistence implements InterviewStore {
     private final EntityManager em;
     private final TransactionTemplate transaction;
     private final JsonMapper json;
+    private final UsageUseCase usages;
 
-    public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json) {
+    public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json,
+            UsageUseCase usages) {
         this.em = em;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
+        this.usages = usages;
     }
 
     @Override
@@ -165,6 +169,8 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     private InterviewSession start(long memberId, Setup setup, Long groupId) {
+        // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다.
+        usages.requireRemainingForUpdate(memberId);
         var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
                 .interviewDate(setup.deleteAfter()).build();
         em.persist(session);

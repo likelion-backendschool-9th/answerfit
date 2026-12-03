@@ -70,12 +70,9 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         try {
             if (setup.type() == InterviewType.PERSONALITY) {
                 var planned = client.planPersonalityQuestions(store.personalitySource(memberId, setup));
-                requireRemaining(memberId);
                 return store.createPersonality(memberId, setup, planned);
             }
             var questions = client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), setup));
-            // 질문을 만드는 동안(최대 60초) 다른 곳에서 시작한 면접도 센다.
-            requireRemaining(memberId);
             return store.createExperience(memberId, setup, questions);
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
