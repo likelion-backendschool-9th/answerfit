@@ -25,6 +25,7 @@ import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Section;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
@@ -42,17 +43,25 @@ public class InterviewProgressController {
     private final InterviewProgressUseCase interviews;
 
     /** 값은 프론트 형식(소문자)이다. */
-    public record SetupRequest(String company, String mode, String type, Integer count, String groupId, LocalDate deleteAfter) {}
+    /** sections가 없으면 type·count 하나로 만든다. */
+    public record SetupRequest(String company, String mode, String type, Integer count, List<SectionRequest> sections,
+                               String groupId, LocalDate deleteAfter) {}
+
+    public record SectionRequest(String type, Integer count) {}
+
+    public record SectionResponse(String type, int count) {}
 
     public record AnswerRequest(Integer seconds, String transcript) {}
 
-    public record QuestionResponse(String id, String category, String text, String hint) {
+    public record QuestionResponse(String id, String type, String category, String text, String hint) {
         static QuestionResponse of(QuestionView view) {
-            return view == null ? null : new QuestionResponse(String.valueOf(view.id()), view.category(), view.text(), view.hint());
+            return view == null ? null : new QuestionResponse(String.valueOf(view.id()), lower(view.type()), view.category(),
+                    view.text(), view.hint());
         }
     }
 
-    public record InterviewResponse(String id, String mode, String type, List<QuestionResponse> questions) {}
+    public record InterviewResponse(String id, String mode, String type, List<SectionResponse> sections,
+                                    List<QuestionResponse> questions) {}
 
     public record Created(String id) {}
 
@@ -61,8 +70,10 @@ public class InterviewProgressController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Created> create(@AuthenticationPrincipal Jwt jwt, @RequestBody SetupRequest request) {
+        var sections = request.sections() == null ? List.of(new SectionRequest(request.type(), request.count())) : request.sections();
         var setup = new Setup(parse(CompanyType.class, request.company()), parse(RunMode.class, request.mode()),
-                parse(InterviewType.class, request.type()), request.count() == null ? 0 : request.count(),
+                sections.stream().map(section -> new Section(parse(InterviewType.class, section == null ? null : section.type()),
+                        section == null || section.count() == null ? 0 : section.count())).toList(),
                 request.groupId() == null ? null : id(request.groupId()), request.deleteAfter());
         return ApiResponse.ok(new Created(String.valueOf(interviews.create(member(jwt), setup))));
     }
@@ -72,6 +83,7 @@ public class InterviewProgressController {
         var view = interviews.get(member(jwt), sessionId);
         if (view == null) throw new CustomException(ErrorCode.API_NOT_FOUND, "면접을 찾지 못했어요.");
         return ApiResponse.ok(new InterviewResponse(String.valueOf(view.id()), lower(view.mode()), lower(view.type()),
+                view.sections().stream().map(section -> new SectionResponse(lower(section.type()), section.count())).toList(),
                 view.questions().stream().map(QuestionResponse::of).toList()));
     }
 

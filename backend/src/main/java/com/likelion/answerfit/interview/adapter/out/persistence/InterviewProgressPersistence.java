@@ -18,6 +18,7 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.InterviewView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Section;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Bank;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCandidate;
@@ -69,28 +70,6 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public long createCs(long memberId, Setup setup) {
-        return transaction.execute(status -> {
-            List<Long> ids = new ArrayList<>(em.createQuery("""
-                    select q.id from Question q where q.major = :major and q.status = :approved and q.deletedAt is null
-                    and q.modelAnswer is not null and q.modelAnswer <> ''
-                    """, Long.class).setParameter("major", QuestionMajor.CS)
-                    .setParameter("approved", QuestionStatus.APPROVED).getResultList());
-            // 모범답안이 있어야 답변을 판정할 수 있다.
-            if (ids.size() < setup.count()) throw invalid("출제할 수 있는 CS 질문이 부족해요.");
-            Collections.shuffle(ids);
-            var session = start(memberId, setup, null);
-            short seq = 1;
-            for (Long id : ids.subList(0, setup.count())) {
-                var bank = em.find(Question.class, id);
-                em.persist(InterviewQuestion.createFromBank(session, InterviewType.CS, seq++, id, bank.getContent(),
-                        bank.getHint()));
-            }
-            return session.getId();
-        });
-    }
-
-    @Override
     public QuestionSetInput experienceSource(long memberId, long groupId, Setup setup) {
         return transaction.execute(status -> {
             ownedGroup(memberId, groupId);
@@ -136,47 +115,70 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public long createPersonality(long memberId, Setup setup, List<PlannedQuestion> questions) {
-        return transaction.execute(status -> {
-            if (setup.groupId() != null) ownedGroup(memberId, setup.groupId());
-            var session = start(memberId, setup, setup.groupId());
-            short seq = 1;
-            for (var planned : questions) {
-                var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
-                        planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
-                question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
-                em.persist(question);
-            }
-            return session.getId();
-        });
-    }
-
-    @Override
-    public long createExperience(long memberId, Setup setup, List<GeneratedQuestion> questions) {
+    public long create(long memberId, Setup setup, List<SectionPlan> sections) {
         return transaction.execute(status -> {
             // AI를 기다리는 동안 그룹이 삭제되었을 수 있다.
-            ownedGroup(memberId, setup.groupId());
-            var session = start(memberId, setup, setup.groupId());
+            if (setup.groupId() != null) ownedGroup(memberId, setup.groupId());
+            // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다. 묶어도 1회로 센다.
+            usages.requireRemainingForUpdate(memberId);
+            var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
+                    .interviewDate(setup.deleteAfter()).build();
+            em.persist(session);
+            short order = 1;
             short seq = 1;
-            for (var generated : questions) {
-                var question = InterviewQuestion.createGenerated(session, InterviewType.EXPERIENCE, seq++,
-                        generated.text(), generated.intent(), generated.hint(), generated.competencyId());
-                question.recordAiMeta(null, json.writeValueAsString(generated.meta()));
-                em.persist(question);
+            for (var plan : sections) {
+                var type = plan.section().type();
+                // 서류는 경험·인성 섹션에만 쓴다.
+                em.persist(Interview.builder().session(session).usersId(memberId).sectionOrder(order++)
+                        .interviewType(type).questionCount((short) plan.section().count())
+                        .documentGroupId(type == InterviewType.CS ? null : setup.groupId()).build());
+                for (var question : questions(session, plan, seq)) {
+                    em.persist(question);
+                    seq++;
+                }
             }
             return session.getId();
         });
     }
 
-    private InterviewSession start(long memberId, Setup setup, Long groupId) {
-        // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다.
-        usages.requireRemainingForUpdate(memberId);
-        var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                .interviewDate(setup.deleteAfter()).build();
-        em.persist(session);
-        em.persist(Interview.builder().session(session).usersId(memberId).sectionOrder((short) 1)
-                .interviewType(setup.type()).questionCount((short) setup.count()).documentGroupId(groupId).build());
-        return session;
+    private List<InterviewQuestion> questions(InterviewSession session, SectionPlan plan, short first) {
+        short seq = first;
+        List<InterviewQuestion> questions = new ArrayList<>();
+        switch (plan.section().type()) {
+            case CS -> {
+                List<Long> ids = new ArrayList<>(em.createQuery("""
+                        select q.id from Question q where q.major = :major and q.status = :approved and q.deletedAt is null
+                        and q.modelAnswer is not null and q.modelAnswer <> ''
+                        """, Long.class).setParameter("major", QuestionMajor.CS)
+                        .setParameter("approved", QuestionStatus.APPROVED).getResultList());
+                // 모범답안이 있어야 답변을 판정할 수 있다.
+                if (ids.size() < plan.section().count()) throw invalid("출제할 수 있는 CS 질문이 부족해요.");
+                Collections.shuffle(ids);
+                for (Long id : ids.subList(0, plan.section().count())) {
+                    var bank = em.find(Question.class, id);
+                    questions.add(InterviewQuestion.createFromBank(session, InterviewType.CS, seq++, id, bank.getContent(),
+                            bank.getHint()));
+                }
+            }
+            case PERSONALITY -> {
+                for (var planned : plan.planned()) {
+                    var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
+                            planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
+                    question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
+                    questions.add(question);
+                }
+            }
+            case EXPERIENCE -> {
+                for (var generated : plan.generated()) {
+                    var question = InterviewQuestion.createGenerated(session, InterviewType.EXPERIENCE, seq++,
+                            generated.text(), generated.intent(), generated.hint(), generated.competencyId());
+                    question.recordAiMeta(null, json.writeValueAsString(generated.meta()));
+                    questions.add(question);
+                }
+            }
+            case PT -> throw invalid("PT 면접은 아직 준비 중이에요.");
+        }
+        return questions;
     }
 
     private void ownedGroup(long memberId, long groupId) {
@@ -196,8 +198,12 @@ public class InterviewProgressPersistence implements InterviewStore {
             var questions = em.createQuery("""
                     select q from InterviewQuestion q where q.session.id = :id and q.mainQuestion is null order by q.seq
                     """, InterviewQuestion.class).setParameter("id", sessionId).getResultList();
+            var sections = em.createQuery("""
+                    select i from Interview i where i.session.id = :id and i.usersId = :member order by i.sectionOrder
+                    """, Interview.class).setParameter("id", sessionId).setParameter("member", memberId).getResultList()
+                    .stream().map(part -> new Section(part.getInterviewType(), part.getQuestionCount())).toList();
             return Optional.of(new InterviewView(sessionId, section.getSession().getRunMode(),
-                    section.getInterviewType(), questions.stream().map(this::view).toList()));
+                    section.getInterviewType(), sections, questions.stream().map(this::view).toList()));
         });
     }
 
@@ -337,7 +343,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             var bank = em.find(Question.class, main.getBankQuestionId());
             category = bank == null || bank.getCategory() == null ? category : bank.getCategory().getName();
         }
-        return new QuestionView(question.getId(), category, question.getQuestionText(),
+        return new QuestionView(question.getId(), main.getInterviewType(), category, question.getQuestionText(),
                 question.getHint() == null ? "" : question.getHint());
     }
 

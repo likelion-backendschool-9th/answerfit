@@ -25,10 +25,35 @@ public interface InterviewProgressUseCase {
     /** 면접 준비 화면에서 목소리를 미리 듣는 문장 */
     byte[] sampleSpeech(long memberId);
 
-    /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
-    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter) {}
+    /**
+     * sections는 진행 순서대로다. 실전 모드에서만 유형을 3개까지 묶는다(#144).
+     * groupId는 경험·인성 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다.
+     */
+    record Setup(CompanyType company, RunMode mode, List<Section> sections, Long groupId, LocalDate deleteAfter) {
+        public Setup {
+            sections = sections == null ? List.of() : List.copyOf(sections);
+        }
 
-    record QuestionView(long id, String category, String text, String hint) {}
+        /** 첫 섹션의 유형. 섹션 하나만 다루는 곳에서 쓴다. */
+        public InterviewType type() {
+            return sections.isEmpty() ? null : sections.getFirst().type();
+        }
 
-    record InterviewView(long id, RunMode mode, InterviewType type, List<QuestionView> questions) {}
+        public int count() {
+            return sections.isEmpty() ? 0 : sections.getFirst().count();
+        }
+
+        /** 섹션 하나만 담은 설정. 섹션마다 질문을 만들 때 쓴다. */
+        public Setup only(Section section) {
+            return new Setup(company, mode, List.of(section), groupId, deleteAfter);
+        }
+    }
+
+    record Section(InterviewType type, int count) {}
+
+    /** type은 이 질문이 속한 섹션의 유형이다. */
+    record QuestionView(long id, InterviewType type, String category, String text, String hint) {}
+
+    /** type은 첫 섹션의 유형이다. */
+    record InterviewView(long id, RunMode mode, InterviewType type, List<Section> sections, List<QuestionView> questions) {}
 }
