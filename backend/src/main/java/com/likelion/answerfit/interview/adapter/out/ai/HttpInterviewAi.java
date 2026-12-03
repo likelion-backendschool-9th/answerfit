@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.QuestionSpeech;
@@ -213,8 +214,9 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public byte[] synthesize(String requestId, String text, String voice) throws AiFailure {
-        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice);
+    public byte[] synthesize(String requestId, String text, String voice, SpeechRate rate) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice)
+                .put("rate", rate.name().toLowerCase(java.util.Locale.ROOT));
         try {
             byte[] audio = turns.post().uri(URI.create(base + "/internal/v1/speech-syntheses"))
                     .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))

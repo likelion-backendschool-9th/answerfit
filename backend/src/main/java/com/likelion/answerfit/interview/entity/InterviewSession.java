@@ -86,8 +86,18 @@ public class InterviewSession {
     @Column(name = "interview_date")
     private LocalDate interviewDate;
 
+    // 고르기 전에 만든 회차는 NULL이고 남성·보통으로 읽는다.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "speech_voice", length = 10)
+    private SpeechVoice speechVoice;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "speech_rate", length = 10)
+    private SpeechRate speechRate;
+
     @Builder
-    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate) {
+    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate,
+                             SpeechVoice speechVoice, SpeechRate speechRate) {
         Assert.notNull(runMode, "진행 모드는 필수입니다.");
         Assert.notNull(companyType, "기업 유형은 필수입니다.");
         this.startedAt = Instant.now();
@@ -97,6 +107,16 @@ public class InterviewSession {
         this.status = SessionStatus.IN_PROGRESS;
         this.interviewDate = interviewDate;
         this.videoExpiresAt = calculateVideoExpiresAt(interviewDate);
+        this.speechVoice = speechVoice;
+        this.speechRate = speechRate;
+    }
+
+    public SpeechVoice getSpeechVoice() {
+        return speechVoice == null ? SpeechVoice.MALE : speechVoice;
+    }
+
+    public SpeechRate getSpeechRate() {
+        return speechRate == null ? SpeechRate.NORMAL : speechRate;
     }
 
     public void changeTitle(String title) {

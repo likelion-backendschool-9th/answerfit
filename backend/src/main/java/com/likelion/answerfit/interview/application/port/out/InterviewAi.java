@@ -2,6 +2,7 @@ package com.likelion.answerfit.interview.application.port.out;
 
 import java.util.List;
 
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 
@@ -21,7 +22,7 @@ public interface InterviewAi {
     String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure;
 
     /** 문장을 읽은 MP3 */
-    byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
+    byte[] synthesize(String requestId, String text, String voice, SpeechRate rate) throws AiFailure;
 
     record SourceDocument(long documentId, String docType, String text) {}
 

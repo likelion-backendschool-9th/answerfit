@@ -6,6 +6,8 @@ import java.util.List;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
+import com.likelion.answerfit.interview.entity.SpeechRate;
+import com.likelion.answerfit.interview.entity.SpeechVoice;
 
 public interface InterviewProgressUseCase {
 
@@ -23,10 +25,12 @@ public interface InterviewProgressUseCase {
     byte[] speech(long memberId, long sessionId, long questionId);
 
     /** 면접 준비 화면에서 목소리를 미리 듣는 문장 */
-    byte[] sampleSpeech(long memberId);
+    byte[] sampleSpeech(long memberId, SpeechVoice voice, SpeechRate rate);
 
     /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
-    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter) {}
+    /** voice·rate는 질문을 읽는 목소리와 속도다. */
+    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter,
+                 SpeechVoice voice, SpeechRate rate) {}
 
     record QuestionView(long id, String category, String text, String hint) {}
 

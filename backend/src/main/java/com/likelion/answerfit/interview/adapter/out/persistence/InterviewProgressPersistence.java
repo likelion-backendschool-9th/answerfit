@@ -233,7 +233,7 @@ public class InterviewProgressPersistence implements InterviewStore {
         // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다.
         usages.requireRemainingForUpdate(memberId);
         var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                .interviewDate(setup.deleteAfter()).build();
+                .interviewDate(setup.deleteAfter()).speechVoice(setup.voice()).speechRate(setup.rate()).build();
         em.persist(session);
         em.persist(Interview.builder().session(session).usersId(memberId).sectionOrder((short) 1)
                 .interviewType(setup.type()).questionCount((short) setup.count()).documentGroupId(groupId).build());
@@ -271,7 +271,9 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK);
+            var session = question.getSession();
+            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK,
+                    session.getSpeechVoice(), session.getSpeechRate());
         });
     }
 

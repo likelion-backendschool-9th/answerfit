@@ -1,10 +1,12 @@
 import { addDays } from "@/lib/calendar";
-import type { CompanyType, DocumentGroup, InterviewMode, InterviewSetup, InterviewType } from "./types";
+import type { CompanyType, DocumentGroup, InterviewMode, InterviewSetup, InterviewType, SpeechSpeed, SpeechVoice } from "./types";
 
 export const COUNTS = [3, 4, 5, 6, 7, 8];
 export const COMPANY_LABEL: Record<CompanyType, string> = { public: "공기업", private: "사기업" };
 export const MODE_LABEL: Record<InterviewMode, string> = { practice: "연습 모드", real: "실전 모드" };
 export const TYPE_LABEL: Record<InterviewType, string> = { experience: "경험 면접", cs: "CS 면접", personality: "인성 · 컬쳐핏 면접", pt: "PT 면접" };
+export const VOICE_LABEL: Record<SpeechVoice, string> = { male: "남성", female: "여성" };
+export const SPEED_LABEL: Record<SpeechSpeed, string> = { slow: "느리게", normal: "보통", fast: "빠르게" };
 export const KEEP_DAYS = 30;
 /** 영상을 보관할 수 있는 가장 긴 기간(일) */
 export const KEEP_MAX_DAYS = 50;
@@ -39,6 +41,7 @@ export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today
   if (!Object.hasOwn(MODE_LABEL, setup.mode)) return "진행 방식을 골라 주세요.";
   if (!Object.hasOwn(TYPE_LABEL, setup.type)) return "면접 유형을 골라 주세요.";
   if (!COUNTS.includes(setup.count)) return "질문 수를 3~8개 중에서 골라 주세요.";
+  if (!Object.hasOwn(VOICE_LABEL, setup.voice) || !Object.hasOwn(SPEED_LABEL, setup.speed)) return "면접관 목소리와 속도를 골라 주세요.";
   if (setup.deleteAfter === null) return "영상 보관 기간을 골라 주세요.";
   if (!isDate(setup.deleteAfter)) return "영상 보관 날짜가 올바르지 않아요.";
   if (setup.deleteAfter < today) return "영상 보관 날짜는 오늘부터 고를 수 있어요.";
@@ -70,6 +73,8 @@ export function initialSetup(groups: DocumentGroup[], params: Params, today: str
     count: COUNTS.includes(count) ? count : 5,
     groupId: group?.id ?? null,
     deleteAfter: keepDateOf(group?.interviewDate ?? null, today),
+    voice: "male",
+    speed: "normal",
   };
 }
 

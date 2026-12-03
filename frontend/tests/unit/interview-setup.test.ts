@@ -5,7 +5,7 @@ import type { DocumentGroup, InterviewSetup } from "@/features/interview/types";
 
 const group = (id: string, error: string | null = null): DocumentGroup => ({ id, name: id, shortName: id, description: "", interviewDate: null, error, createdOn: "2026-11-01", files: [] });
 const groups = [group("good"), group("bad", "스캔 실패")];
-const setup: InterviewSetup = { company: "private", mode: "practice", type: "experience", count: 5, groupId: "good", deleteAfter: "2026-12-10" };
+const setup: InterviewSetup = { company: "private", mode: "practice", type: "experience", count: 5, groupId: "good", deleteAfter: "2026-12-10", voice: "male", speed: "normal" };
 const check = (change: Partial<InterviewSetup>) => setupError({ ...setup, ...change }, groups, "2026-11-25");
 
 describe("setupError", () => {
@@ -78,14 +78,14 @@ it("면접일이 오늘부터 50일 안일 때만 보관 날짜로 쓴다", () =
 describe("initialSetup", () => {
   const list = [group("bad", "스캔 실패"), { ...group("a"), interviewDate: "2026-12-10" }, { ...group("b"), interviewDate: "2026-11-01" }];
   it("값이 없으면 쓸 수 있는 첫 그룹과 기본값", () => {
-    expect(initialSetup(list, {}, "2026-11-25")).toEqual({ company: null, mode: "practice", type: "experience", count: 5, groupId: "a", deleteAfter: "2026-12-10" });
+    expect(initialSetup(list, {}, "2026-11-25")).toEqual({ company: null, mode: "practice", type: "experience", count: 5, groupId: "a", deleteAfter: "2026-12-10", voice: "male", speed: "normal" });
   });
   it("인성·PT 면접도 주소로 고를 수 있다", () => {
     expect(initialSetup(list, { type: "personality" }, "2026-11-25").type).toBe("personality");
     expect(initialSetup(list, { type: "pt" }, "2026-11-25").type).toBe("pt");
   });
   it("주소의 값을 따르고 지난 면접일은 비운다", () => {
-    expect(initialSetup(list, { group: "b", company: "public", mode: "real", type: "cs", count: "3" }, "2026-11-25")).toEqual({ company: "public", mode: "real", type: "cs", count: 3, groupId: "b", deleteAfter: null });
+    expect(initialSetup(list, { group: "b", company: "public", mode: "real", type: "cs", count: "3" }, "2026-11-25")).toEqual({ company: "public", mode: "real", type: "cs", count: 3, groupId: "b", deleteAfter: null, voice: "male", speed: "normal" });
   });
   it("잘못된 값과 실패한 그룹은 무시한다", () => {
     expect(initialSetup(list, { group: "bad", mode: "x", type: "toString", count: "99" }, "2026-11-25")).toMatchObject({ mode: "practice", type: "experience", count: 5, groupId: "a" });
