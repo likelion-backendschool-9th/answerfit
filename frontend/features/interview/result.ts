@@ -27,7 +27,12 @@ export type ResultItem = {
   tip: string;
   transcript: string;
   videoAvailable?: boolean;
+  /** 질문이 속한 섹션의 유형. 없으면 면접의 type이다 */
+  type?: RecordType;
 };
+
+/** 묶은 면접의 한 유형. score는 그 섹션의 점수(평가 전이면 null) */
+export type ResultSection = { type: RecordType; count: number; score: number | null };
 
 export type InterviewResult = {
   id: string;
@@ -42,6 +47,8 @@ export type InterviewResult = {
   startedAt: string;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD) */
   deleteAfter: string | null;
+  /** 진행 순서대로. 묶지 않은 면접은 하나다 */
+  sections?: ResultSection[];
   items: ResultItem[];
 };
 
@@ -85,6 +92,14 @@ export function summarize(items: ResultItem[]) {
     seconds: measuredAverage(items.map(({ seconds }) => seconds)),
   };
 }
+
+/** 회차 점수. 묶은 면접은 섹션 점수의 평균이다 */
+export const overallScore = ({ sections, items }: Pick<InterviewResult, "sections" | "items">) =>
+  sections && sections.length > 1 ? measuredAverage(sections.map(({ score }) => score)) : summarize(items).score;
+
+/** 이 섹션의 질문. type이 null이면 전부다 */
+export const itemsOf = ({ type, items }: Pick<InterviewResult, "type" | "items">, section: RecordType | null) =>
+  section === null ? items : items.filter((item) => (item.type ?? type) === section);
 
 export const mainItems = (items: ResultItem[]) => items.filter(({ parentId }) => parentId === null);
 

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { recordingUrl } from "@/features/interview/recordings";
-import { daysUntil, mainItems, rateScore, startedLabel, summarize, totalDuration, type InterviewResult } from "@/features/interview/result";
-import { RECORD_LABEL } from "@/features/interview/records";
+import { daysUntil, mainItems, overallScore, rateScore, startedLabel, totalDuration, type InterviewResult } from "@/features/interview/result";
+import { recordTypeLabel } from "@/features/interview/records";
 import { MODE_LABEL } from "@/features/interview/setup";
 import { cn } from "@/lib/cn";
 import { ScoreRing } from "../ScoreRing/ScoreRing";
@@ -24,7 +24,7 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
   const [notice, setNotice] = useState("");
   const { items } = result;
   const followUps = items.length - mainItems(items).length;
-  const { score } = summarize(items);
+  const score = overallScore(result);
   const rating = rateScore(score);
   const total = items.reduce((sum, { seconds }) => sum + (seconds ?? 0), 0);
 
@@ -44,7 +44,7 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
 
   const chips = [
     result.groupName,
-    RECORD_LABEL[result.type],
+    recordTypeLabel(result),
     MODE_LABEL[result.mode],
     `질문 ${items.length}개${followUps > 0 ? ` (꼬리 질문 ${followUps}개 포함)` : ""}`,
     startedLabel(result.startedAt),
@@ -83,7 +83,7 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
         <div>
           <p className={styles.totalName}>종합 점수</p>
           <p className={cn(styles.rating, styles[rating.tone])}>{rating.label}</p>
-          <p className={styles.totalNote}>{items.length}개 문항 평균 · 80점 이상이면 우수</p>
+          <p className={styles.totalNote}>{(result.sections?.length ?? 0) > 1 ? `섹션 ${result.sections?.length}개` : `${items.length}개 문항`} 평균 · 80점 이상이면 우수</p>
         </div>
       </div>
     </header>

@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { KEEP_DAYS, todayInSeoul } from "@/features/interview/setup";
-import { addDays, defaultTitle, summarize, mainItems, type InterviewResult, type ResultState } from "@/features/interview/result";
+import { addDays, defaultTitle, mainItems, overallScore, summarize, type InterviewResult, type ResultState } from "@/features/interview/result";
 import type { InterviewRecord } from "@/features/interview/records";
 import { analysisAt } from "@/features/interview/analysis";
 import type { AnswerInput, Interview, InterviewSection, InterviewSetup, InterviewType, Question, RecordType } from "@/features/interview/types";
@@ -71,7 +71,7 @@ type Saved = {
   id: string;
   company: InterviewSetup["company"];
   mode: InterviewSetup["mode"];
-  /** 첫 섹션. 결과 화면은 아직 첫 섹션만 보여 준다(#144 두 번째 PR) */
+  /** 첫 섹션. 섹션을 저장하기 전의 쿠키와 다시 연습하기에 쓴다 */
   type: InterviewType;
   count: number;
   sections: InterviewSection[];
@@ -158,12 +158,16 @@ async function groupNames() {
 function toResult(saved: Saved, names: Map<string, string>): InterviewResult {
   const started = todayInSeoul(new Date(saved.startedAt));
   const seconds = new Map(saved.answers);
-  const items = QUESTIONS[saved.type].slice(0, saved.count).flatMap((question, index) => {
-    const followUp = followUpOf(question);
-    const rows = [{ question: open(question), parentId: null as string | null, label: `Q${index + 1}` }];
-    if (followUp) rows.push({ question: followUp, parentId: question.id, label: `Q${index + 1}-1` });
-    return rows.filter((row) => seconds.has(row.question.id)).map((row) => buildItem({ ...row, seconds: seconds.get(row.question.id) ?? 0 }));
-  });
+  // 섹션마다 Q1부터 센다
+  const items = saved.sections.flatMap(({ type, count }) =>
+    QUESTIONS[type].slice(0, count).flatMap((question, index) => {
+      const followUp = followUpOf(question);
+      const rows = [{ question: open(question), parentId: null as string | null, label: `Q${index + 1}` }];
+      if (followUp) rows.push({ question: followUp, parentId: question.id, label: `Q${index + 1}-1` });
+      return rows.filter((row) => seconds.has(row.question.id)).map((row) => ({ ...buildItem({ ...row, seconds: seconds.get(row.question.id) ?? 0 }), type }));
+    }),
+  );
+  const sections = saved.sections.map(({ type, count }) => ({ type, count, score: summarize(items.filter((item) => item.type === type)).score }));
   return {
     id: saved.id,
     title: saved.title ?? defaultTitle(saved.startedAt),
@@ -174,6 +178,7 @@ function toResult(saved: Saved, names: Map<string, string>): InterviewResult {
     groupName: (saved.groupId && names.get(saved.groupId)) || null,
     startedAt: saved.startedAt,
     deleteAfter: saved.deleteAfter ?? addDays(started, KEEP_DAYS),
+    sections,
     items,
   };
 }
@@ -211,6 +216,7 @@ export async function listDemoRecords(): Promise<InterviewRecord[]> {
   if (!saved?.finishedAt || percentOf(saved) < 100) return records;
   const result = toResult(saved, names);
   if (result.items.length === 0) return records;
-  const { title, type, mode, groupId, groupName, startedAt, deleteAfter, items } = result;
-  return [{ id: result.id, title, type, mode, count: mainItems(items).length, score: summarize(items).score ?? 0, groupId, groupName, startedAt, deleteAfter }, ...records];
+  const { title, type, mode, groupId, groupName, startedAt, deleteAfter, items, sections } = result;
+  const bundled = sections && sections.length > 1 ? { sections } : {};
+  return [{ id: result.id, title, type, mode, count: mainItems(items).length, score: overallScore(result) ?? 0, groupId, groupName, startedAt, deleteAfter, ...bundled }, ...records];
 }
