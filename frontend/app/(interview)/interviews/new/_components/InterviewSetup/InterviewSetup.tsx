@@ -21,13 +21,17 @@ export function InterviewSetup({ initial, groups, today, usage }: Props) {
   const [devicesReady, setDevicesReady] = useState(false);
   const [pending, startTransition] = useTransition();
   const title = useRef<HTMLHeadingElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const shownStep = useRef(step);
 
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    title.current?.focus();
-    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+    if (step === 1) return window.scrollTo(0, 0);
+    // 환경 점검은 카메라 화면이 한눈에 보이게 가운데로 내린다
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    body.current?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
   }, [step]);
 
   // 서류는 경험·인성 면접에서만, 핵심가치는 인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
@@ -73,7 +77,9 @@ export function InterviewSetup({ initial, groups, today, usage }: Props) {
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />
       </div>
-      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
+      <div ref={body}>
+        {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
+      </div>
       <div className={styles.actions}>
         <p className={styles.error} role="alert">
           {error}
