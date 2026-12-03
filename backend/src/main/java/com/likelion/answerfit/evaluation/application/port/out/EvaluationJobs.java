@@ -17,8 +17,8 @@ public interface EvaluationJobs {
     /** 처리할 스레드 하나를 가져온다. input이 null이면 메인 질문에 답이 없다. */
     Optional<ThreadClaim> claimThread(Instant now);
 
-    /** result가 null이면 평가할 수 없는 스레드로 저장한다. */
-    void complete(ThreadClaim claim, JsonNode result);
+    /** result가 null이면 평가할 수 없는 스레드로 저장한다. fit은 경험 적합도 응답이고 없으면 null이다. */
+    void complete(ThreadClaim claim, JsonNode result, JsonNode fit);
 
     void retryAt(ThreadClaim claim, Instant at);
 

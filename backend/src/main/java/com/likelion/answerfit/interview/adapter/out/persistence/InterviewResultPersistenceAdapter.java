@@ -2,9 +2,11 @@ package com.likelion.answerfit.interview.adapter.out.persistence;
 
 import com.likelion.answerfit.document.entity.DocumentGroup;
 import com.likelion.answerfit.evaluation.entity.AnswerEvaluation;
+import com.likelion.answerfit.evaluation.entity.AnswerExperienceFit;
 import com.likelion.answerfit.evaluation.entity.EvaluationStatus;
 import com.likelion.answerfit.interview.application.port.out.InterviewResultPort;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView;
+import com.likelion.answerfit.interview.domain.model.InterviewResultView.ExperienceFit;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Item;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.KeywordCheck;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Progress;
@@ -46,6 +48,56 @@ select s from InterviewSession s where s.id = :id and exists
                         .setParameter("member", memberId);
         if (lock) query.setLockMode(LockModeType.PESSIMISTIC_WRITE);
         return query.getResultStream().findFirst();
+    }
+
+    /** 메인 질문 ID별 경험 적합도. 경험 제목은 지금 남아 있는 회원의 경험에서 가져온다. */
+    private Map<Long, ExperienceFit> experienceFits(long sessionId, long memberId) {
+        var rows =
+                em.createQuery(
+                                "select f from AnswerExperienceFit f where f.question.session.id = :id",
+                                AnswerExperienceFit.class)
+                        .setParameter("id", sessionId)
+                        .getResultList();
+        if (rows.isEmpty()) return Map.of();
+        var ids =
+                rows.stream()
+                        .flatMap(
+                                f ->
+                                        java.util.stream.Stream.of(
+                                                f.getUsedExperienceId(),
+                                                f.getRecommendedExperienceId()))
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, String> titles = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            List<?> found =
+                    em.createNativeQuery(
+                                    "select id, title from experiences where users_id = :member and id in"
+                                            + " (:ids)")
+                            .setParameter("member", memberId)
+                            .setParameter("ids", ids)
+                            .getResultList();
+            for (Object row : found) {
+                var columns = (Object[]) row;
+                titles.put(((Number) columns[0]).longValue(), (String) columns[1]);
+            }
+        }
+        Map<Long, ExperienceFit> fits = new java.util.HashMap<>();
+        for (var f : rows) {
+            String used = f.getUsedExperienceId() == null ? null : titles.get(f.getUsedExperienceId());
+            fits.put(
+                    f.getQuestionId(),
+                    new ExperienceFit(
+                            used == null ? null : f.getFitLevel(),
+                            used,
+                            f.getRecommendedExperienceId() == null
+                                    ? null
+                                    : titles.get(f.getRecommendedExperienceId()),
+                            f.getFitComment() == null ? "" : f.getFitComment(),
+                            used == null || f.getMismatchComment() == null ? "" : f.getMismatchComment()));
+        }
+        return fits;
     }
 
     public Optional<InterviewResultView> get(long memberId, long id) {
@@ -103,6 +155,7 @@ select s from InterviewSession s where s.id = :id and exists
                                 .getResultStream()
                                 .findFirst()
                                 .orElse(null);
+        var fits = experienceFits(id, memberId);
         Map<Long, String> labels = new LinkedHashMap<>();
         int main = 0;
         for (var q : questions) if (q.isMain()) labels.put(q.getId(), "Q" + (++main));
@@ -176,7 +229,8 @@ select s from InterviewSession s where s.id = :id and exists
                                                             || session.getVideoExpiresAt()
                                                                     .isAfter(
                                                                             java.time.Instant
-                                                                                    .now())));
+                                                                                    .now())),
+                                            fits.get(q.getId()));
                                 })
                         .toList();
         return Optional.of(

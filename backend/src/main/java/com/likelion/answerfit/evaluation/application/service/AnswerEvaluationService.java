@@ -6,13 +6,17 @@ import java.util.function.Supplier;
 import com.likelion.answerfit.evaluation.application.port.in.AnswerEvaluationUseCase;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.EvaluationFailure;
+import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.ThreadInput;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs.SectionClaim;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs.ThreadClaim;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.JsonNode;
 
+@Slf4j
 public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
 
     static final int MAX_ATTEMPTS = 3;
@@ -52,17 +56,29 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             return;
         }
         if (claim.input() == null) {
-            jobs.complete(claim, null);
+            jobs.complete(claim, null, null);
             return;
         }
         try {
-            jobs.complete(claim, client.evaluateThread(claim.input()));
+            JsonNode result = client.evaluateThread(claim.input());
+            jobs.complete(claim, result, experienceFit(claim.input(), result, client));
         } catch (EvaluationFailure failure) {
             if (failure.retryable() && claim.attempt() < MAX_ATTEMPTS) {
                 jobs.retryAt(claim, clock.instant().plusSeconds(RETRY_DELAY_SECONDS * claim.attempt()));
             } else {
                 jobs.fail(claim, failure.getMessage());
             }
+        }
+    }
+
+    /** 점수에 넣지 않으므로 실패해도 다시 시도하지 않고 적합도 없이 결과를 저장한다. 판정한 스레드만 본다. */
+    private JsonNode experienceFit(ThreadInput input, JsonNode result, EvaluationClient client) {
+        if (input.experiences().isEmpty() || !"DONE".equals(result.path("status").asString(null))) return null;
+        try {
+            return client.judgeExperienceFit(input);
+        } catch (EvaluationFailure failure) {
+            log.warn("경험 적합도를 판정하지 못했어요. questionId={} reason={}", input.mainQuestionId(), failure.getMessage());
+            return null;
         }
     }
 

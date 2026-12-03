@@ -39,5 +39,13 @@ public record InterviewResultView(String state, Result result) {
             List<String> keywords,
             String tip,
             String transcript,
-            boolean videoAvailable) {}
+            boolean videoAvailable,
+            ExperienceFit experienceFit) {}
+
+    /**
+     * 경험 면접 메인 질문의 경험 적합도(#140). 판정하지 않았으면 Item.experienceFit이 null이다.
+     * level과 usedTitle은 답변에서 등록 경험을 찾지 못했거나 그 경험을 지웠으면 null이다.
+     */
+    public record ExperienceFit(String level, String usedTitle, String recommendedTitle, String comment,
+                                String mismatch) {}
 }
