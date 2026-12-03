@@ -14,10 +14,12 @@ type Props = {
   state?: "locked" | "error";
   /** 한 화면에 여러 개를 늘어놓을 때 쓰는 작은 크기 */
   compact?: boolean;
+  /** 여러 개를 고를 수 있으면 체크박스로 그린다 */
+  multiple?: boolean;
   onSelect: () => void;
 };
 
-export function ChoiceCard({ name, title, description, icon, preview, checked, state, compact = false, onSelect }: Props) {
+export function ChoiceCard({ name, title, description, icon, preview, checked, state, compact = false, multiple = false, onSelect }: Props) {
   const mark: IconName = state === "locked" ? "lock" : state === "error" ? "error" : checked ? "check" : "circle";
   return (
     <label className={cn(styles.choice, compact && styles.compact, state && styles[state])}>
@@ -33,7 +35,7 @@ export function ChoiceCard({ name, title, description, icon, preview, checked, s
         <span className={styles.title}>{title}</span>
         <span className={styles.description}>{description}</span>
       </span>
-      <input type="radio" name={name} className={styles.input} checked={checked} disabled={Boolean(state)} onChange={onSelect} />
+      <input type={multiple ? "checkbox" : "radio"} name={name} className={styles.input} checked={checked} disabled={Boolean(state)} onChange={onSelect} />
       <span className={styles.mark}>
         <Icon name={mark} />
       </span>

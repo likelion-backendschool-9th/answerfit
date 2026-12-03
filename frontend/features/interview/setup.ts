@@ -1,5 +1,5 @@
 import { addDays } from "@/lib/calendar";
-import type { CompanyType, DocumentGroup, InterviewMode, InterviewSetup, InterviewType } from "./types";
+import type { CompanyType, DocumentGroup, InterviewMode, InterviewSection, InterviewSetup, InterviewType } from "./types";
 
 export const COUNTS = [3, 4, 5, 6, 7, 8];
 export const COMPANY_LABEL: Record<CompanyType, string> = { public: "공기업", private: "사기업" };
@@ -17,6 +17,24 @@ export const keepDateOf = (interviewDate: string | null, today: string) =>
 
 /** 자소서·직무기술서로 질문을 만드는 유형 */
 export const needsDocuments = (type: InterviewType) => type === "experience" || type === "personality";
+export const sectionsNeedDocuments = (sections: InterviewSection[]) => sections.some(({ type }) => needsDocuments(type));
+
+/** 실전 모드에서 묶을 수 있는 유형 수 */
+export const MAX_SECTIONS = 3;
+
+/**
+ * 유형 카드를 눌렀을 때의 섹션. 연습 모드와 PT는 하나만 고른다.
+ * 실전 모드는 누른 순서대로 3개까지 묶고, 고른 유형을 다시 누르면 뺀다(하나는 남긴다).
+ */
+export function chooseType({ mode, sections }: Pick<InterviewSetup, "mode" | "sections">, type: InterviewType): InterviewSection[] {
+  const count = sections.find((section) => section.type === type)?.count ?? sections[0]?.count ?? 5;
+  if (mode === "practice" || type === "pt" || sections.some((section) => section.type === "pt")) return [{ type, count }];
+  if (sections.some((section) => section.type === type)) return sections.length > 1 ? sections.filter((section) => section.type !== type) : sections;
+  return sections.length < MAX_SECTIONS ? [...sections, { type, count }] : sections;
+}
+
+/** 연습 모드로 바꾸면 첫 유형만 남긴다 */
+export const chooseMode = (sections: InterviewSection[], mode: InterviewMode): InterviewSection[] => (mode === "practice" ? sections.slice(0, 1) : sections);
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -37,14 +55,21 @@ export function isDate(value: string) {
 export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today: string): string | undefined {
   if (!setup.company || !Object.hasOwn(COMPANY_LABEL, setup.company)) return "공기업과 사기업 중에서 골라 주세요.";
   if (!Object.hasOwn(MODE_LABEL, setup.mode)) return "진행 방식을 골라 주세요.";
-  if (!Object.hasOwn(TYPE_LABEL, setup.type)) return "면접 유형을 골라 주세요.";
-  if (!COUNTS.includes(setup.count)) return "질문 수를 3~8개 중에서 골라 주세요.";
+  const { sections } = setup;
+  if (sections.length === 0 || sections.some(({ type }) => !Object.hasOwn(TYPE_LABEL, type))) return "면접 유형을 골라 주세요.";
+  if (sections.length > 1) {
+    if (setup.mode !== "real") return "유형 묶기는 실전 모드에서만 할 수 있어요.";
+    if (sections.length > MAX_SECTIONS) return `면접 유형은 ${MAX_SECTIONS}개까지 묶을 수 있어요.`;
+    if (new Set(sections.map(({ type }) => type)).size !== sections.length) return "같은 유형은 한 번만 고를 수 있어요.";
+    if (sections.some(({ type }) => type === "pt")) return "PT 면접은 다른 유형과 묶을 수 없어요.";
+  }
+  if (sections.some(({ count }) => !COUNTS.includes(count))) return "질문 수를 3~8개 중에서 골라 주세요.";
   if (setup.deleteAfter !== null) {
     if (!isDate(setup.deleteAfter)) return "영상 보관 날짜가 올바르지 않아요.";
     if (setup.deleteAfter < today) return "영상 보관 날짜는 오늘부터 고를 수 있어요.";
     if (setup.deleteAfter > lastKeepDate(today)) return `영상은 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`;
   }
-  if (!needsDocuments(setup.type)) return undefined;
+  if (!sectionsNeedDocuments(sections)) return undefined;
   const group = groups.find(({ id }) => id === setup.groupId);
   if (!group) return "서류 그룹을 골라 주세요.";
   if (group.error) return "스캔에 실패한 서류 그룹은 쓸 수 없어요.";
@@ -67,8 +92,12 @@ export function initialSetup(groups: DocumentGroup[], params: Params, today: str
   return {
     company: params.company === "public" || params.company === "private" ? params.company : null,
     mode: params.mode === "real" ? "real" : "practice",
-    type: typeof params.type === "string" && Object.hasOwn(TYPE_LABEL, params.type) ? (params.type as InterviewType) : "experience",
-    count: COUNTS.includes(count) ? count : 5,
+    sections: [
+      {
+        type: typeof params.type === "string" && Object.hasOwn(TYPE_LABEL, params.type) ? (params.type as InterviewType) : "experience",
+        count: COUNTS.includes(count) ? count : 5,
+      },
+    ],
     groupId: group?.id ?? null,
     deleteAfter: keepDateOf(group?.interviewDate ?? null, today),
   };
