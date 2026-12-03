@@ -209,6 +209,19 @@ class MyPagePersistenceTest {
         assertThat(item.accuracy()).isNull();
         assertThat(item.comment()).isEqualTo("점수 없는 판정");
     }
+
+    @Test
+    void 분석에_실패한_회차는_실패로_알린다() {
+        var failed = session(1, false);
+        em.persist(InterviewQuestion.createGenerated(failed, InterviewType.CS, (short) 1, "메인 질문", "의도", "힌트", null));
+        failed.startAnalyzing();
+        failed.failAnalysis();
+        em.flush();
+        assertThat(results.get(1, failed.getId()).orElseThrow().state()).isEqualTo("failed");
+        assertThat(results.progress(1, failed.getId()).orElseThrow().failed()).isTrue();
+        assertThat(results.progress(1, session(1, true).getId()).orElseThrow().failed()).isFalse();
+    }
+
     @Test
     void 내질문은_카테고리ID를_유지하고_반려일을_승인일로_표시하지_않는다() {
         var category=Category.builder().major(QuestionMajor.CS).name("DB").build(); em.persist(category);
