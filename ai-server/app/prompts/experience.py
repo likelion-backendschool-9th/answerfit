@@ -72,6 +72,7 @@ def question_prompt(
 - competency_id: 질문과 이어지는 직무역량의 id. 없으면 "{NO_COMPETENCY}".
 - source_document_id: 인용한 자기소개서나 포트폴리오의 id.
 - source_quote: 질문의 근거(evidence)가 된 그 서류의 문장을 **글자 그대로** 인용. 고쳐 쓰지 마십시오.
+  긴 서류는 일부만 실었고 빠진 곳을 `…` 줄로 표시했습니다. `…`를 넘어 인용하지 마십시오.
 - experience_ref: 같은 경험이면 항상 같은 짧은 이름.
 - claim_type: 기술적 성과 주장이면 TECHNICAL, 협업·태도 주장이면 COLLABORATION.
 - tech_keywords: 질문이 다루는 기술 이름. 없으면 빈 배열.

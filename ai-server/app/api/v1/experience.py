@@ -11,6 +11,7 @@ from app.schemas.experience import (
     TurnCheckResponse,
 )
 from app.schemas.threads import ThreadEvaluationResponse, TurnCheckRequest
+from app.services.experience.document_excerpts import DocumentExcerpter
 from app.services.experience.public import PublicThreadEvaluator, PublicTurnChecker
 from app.services.experience.question_generator import QuestionGenerator
 from app.services.experience.question_validator import QuestionLimits
@@ -32,7 +33,12 @@ def install(app: FastAPI, deps: Deps) -> None:
         max_regenerations=settings.exp_max_regenerations,
     )
     app.state.question_generator = QuestionGenerator(
-        deps.llm_runner, deps.rubrics, limits, settings.exp_question_set_timeout_s
+        deps.llm_runner,
+        deps.rubrics,
+        limits,
+        settings.exp_question_set_timeout_s,
+        # 발췌는 임베딩 시간 초과 한 번만큼만 기다린다.
+        DocumentExcerpter(deps.embedding_client, settings.exp_document_max_chars, settings.embedding_timeout_s),
     )
     app.state.turn_checker = TurnChecker(
         deps.llm_runner, deps.rubrics, settings.max_probes_per_main, settings.max_stt_retries
