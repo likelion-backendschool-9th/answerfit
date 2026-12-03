@@ -19,7 +19,7 @@ from app.prompts.cs import turn_schema
 from app.services.cs.similarity import SimilarityService
 from app.services.cs.turn_evaluator import CsTurnEvaluator
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 KEYWORDS = ["B+Tree", "정렬", "O(log N)", "쓰기 비용", "카디널리티"]
@@ -106,7 +106,7 @@ def post(
     main: dict[str, Any] | None = None,
     **change: Any,
 ) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(embeddings or FakeEmbeddings()))
     similarity = SimilarityService(EmbeddingClient("key", EMBEDDING.model, 5, http_client), EMBEDDING.model, 0.5)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)

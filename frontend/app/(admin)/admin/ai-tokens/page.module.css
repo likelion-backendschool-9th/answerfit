@@ -1,0 +1,29 @@
+.section {
+  margin-top: var(--space-6);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.head .title {
+  margin-bottom: 0;
+}
+
+.usage {
+  margin-top: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}

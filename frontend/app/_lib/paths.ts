@@ -22,6 +22,7 @@ export const PATHS = {
   admin: "/admin",
   adminQuestions: "/admin/questions",
   adminMembers: "/admin/members",
+  adminAiTokens: "/admin/ai-tokens",
   interview: (id: string) => `/interviews/${id}`,
   interviewAnalyzing: (id: string) => `/interviews/${id}/analyzing`,
   interviewResult: (id: string) => `/interviews/${id}/result`,

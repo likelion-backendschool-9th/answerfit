@@ -14,7 +14,7 @@ from app.main import create_app
 from app.services import document_sources as sources
 from app.services.documents.competency_extractor import CompetencyExtractor
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 
 def pdf(text: str | None = "real PDF text", encrypted: bool = False) -> bytes:
@@ -150,7 +150,7 @@ def llm():
 
 @pytest.fixture
 def client(llm):
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     # 공고 역량 추출 API와 같은 추출기를 쓰므로 그 추출기의 LLM만 가짜로 바꾼다.
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
     app.state.competency_extractor = CompetencyExtractor(runner, app.state.rubrics, 120)
