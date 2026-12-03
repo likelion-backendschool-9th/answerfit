@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from app.enums import ClaimType, CompanyType, DocType, NextAction, PrecheckResult
+from app.enums import ClaimType, CompanyType, DocType, FitLevel, NextAction, PrecheckResult
 from app.schemas.base import CamelModel, LlmMeta, RequestIdModel
 from app.schemas.judgment import EvidenceFlag
 from app.schemas.threads import FollowUp, ThreadEvaluationRequest
@@ -91,3 +91,22 @@ class TurnCheckResponse(RequestIdModel):
 
 class ExperienceThreadRequest(ThreadEvaluationRequest):
     has_job_description: bool
+
+
+class ExperienceFitRequest(ThreadEvaluationRequest):
+    """등록 경험이 있는 회원의 메인 질문 하나. 판정 근거는 답변과 등록 경험 원문뿐이다."""
+
+    experiences: list[RegisteredExperience] = Field(min_length=1)
+
+
+class ExperienceFitResponse(RequestIdModel):
+    """사용 경험을 답변에서 확인하지 못하면 used_experience_id와 fit_level이 None이다."""
+
+    main_question_id: int
+    used_experience_id: int | None
+    fit_level: FitLevel | None
+    recommended_experience_id: int | None
+    fit_comment: str
+    mismatch_comment: str
+    warnings: list[str]
+    llm: LlmMeta

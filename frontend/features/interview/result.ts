@@ -2,6 +2,18 @@ import type { CompanyType, InterviewMode, RecordType } from "./types";
 
 export type KeywordCheck = { keyword: string; said: boolean };
 
+/**
+ * 경험 면접 메인 질문의 경험 적합도(#140). 점수에는 넣지 않는다.
+ * usedTitle·level은 답변에서 등록 경험을 찾지 못했으면 null이고, comment·mismatch는 없으면 빈 문자열이다.
+ */
+export type ExperienceFit = {
+  level: "GOOD" | "FAIR" | "POOR" | null;
+  usedTitle: string | null;
+  recommendedTitle: string | null;
+  comment: string;
+  mismatch: string;
+};
+
 /** 백엔드 형식은 모두 미확정 */
 export type ResultItem = {
   id: string;
@@ -27,7 +39,14 @@ export type ResultItem = {
   tip: string;
   transcript: string;
   videoAvailable?: boolean;
+  /** 경험 면접에서 등록 경험이 있을 때만 있다 */
+  experienceFit?: ExperienceFit | null;
+  /** 질문이 속한 섹션의 유형. 없으면 면접의 type이다 */
+  type?: RecordType;
 };
+
+/** 묶은 면접의 한 유형. score는 그 섹션의 점수(평가 전이면 null) */
+export type ResultSection = { type: RecordType; count: number; score: number | null };
 
 export type InterviewResult = {
   id: string;
@@ -42,10 +61,14 @@ export type InterviewResult = {
   startedAt: string;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD) */
   deleteAfter: string | null;
+  /** 진행 순서대로. 묶지 않은 면접은 하나다 */
+  sections?: ResultSection[];
+  /** 저장된 회차 종합 점수. 기존 응답·시연 데이터에는 없을 수 있다 */
+  score?: number | null;
   items: ResultItem[];
 };
 
-export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { state: "done"; result: InterviewResult };
+export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { state: "failed" } | { state: "done"; result: InterviewResult };
 
 export type Rating = { label: string; tone: "good" | "neutral" | "bad" };
 
@@ -56,6 +79,17 @@ export function rateScore(score: number | null): Rating {
   if (score >= 60) return { label: "준수", tone: "neutral" };
   return { label: "노력 필요", tone: "bad" };
 }
+
+const FIT_RATING: Record<NonNullable<ExperienceFit["level"]>, Rating> = {
+  GOOD: { label: "잘 맞음", tone: "good" },
+  FAIR: { label: "조금 맞음", tone: "neutral" },
+  POOR: { label: "덜 맞음", tone: "bad" },
+};
+export const rateFit = (level: ExperienceFit["level"]): Rating | null => (level ? FIT_RATING[level] : null);
+
+/** 보여 줄 내용이 하나도 없으면 칸을 그리지 않는다 */
+export const hasExperienceFit = (fit: ExperienceFit | null | undefined): fit is ExperienceFit =>
+  !!fit && !!(fit.usedTitle || fit.recommendedTitle || fit.comment);
 
 export const FAST_UNDER = 60;
 export const SLOW_OVER = 150;
@@ -85,6 +119,22 @@ export function summarize(items: ResultItem[]) {
     seconds: measuredAverage(items.map(({ seconds }) => seconds)),
   };
 }
+
+/** 저장된 회차 점수를 우선한다. 기존 응답·시연 데이터만 화면에서 계산한다 */
+export const overallScore = ({ score, sections, items }: Pick<InterviewResult, "score" | "sections" | "items">) =>
+  score !== undefined ? score : sections && sections.length > 1 ? measuredAverage(sections.map(({ score }) => score)) : summarize(items).score;
+
+export function scoreAverageLabel({ sections, items }: Pick<InterviewResult, "sections" | "items">): string {
+  if (sections && sections.length > 1) {
+    const count = sections.filter(({ score }) => score !== null).length;
+    return count ? `섹션 ${count}개 평균` : "평가된 섹션 없음";
+  }
+  return `${items.length}개 문항 평균`;
+}
+
+/** 이 섹션의 질문. type이 null이면 전부다 */
+export const itemsOf = ({ type, items }: Pick<InterviewResult, "type" | "items">, section: RecordType | null) =>
+  section === null ? items : items.filter((item) => (item.type ?? type) === section);
 
 export const mainItems = (items: ResultItem[]) => items.filter(({ parentId }) => parentId === null);
 

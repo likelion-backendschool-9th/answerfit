@@ -1,5 +1,7 @@
 /** 로컬 재생을 유지하고, 면접 종료 전에 서버 저장을 확인한다. */
 const recordings = new Map<string, Blob>();
+/** 글자 변환용 WAV. 서버에 올리면 버린다 */
+const audios = new Map<string, Blob>();
 const urls = new Map<string, string>();
 const uploading = new Map<string, Promise<void>>();
 const uploaded = new Set<string>();
@@ -8,10 +10,11 @@ const complete = new Map<string, () => void>();
 const failures = new Set<string>();
 const key = (interviewId: string, questionId: string) => `${interviewId}/${questionId}`;
 
-export function saveRecording(interviewId: string, questionId: string, recording: Blob) {
+export function saveRecording(interviewId: string, questionId: string, recording: Blob, audio: Blob | null = null) {
   forget(key(interviewId, questionId));
   const name = key(interviewId, questionId);
   recordings.set(name, recording);
+  if (audio) audios.set(name, audio);
   complete.get(name)?.();
   capturing.delete(name); complete.delete(name); failures.delete(name);
 }
@@ -31,6 +34,7 @@ function forget(name: string) {
   if (url) URL.revokeObjectURL(url);
   urls.delete(name);
   recordings.delete(name);
+  audios.delete(name);
   uploaded.delete(name);
 }
 
@@ -63,12 +67,15 @@ export function uploadRecording(interviewId: string, questionId: string): Promis
   const task = (async () => {
     const body = new FormData();
     body.append("video", blob, blob.type.startsWith("video/mp4") ? "answer.mp4" : "answer.webm");
+    const audio = audios.get(name);
+    if (audio) body.append("audio", audio, "answer.wav");
     const response = await fetch(`/api/interviews/${encodeURIComponent(interviewId)}/questions/${encodeURIComponent(questionId)}/video`, { method: "PUT", body });
     if (!response.ok) {
       const result = await response.json().catch(() => null);
       throw new Error(result?.error?.detail ?? "영상을 저장하지 못했어요. 다시 시도해 주세요.");
     }
     uploaded.add(name);
+    audios.delete(name);
   })().finally(() => uploading.delete(name));
   uploading.set(name, task);
   return task;

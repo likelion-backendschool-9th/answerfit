@@ -8,7 +8,8 @@ public interface InterviewVideoPort {
     Optional<String> questionKey(long sessionId, long questionId);
     boolean hasQuestion(long sessionId, long questionId);
     Optional<Session> owned(long memberId, long sessionId);
-    void attach(long sessionId, long questionId, String key, Instant fallbackExpiry);
+    /** audioKey는 없으면 null이다. keys()에는 영상과 음성 키가 모두 들어 있다. */
+    void attach(long sessionId, long questionId, String key, String audioKey, Instant fallbackExpiry);
     void clear(long sessionId, boolean cancel);
     List<Long> expired(Instant now);
     Optional<Session> lockExpired(long sessionId, Instant now);

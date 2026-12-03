@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     llm_max_concurrency: int = Field(gt=0)
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
+    # 시작할 때 쓸 LLM 제공자. 키가 없으면 키가 있는 제공자로 시작하고, 관리자가 화면에서 바꿀 수 있다.
+    llm_provider: str = Field(default="anthropic", pattern=r"^(openai|anthropic)$")
 
     # 경험 질문 생성과 검증 (10_experience 3장)
     exp_document_max_chars: int = Field(default=15000, gt=0)

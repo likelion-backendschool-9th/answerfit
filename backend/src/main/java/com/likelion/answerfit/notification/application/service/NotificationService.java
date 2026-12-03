@@ -63,6 +63,8 @@ public final class NotificationService implements NotificationInboxUseCase, Reco
             case VIDEO_EXPIRING -> "면접 영상이 " + EXPIRY_TIME.format(event.videoExpiresAt()) + "에 삭제돼요.";
             case VIDEO_DELETED -> "면접 영상이 삭제됐어요.";
             case ANALYSIS_COMPLETED -> "면접 영상의 AI 분석이 완료됐어요.";
+            case AI_QUOTA_EXHAUSTED -> (event.targetId() == 1 ? "Claude" : "GPT")
+                    + " 크레딧이나 사용 한도가 소진돼 AI 면접을 진행할 수 없어요.";
         };
         if (event.kind() == Kind.VIDEO_EXPIRING) {
             videoReminders.whenCurrent(event.targetId(), event.recipientId(), event.videoExpiresAt(), () -> {

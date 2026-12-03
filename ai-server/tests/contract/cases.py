@@ -20,6 +20,14 @@ EXP_ANSWER = (
     "p95가 3초까지 늘어서 슬로우 쿼리 로그를 확인했습니다. N+1이 원인이어서 fetch join으로 바꿨고 0.4초로 줄었습니다."
 )
 EXP_FOLLOW_UP_ANSWER = "쿼리 수를 검증하는 테스트를 추가했습니다."
+EXP_EXPERIENCE = {
+    "experienceId": 7,
+    "title": "주문 API 성능 개선",
+    "activityType": "PROJECT",
+    "organizationName": "캡스톤 팀",
+    "myPosition": "백엔드",
+    "details": [{"keyword": ["JPA"], "content": "조회 성능 개선", "performance": "3초에서 0.4초"}],
+}
 CS_ANSWER = "인덱스는 B+Tree로 정렬되어 조회가 빠르고 대신 쓰기 비용이 늘어납니다."
 CS_FOLLOW_UP_ANSWER = "값의 종류가 적으면 카디널리티가 낮아서 범위를 많이 못 좁힙니다."
 CS_KEYWORDS = ["B+Tree", "정렬", "O(log N)", "쓰기 비용", "카디널리티"]
@@ -116,6 +124,10 @@ def embeddings(_: Responses) -> Case:
     )
 
 
+def llm_status(_: Responses) -> Case:
+    return Case("llm-status/ok", "llm-status", {"requestId": REQUEST_ID, "activeProvider": "openai"})
+
+
 def question_answer(_: Responses) -> Case:
     request = {
         "generationId": "5f0c7b52-8a1e-4a52-9a0c-2f5f7c3a1b11",
@@ -166,16 +178,7 @@ def question_set(responses: Responses) -> Case:
                     "evidence": skill["sourceQuote"],
                 }
             ],
-            experiences=[
-                {
-                    "experienceId": 7,
-                    "title": "주문 API 성능 개선",
-                    "activityType": "PROJECT",
-                    "organizationName": "캡스톤 팀",
-                    "myPosition": "백엔드",
-                    "details": [{"keyword": ["JPA"], "content": "조회 성능 개선", "performance": "3초에서 0.4초"}],
-                }
-            ],
+            experiences=[EXP_EXPERIENCE],
         ),
         (
             {
@@ -354,6 +357,38 @@ def exp_thread_not_assessable(responses: Responses) -> Case:
     precheck = responses["experience-turn-checks/retry-stt"]["precheck"]
     turn = {**_exp_main_turn(responses, "시청해주셔서 감사합니다"), "precheck": precheck, "probeId": None}
     return _exp_thread("not-assessable", responses, [turn], ())
+
+
+def exp_fit(responses: Responses) -> Case:
+    """경험 적합도. 등록 경험 7은 답변에서 확인하고, 8을 더 맞는 경험으로 추천한다."""
+    thread = exp_thread(responses).request["thread"]
+    registered = [
+        EXP_EXPERIENCE,
+        {
+            "experienceId": 8,
+            "title": "사내 장애 대응 스터디",
+            "activityType": "STUDY",
+            "organizationName": None,
+            "myPosition": "발표",
+            "details": [
+                {"keyword": ["APM"], "content": "APM 지표로 병목 구간을 찾는 절차를 정리했다", "performance": None}
+            ],
+        },
+    ]
+    llm = {
+        "used_experience_reasoning": "주문 조회 성능을 개선한 이야기다",
+        "used_experience_id": "7",
+        "used_answer_quote": "슬로우 쿼리 로그를 확인했습니다",
+        "fit_level": "GOOD",
+        "recommended_experience_id": "8",
+        "recommended_experience_quote": "APM 지표로 병목 구간을 찾는 절차를 정리했다",
+        "fit_comment": "이 질문에는 주문 API 경험이 잘 맞아요. "
+        "병목을 찾는 절차를 더 보여 주고 싶다면 장애 대응 스터디 경험도 쓸 수 있어요. 다만 직접 고친 결과는 약해져요.",
+        "mismatch_comment": "",
+    }
+    return Case(
+        "experience-fits/ok", "experience/experience-fits", private(thread=thread, experiences=registered), (llm,)
+    )
 
 
 CS_MAIN_TURN = {"questionId": 201, "kind": "MAIN", "text": CS_QUESTION, "answerText": CS_ANSWER}
@@ -667,7 +702,7 @@ def section_cs(responses: Responses) -> Case:
 
 
 def error_track(responses: Responses) -> Case:
-    request = {**section_cs(responses).request, "companyType": "PUBLIC"}
+    request = {**section_cs(responses).request, "companyType": "PUBLIC", "interviewType": "PT"}
     return Case("errors/track-not-supported", "section-scores", request, status=422)
 
 
@@ -692,6 +727,7 @@ CASES = (
     uploaded_transcription,
     speech_synthesis,
     embeddings,
+    llm_status,
     question_answer,
     question_set,
     exp_turn_follow_up,
@@ -701,6 +737,7 @@ CASES = (
     exp_thread,
     exp_thread_evasive,
     exp_thread_not_assessable,
+    exp_fit,
     cs_turn_supplement,
     cs_turn_follow_up_answer,
     cs_turn_evasive,

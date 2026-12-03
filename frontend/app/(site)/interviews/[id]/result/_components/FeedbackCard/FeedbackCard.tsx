@@ -2,13 +2,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
-import type { ResultItem } from "@/features/interview/result";
+import { hasExperienceFit, rateFit, type ResultItem } from "@/features/interview/result";
 import type { RelatedQuestions } from "@/features/question/types";
 import { cn } from "@/lib/cn";
+import { RatingBadge } from "../RatingBadge/RatingBadge";
 import styles from "./FeedbackCard.module.css";
 
 export function FeedbackCard({ item, related }: { item: ResultItem; related: RelatedQuestions }) {
   const [opened, setOpened] = useState<string | null>(null);
+  const fit = item.experienceFit;
+  const fitRating = rateFit(fit?.level ?? null);
   return (
     <section aria-labelledby="feedback-title">
       <h4 id="feedback-title" className={styles.heading}>
@@ -66,6 +69,34 @@ export function FeedbackCard({ item, related }: { item: ResultItem; related: Rel
                   ))}
                 </ul>
               </section>
+            )}
+          </div>
+        )}
+        {hasExperienceFit(fit) && (
+          <div className={styles.part}>
+            <h5 className={styles.label}>경험 적합도</h5>
+            <dl className={styles.fit}>
+              <div className={styles.fitRow}>
+                <dt>답한 경험</dt>
+                <dd>
+                  {fit.usedTitle ?? "등록한 경험 중에서 찾지 못했어요"} {fitRating && <RatingBadge rating={fitRating} />}
+                </dd>
+              </div>
+              {fit.recommendedTitle && (
+                <div className={styles.fitRow}>
+                  <dt>더 맞을 수 있는 경험</dt>
+                  <dd>{fit.recommendedTitle}</dd>
+                </div>
+              )}
+            </dl>
+            {fit.comment && <p className={styles.comment}>{fit.comment}</p>}
+            {fit.mismatch && (
+              <p className={styles.mismatch}>
+                <Icon name="info" size={16} />
+                <span>
+                  <strong>등록한 내용과 다르게 말한 부분</strong> {fit.mismatch}
+                </span>
+              </p>
             )}
           </div>
         )}

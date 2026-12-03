@@ -24,9 +24,11 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `/transcriptions/upload` | [녹음 파일 본문](transcriptions/upload.json) | 30초(파일 전송 포함) |
 | `/speech-syntheses` | [ok](speech-syntheses/ok.json) | AI 서버의 `TTS_TIMEOUT_S` + 2초 |
 | `/embeddings` | [ok](embeddings/ok.json) | AI 서버의 `EMBEDDING_TIMEOUT_S` + 2초 |
+| `/llm-status` | [ok](llm-status/ok.json) | 5초 |
 | `/experience/question-sets` | [ok](experience-question-sets/ok.json) | 65초 |
 | `/experience/turn-checks` | [꼬리질문](experience-turn-checks/follow-up.json), [다음 질문](experience-turn-checks/next-main.json), [회피](experience-turn-checks/evasive.json), [STT 재요청](experience-turn-checks/retry-stt.json) | 10초 |
 | `/experience/thread-evaluations` | [정상](experience-thread-evaluations/ok.json), [회피 0점](experience-thread-evaluations/evasive.json), [평가 불가](experience-thread-evaluations/not-assessable.json) | 95초 |
+| `/experience/experience-fits` | [정상](experience-fits/ok.json) | 95초 |
 | `/cs/turn-evaluations` | [메인 답변](cs-turn-evaluations/supplement.json), [꼬리 답변](cs-turn-evaluations/follow-up-answer.json), [회피](cs-turn-evaluations/evasive.json) | 10초 |
 | `/cs/thread-feedbacks` | [정상](cs-thread-feedbacks/ok.json), [회피 0점](cs-thread-feedbacks/evasive.json) | 95초 |
 | `/personality/question-sets` | [정상](personality-question-sets/ok.json) | 5초 |
@@ -71,6 +73,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `QUESTION_GENERATION_FAILED` | 422 | 검증을 통과한 질문이 부족함 | 서류 보강 안내 또는 재시도 |
 | `LLM_TIMEOUT` | 504 | LLM 시간 초과 | 턴은 다음 질문으로, 평가는 작업 재시도 |
 | `LLM_UPSTREAM_ERROR`, `LLM_SCHEMA_VIOLATION` | 502 | LLM 오류 | 작업 재시도 후 실패 처리 |
+| `LLM_QUOTA_EXCEEDED` | 503 | 제공자 크레딧·사용 한도 소진(Anthropic 402 `billing_error`·크레딧 부족, OpenAI 429 `insufficient_quota`) | 재시도하지 않는다. 관리자 알림은 `/llm-status`로 보낸다 |
 | `AUDIO_FETCH_FAILED` | 502 | 녹음 파일을 받지 못함 | 주소를 다시 발급해 재시도 |
 | `STT_FAILED`, `TTS_FAILED`, `EMBEDDING_FAILED` | 502 | 외부 음성·임베딩 오류 | 재시도 |
 | `SPEECH_NOT_CONFIGURED` | 503 | AI 서버에 Azure Speech 설정이 없음 | 설정 확인. STT·TTS만 해당 |

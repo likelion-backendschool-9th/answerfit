@@ -17,7 +17,8 @@ public interface DocumentAnalysisPort {
 
     record Competency(String name, String description, String evidence) {}
 
-    record Result(String text, List<Competency> competencies) {}
+    /** competencies는 직무역량, coreValues는 핵심가치다. 직무기술서가 아니면 둘 다 비어 있다. */
+    record Result(String text, List<Competency> competencies, List<Competency> coreValues) {}
 
     List<Input> claim(long memberId, long groupId, Instant now);
 

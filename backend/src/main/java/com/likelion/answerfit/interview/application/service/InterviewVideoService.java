@@ -28,6 +28,8 @@ import java.util.Set;
 @Transactional(rollbackFor = IOException.class)
 public class InterviewVideoService implements InterviewVideoUseCase {
     public static final long VIDEO_MAX = 100L * 1024 * 1024;
+    /** 글자 변환 API 한도와 같다. 16kHz 모노 WAV로 약 13분이다. */
+    public static final long AUDIO_MAX = 25L * 1024 * 1024;
     private final InterviewVideoPort videos;
     private final BlobStoragePort files;
     private final FileTransactions transactions;
@@ -68,7 +70,7 @@ public class InterviewVideoService implements InterviewVideoUseCase {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void upload(long memberId, long sessionId, long questionId, Upload upload)
+    public void upload(long memberId, long sessionId, long questionId, Upload upload, Upload audio)
             throws IOException {
         member(memberId);
         var session =
@@ -80,8 +82,11 @@ public class InterviewVideoService implements InterviewVideoUseCase {
         var existing = videos.questionKey(sessionId, questionId);
         if (existing.isPresent() && files.find(existing.get()).isPresent()) return;
         var saved = files.save(upload, VIDEO_MAX, Set.of("video/webm", "video/mp4"));
+        String audioKey = null;
         boolean attached = false;
         try {
+            if (audio != null) audioKey = files.save(audio, AUDIO_MAX, Set.of("audio/wav")).key();
+            String savedAudio = audioKey;
             attached =
                     transactions.write(
                             () -> {
@@ -107,13 +112,17 @@ public class InterviewVideoService implements InterviewVideoUseCase {
                                         sessionId,
                                         questionId,
                                         saved.key(),
+                                        savedAudio,
                                         clock.instant().plus(30, ChronoUnit.DAYS));
                                 return true;
                             });
         } catch (UncheckedIOException error) {
             throw error.getCause();
         } finally {
-            if (!attached) transactions.removeUnused(saved.key());
+            if (!attached) {
+                transactions.removeUnused(saved.key());
+                if (audioKey != null) transactions.removeUnused(audioKey);
+            }
         }
     }
 

@@ -3,8 +3,8 @@
 import { refresh } from "next/cache";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { approve, changeDailyLimit, generateAnswer, getCategories, regenerateAnswer, reject, release, removeBank, restoreQuestion, saveBank, settleReports, suspend, type RemoveResult } from "./api";
-import { cleanDraft, draftErrors, moderationReasonError, readDailyLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
+import { approve, changeInterviewLimit, generateAnswer, getCategories, regenerateAnswer, reject, release, removeBank, restoreQuestion, saveBank, settleReports, suspend, type RemoveResult } from "./api";
+import { cleanDraft, draftErrors, moderationReasonError, readInterviewLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
 import type { ActionResult, BankQuestion, QuestionDraft, ReportAction } from "./types";
 
 function messageOf(error: unknown) {
@@ -114,9 +114,10 @@ export async function releaseAction(id: string): Promise<ActionResult> {
   return attempt(() => release(id), "정지된 회원이 아니에요.");
 }
 
-/** raw가 비어 있으면 기본값으로 돌린다 */
-export async function changeDailyLimitAction(id: string, raw: string): Promise<ActionResult> {
-  const read = readDailyLimit(raw);
+/** unlimited면 무제한으로 둔다. 아니고 raw가 비어 있으면 기본값으로 돌린다 */
+export async function changeInterviewLimitAction(id: string, raw: string, unlimited = false): Promise<ActionResult> {
+  if (unlimited) return attempt(() => changeInterviewLimit(id, "unlimited"), "회원을 찾지 못했어요.");
+  const read = readInterviewLimit(raw);
   if ("error" in read) return { error: read.error };
-  return attempt(() => changeDailyLimit(id, read.value), "회원을 찾지 못했어요.");
+  return attempt(() => changeInterviewLimit(id, read.value), "회원을 찾지 못했어요.");
 }

@@ -11,6 +11,7 @@
   "response": {
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
     "text": "주문 조회 API 응답 시간을 3초에서 0.4초로 줄였습니다. 배포를 자동화해 배포 시간을 30분에서 5분으로 줄였습니다. 코드 리뷰 규칙을 제안해 팀에 정착시켰습니다.",
-    "competencies": []
+    "competencies": [],
+    "coreValues": []
   }
 }

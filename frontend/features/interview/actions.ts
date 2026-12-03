@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
 import type { AnalysisProgress } from "./analysis";
-import { createInterview, finishInterview, getDocumentGroups, getProgress, removeGroup, renameGroup, renameInterview, submitAnswer } from "./api";
+import { createInterview, finishInterview, getDocumentGroups, getProgress, removeGroup, renameGroup, renameInterview, retryAnalysis, submitAnswer } from "./api";
 import { titleError } from "./result";
 import { groupNameError, setupError, todayInSeoul } from "./setup";
 import type { AnswerInput, AnswerResult, InterviewSetup } from "./types";
@@ -52,6 +52,15 @@ export async function analysisProgressAction(id: string): Promise<{ progress: An
   } catch (error) {
     return { error: messageOf(error) };
   }
+}
+
+export async function retryAnalysisAction(id: string): Promise<{ error?: string }> {
+  try {
+    await retryAnalysis(id);
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+  return {};
 }
 
 export async function renameInterviewAction(id: string, input: string): Promise<{ error?: string }> {

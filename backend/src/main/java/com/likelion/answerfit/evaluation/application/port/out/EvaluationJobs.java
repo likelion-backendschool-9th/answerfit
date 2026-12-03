@@ -17,8 +17,14 @@ public interface EvaluationJobs {
     /** 처리할 스레드 하나를 가져온다. input이 null이면 메인 질문에 답이 없다. */
     Optional<ThreadClaim> claimThread(Instant now);
 
-    /** result가 null이면 평가할 수 없는 스레드로 저장한다. */
-    void complete(ThreadClaim claim, JsonNode result);
+    /** result가 null이면 평가할 수 없는 스레드로 저장한다. fit은 경험 적합도 응답이고 없으면 null이다. */
+    void complete(ThreadClaim claim, JsonNode result, JsonNode fit);
+
+    /** 판정하지 못한 스레드는 점수 없이 끝내되 보충 실패 표시를 남겨 회차 재분석 시 다시 시도한다. */
+    void skip(ThreadClaim claim, String message);
+
+    /** 현재 소유 작업·분석 중 회차에만 보충 판정을 저장한다. 소유권·상태가 바뀌면 false다. */
+    boolean saveJudgment(ThreadClaim claim, long questionId, String precheck, JsonNode meta);
 
     void retryAt(ThreadClaim claim, Instant at);
 

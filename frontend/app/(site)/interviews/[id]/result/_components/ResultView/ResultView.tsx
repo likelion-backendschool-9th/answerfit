@@ -4,8 +4,11 @@ import { addTransitionType, startTransition, useRef, useState } from "react";
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { ButtonLink } from "@/components/ui/Button/Button";
-import { mainItems, type InterviewResult } from "@/features/interview/result";
+import { itemsOf, mainItems, rateScore, type InterviewResult } from "@/features/interview/result";
+import { RECORD_LABEL } from "@/features/interview/records";
 import { needsDocuments } from "@/features/interview/setup";
+import type { RecordType } from "@/features/interview/types";
+import { cn } from "@/lib/cn";
 import type { RelatedQuestions } from "@/features/question/types";
 import { GlanceCards } from "../GlanceCards/GlanceCards";
 import { QuestionDetail } from "../QuestionDetail/QuestionDetail";
@@ -16,7 +19,10 @@ import styles from "./ResultView.module.css";
 type Props = { result: InterviewResult; today: string; likedIds: string[]; related: RelatedQuestions };
 
 export function ResultView({ result, today, likedIds, related }: Props) {
-  const { items } = result;
+  // 묶은 면접은 섹션 탭으로 한 유형씩 보여 준다
+  const sections = result.sections && result.sections.length > 1 ? result.sections : [];
+  const [section, setSection] = useState<RecordType | null>(sections[0]?.type ?? null);
+  const items = itemsOf(result, section);
   const [selectedId, setSelectedId] = useState(items[0].id);
   const detail = useRef<HTMLDivElement>(null);
   const selected = items.find(({ id }) => id === selectedId) ?? items[0];
@@ -31,13 +37,19 @@ export function ResultView({ result, today, likedIds, related }: Props) {
     });
   }
 
+  function chooseSection(type: RecordType) {
+    setSection(type);
+    setSelectedId(itemsOf(result, type)[0]?.id ?? selectedId);
+  }
+
   /** 꼬리 질문 카드에서 고르면 상세 맨 위로 올려 준다 */
   function showDetail(id: string) {
     select(id);
     detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  const again = new URLSearchParams({ mode: result.mode, type: result.type, count: String(mainItems(items).length) });
+  // shortcut: 묶은 면접도 첫 유형으로만 다시 연습한다. 준비 화면이 섹션을 주소로 받게 되면 함께 넘긴다
+  const again = new URLSearchParams({ mode: result.mode, type: result.type, count: String(mainItems(itemsOf(result, result.type)).length) });
   if (result.company) again.set("company", result.company);
   if (result.groupId) again.set("group", result.groupId);
 
@@ -49,7 +61,19 @@ export function ResultView({ result, today, likedIds, related }: Props) {
         </nav>
         <section className={styles.card} aria-label="면접 정보와 요약">
           <ResultHeader result={result} today={today} />
-          <GlanceCards items={items} />
+          {sections.length > 0 && (
+            <div className={styles.sections} role="group" aria-label="섹션">
+              {sections.map(({ type, score }, index) => (
+                <button key={type} type="button" className={cn(styles.section, type === section && styles.current)} aria-pressed={type === section} onClick={() => chooseSection(type)}>
+                  <span>
+                    {index + 1}. {RECORD_LABEL[type]}
+                  </span>
+                  <span className={styles.sectionScore}>{score === null ? "평가 전" : `${score}점 · ${rateScore(score).label}`}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <GlanceCards key={section} items={items} />
         </section>
         <div className={styles.detail} ref={detail}>
           <QuestionPager items={items} currentId={selected.id} onSelect={select} />

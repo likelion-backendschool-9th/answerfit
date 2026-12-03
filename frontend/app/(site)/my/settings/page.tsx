@@ -15,11 +15,11 @@ export const metadata: Metadata = { title: "계정 설정" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ linkError?: string | string[] }> }) {
   await requireMember(PATHS.mySettings);
   const linkError = await socialLinkNotice((await searchParams).linkError);
-  const { nickname, email, hasPassword, links } = await getProfile();
+  const { nickname, email, hasPassword, links, photoVersion } = await getProfile();
   return (
     <>
       <PageHeading title="계정 설정" />
-      <ProfileForm key={email} nickname={nickname} email={email} />
+      <ProfileForm key={email} nickname={nickname} email={email} photoVersion={photoVersion} />
       {hasPassword ? (
         <PasswordForm />
       ) : (

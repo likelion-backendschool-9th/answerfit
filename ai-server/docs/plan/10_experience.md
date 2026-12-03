@@ -79,6 +79,8 @@
 ```
 - `competencies`는 `kind=JOB_SKILL`만. 없으면 빈 배열(JD 없는 서류 그룹).
 - `experiences`는 선택(P1 경험 적합도와 함께 쓰임). 비어도 된다.
+- Spring 질문 생성 클라이언트는 본인의 최근 등록 경험을 최대 10개 보낸다. DB에서 ID를 먼저 제한하고 선택한 경험·상세만 읽는다.
+- 경험당 제목·활동 유형·기관·역할·키워드·내용·성과를 합쳐 1,500자, 전체 최대 15,000자(자바 문자열 길이 기준)만 전달한다. 메타데이터를 먼저, 상세는 등록 순서로 앞부분을 사용한다. 이모지의 서로게이트 쌍 중간은 자르지 않고 저장한 원본은 변경하지 않는다. (#136 리뷰 반영)
 - 검증: `questionCount` 3~8, 문서 ID 중복 없음, COVER_LETTER나 PORTFOLIO 중 텍스트가 있는 문서가 하나 이상(없으면 `DOCUMENT_TEXT_UNAVAILABLE`).
 
 응답
@@ -100,7 +102,7 @@
       "hint": "문제를 처음 알아챈 지표, 원인을 확인한 방법, 개선 효과를 순서대로 말해 보세요."
     }
   ],
-  "warnings": ["DOCUMENT_TRUNCATED:13"],
+  "warnings": ["DOCUMENT_EXCERPTED:13"],
   "attempts": 1,
   "llm": { "...": "..." }
 }
@@ -114,10 +116,19 @@ Spring 저장: `interview_questions(source=GENERATED, question_text=text, intent
 3. 지원 직무 맥락: `task.instruction`, `task.background`
 4. 능력단위 정의 + 준거 (`UNIT_CRITERIA_BLOCK`, 전 단위) — 질문마다 목표를 고르게 하기 위함
 5. 직무역량 목록(ID와 함께)
-6. 서류: `<document id="11" type="COVER_LETTER">…</document>` (문서당 최대 15,000자, 넘으면 앞부분만 넣고 `warnings`에 기록 — `# shortcut: 긴 서류 잘림, RAG(P2)에서 해결`)
+6. 서류: `<document id="11" type="COVER_LETTER">…</document>` (문서당 최대 15,000자. 넘으면 발췌해 넣고 `warnings`에 `DOCUMENT_EXCERPTED:{id}`를 기록한다 — 3-2-1)
 7. 등록 경험: `<experience id="7">…</experience>`
 8. 질문 규칙: `experience.json _question_rules`의 `claim_routing, past_behavior_first, evidence, diversity, coverage, fallback, forbidden, hint` 문장 전부 + `QUESTION_COMMON_RULES`
 9. 출력 지시: **`questionCount + 2`개 후보**를 만들게 한다(검증 탈락 대비, 재생성 호출을 줄이기 위함). TTS로 읽으므로 두 문장 이내, 100자 내외.
+
+### 3-2-1. 긴 서류 발췌 (#139, `services/experience/document_excerpts.py`)
+- 15,000자(`EXP_DOCUMENT_MAX_CHARS`) 이하 서류는 그대로 넣는다. 넘는 서류만 발췌한다.
+- 조각: 빈 줄로 나눈 문단을 1,000자 안팎으로 묶는다. 긴 문단은 문장에서, 긴 문장은 1,000자에서 자른다.
+- 검색: 직무역량(이름·설명·공고 원문)과 등록 경험 제목을 검색어로, 조각마다 가장 가까운 검색어와의 코사인 유사도를 점수로 쓴다. 점수 순으로 한도까지 채운 뒤 원래 순서로 되돌리고, 빠진 곳은 `…` 줄로 잇는다.
+- 검색어가 없거나 임베딩이 실패하면 서류 전체에서 같은 간격으로 고른다. 질문 생성은 멈추지 않는다.
+- 긴 서류가 여럿이면 검색어는 한 번만 넣고, 모든 서류의 조각을 함께 임베딩한다(200조각씩 나눈 요청은 동시에 보낸다). 발췌 단계 전체는 `EMBEDDING_TIMEOUT_S` 안에 끝내고, 넘으면 임베딩 실패와 같이 고르게 고른다. 서류마다 차례로 임베딩하면 임베딩이 느릴 때 시간 초과를 서류 수만큼 기다려, 질문 생성(60초 상한) 시간이 모자라 실패하기 때문이다. (#159 리뷰)
+- 조각과 벡터는 저장하지 않고 요청마다 만든다(이 서버는 DB에 연결하지 않는다). 같은 서류로 다시 연습하면 다시 임베딩한다.
+- 근거 인용(`source_quote`) 검사는 발췌문이 아니라 서류 원문 전체로 한다.
 
 ### 3-3. 스키마 (`exp_question_candidates`)
 ```
@@ -375,6 +386,14 @@ Spring 저장(메인 질문 행의 `answer_evaluations`): `accuracy_score = roun
    - 추천 = 사용 경험이면 추천 취소(ERD CHECK와 같음).
    - 피드백 문장 검사는 5-3과 같음. "거짓"·"허위" 같은 단정 표현 금지 검사.
 3. 응답 → Spring이 `answer_experience_fits`에 저장(`used_experience_id`, `recommended_experience_id`는 NONE이면 NULL).
+
+구현(#140, 2026-12-03, `services/experience/experience_fit.py`)
+- 응답: `{requestId, mainQuestionId, usedExperienceId, fitLevel, recommendedExperienceId, fitComment, mismatchComment, warnings, llm}`. 예시는 `docs/api-examples/experience-fits/ok.json`.
+- 사용 경험을 확인하지 못하면 `fitLevel`도 null이고 `mismatchComment`는 빈 문자열이다(비교할 경험이 없다).
+- 추천을 코드가 취소하면 `fitComment`도 비운다. 코멘트가 취소된 경험을 권할 수 있기 때문이다. 경고는 `USED_QUOTE_NOT_FOUND`, `RECOMMENDED_QUOTE_NOT_FOUND`, `RECOMMENDED_IS_USED`.
+- 코멘트에서 점수·등급 표현과 "거짓·허위·속였·지어낸·부풀린"이 든 문장을 지운다. 재생성은 하지 않는다.
+- 사기업만 판정한다(`_experience_fit_rules`가 사기업 기준에만 있다). 공기업은 400.
+- Spring은 스레드 판정이 `DONE`인 메인 질문만 부르고, 실패해도 다시 시도하지 않는다.
 
 ## 7. 경험면접 테스트 목록
 - 역량 추출: JD에 없는 인용 → dropped, 빈 텍스트 → 422, 핵심가치 없는 공고 → `coreValues: []`

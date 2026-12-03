@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { StepBar } from "@/components/ui/StepBar/StepBar";
 import { startInterviewAction } from "@/features/interview/actions";
-import { needsDocuments, setupError } from "@/features/interview/setup";
+import { hasPersonality, sectionsNeedDocuments, setupError } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup as Setup } from "@/features/interview/types";
 import type { Usage } from "@/features/member/types";
 import { CheckStep } from "../CheckStep/CheckStep";
@@ -14,7 +14,7 @@ import styles from "./InterviewSetup.module.css";
 type Props = { initial: Setup; groups: DocumentGroup[]; gazeReady: boolean; today: string; usage: Usage };
 
 export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Props) {
-  const used = usage.remainingToday <= 0;
+  const used = usage.remaining !== null && usage.remaining <= 0;
   const [step, setStep] = useState<1 | 2>(1);
   const [setup, setSetup] = useState(initial);
   const [error, setError] = useState<string>();
@@ -30,8 +30,12 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
     window.scrollTo(0, 0);
   }, [step]);
 
-  // 서류는 경험·인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
-  const effective: Setup = needsDocuments(setup.type) ? setup : { ...setup, groupId: null };
+  // 서류는 경험·인성 면접에서만, 핵심가치는 인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
+  const effective: Setup = {
+    ...setup,
+    groupId: sectionsNeedDocuments(setup.sections) ? setup.groupId : null,
+    coreValues: hasPersonality(setup.sections) ? setup.coreValues : [],
+  };
 
   function goNext() {
     const problem = setupError(effective, groups, today);
@@ -60,12 +64,16 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
       </h1>
       <p className={styles.description}>두 단계만 확인하면 바로 시작해요.</p>
       <p className={used ? styles.usageOut : styles.usage} role="status">
-        {used ? `오늘은 면접을 더 볼 수 없어요. 하루 ${usage.dailyLimit}회까지 볼 수 있고, 00:00에 다시 열려요.` : `오늘 남은 면접 ${usage.remainingToday}회 (하루 ${usage.dailyLimit}회)`}
+        {usage.remaining === null
+          ? "면접 횟수 제한 없이 볼 수 있어요."
+          : used
+            ? `면접을 더 볼 수 없어요. 계정당 ${usage.interviewLimit}회까지 볼 수 있어요. 더 보려면 관리자에게 문의해 주세요.`
+            : `남은 면접 ${usage.remaining}회 (계정당 ${usage.interviewLimit}회)`}
       </p>
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />
       </div>
-      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} onReadyChange={setDevicesReady} />}
+      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
       <div className={styles.actions}>
         <p className={styles.error} role="alert">
           {error}

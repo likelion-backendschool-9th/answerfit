@@ -1,5 +1,5 @@
 import "server-only";
-import { dayLabel, isSuspended } from "@/features/admin/rules";
+import { dayLabel, isSuspended, type LimitSetting } from "@/features/admin/rules";
 import type { AdminMember, LoginProvider, MemberSummary, Suspension } from "@/features/admin/types";
 import { daysUntil } from "@/features/interview/result";
 import { todayInSeoul } from "@/features/interview/setup";
@@ -8,9 +8,9 @@ import { readStore, writeStore } from "./store";
 
 const SUSPENSIONS = "suspensions";
 const RELEASES = "releases";
-const LIMITS = "daily-limits";
-/** 목업의 하루 면접 한도 기본값. 백엔드 기본값과 같다 */
-export const DEMO_DAILY_LIMIT = 3;
+const LIMITS = "interview-limits";
+/** 목업의 계정당 면접 한도 기본값. 백엔드 기본값과 같다 */
+export const DEMO_INTERVIEW_LIMIT = 3;
 
 type Row = [id: string, nickname: string, email: string, provider: LoginProvider, joined: string, seen: string, interviews: number, questions: number];
 
@@ -37,7 +37,7 @@ const defaults = (): Record<string, Suspension | null> => ({
 });
 const readSuspensions = () => readStore(SUSPENSIONS, defaults());
 
-const readLimits = () => readStore<Record<string, number | null>>(LIMITS, { yejun: 1 });
+const readLimits = () => readStore<Record<string, LimitSetting>>(LIMITS, { yejun: 1, jiwoo: "unlimited" });
 
 export async function listDemoMembers(): Promise<AdminMember[]> {
   const [suspensions, limits] = await Promise.all([readSuspensions(), readLimits()]);
@@ -48,7 +48,7 @@ export async function listDemoMembers(): Promise<AdminMember[]> {
     return {
       id, nickname, email, provider, joinedOn: demoDate(joined), lastSeenOn: demoDate(seen), interviews, questions,
       suspension: found && isSuspended(found.releaseOn, today) ? found : null,
-      dailyLimit: custom ?? DEMO_DAILY_LIMIT, customDailyLimit: custom !== null,
+      interviewLimit: custom === "unlimited" ? null : (custom ?? DEMO_INTERVIEW_LIMIT), customInterviewLimit: custom !== null,
     };
   });
 }
@@ -68,8 +68,8 @@ export async function suspendDemoMember(id: string, suspension: Suspension) {
   await writeStore(SUSPENSIONS, { ...(await readSuspensions()), [id]: suspension });
 }
 
-export async function setDemoDailyLimit(id: string, limit: number | null) {
-  await writeStore(LIMITS, { ...(await readLimits()), [id]: limit });
+export async function setDemoInterviewLimit(id: string, setting: LimitSetting) {
+  await writeStore(LIMITS, { ...(await readLimits()), [id]: setting });
 }
 
 export async function releaseDemoMember(id: string) {

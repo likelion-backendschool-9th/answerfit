@@ -22,9 +22,9 @@ Claude Code 작업 규칙: 이 문서에서 "결정"이 있는 항목은 그대�
 | C12 | JSON `evasive_phrases`에 "없습니다", "못 했습니다" / 팀원: NO_EXPERIENCE는 회피와 따로 | 발화 전체가 그 문장일 때만 매칭. 경험·인성에서는 NO_EXPERIENCE, CS에서는 EVASIVE | 결정 |
 | C13 | 프로토 `exp_prompts.py`·`pt_prompts.py`는 NCS 공기업용(`exp_guide.json`, `pt_tasks.json` 미수령), `max_probes` 기본 3 / 사기업 JSON 2 | 프로토는 PUBLIC 참고 자료로만. 사기업은 JSON 기준(메인당 2) | 결정 |
 | C14 | 기획 미정: "경험 면접 질문 방식 — 자소서 기반 생성 vs NCS 문항 선택·다듬기" | 트랙으로 나뉜다: PRIVATE=생성(`experience.json`), PUBLIC=NCS 문항(`exp_prompts.py`) | 확인 필요 |
-| C15 | 팀원 STEP 3: 경험면접 RAG / 기획에 없음 | P2. 서류 전체 전달 | 결정 |
+| C15 | 팀원 STEP 3: 경험면접 RAG / 기획에 없음 | 한도(15,000자)를 넘는 서류만 요청마다 조각·임베딩해 발췌(#139, `10_experience.md` 3-3) | 결정 |
 | C16 | 팀원 13-1 약점 추천 / 기획에 없음 | P2, 경계 재설계(`90_recommendation.md`) | 결정 |
-| C17 | DB: 인성은 `document_group_id` 필수 / `personality.json`: 핵심가치는 없을 수 있고 사용자가 직접 입력 가능, 없으면 U5 미측정 | 선택으로 둔다. 필수로 하면 서류 없는 사용자가 인성 면접을 못 봄 | 확인 필요 |
+| C17 | DB: 인성은 `document_group_id` 필수 / `personality.json`: 핵심가치는 없을 수 있고 사용자가 직접 입력 가능, 없으면 U5 미측정 | 선택으로 둔다. 필수로 하면 서류 없는 사용자가 인성 면접을 못 봄. 면접 준비 화면에 "서류 없이 보기"를 둔다(#143) | 결정 |
 | C18 | 팀원: `RECOMMEND_FOLLOW_UP`, `END` 행동 | Python은 모드와 무관하게 `recommendedAction` + 후보 반환, `END`는 Spring이 판단 | 결정 |
 | C19 | 프로토 `ScoreConfig` 기본값(우수 80, 미흡 50, 비율 90/70/50/20, max, 80:20) / JSON(85·55, 85/70/55/35, mean, 85:15) | 기본값 삭제, JSON 필수 키로만 동작 | 결정 |
 | C20 | 프로토 `final_score`: 준거를 스레드 너머로 병합 / 팀원: 회피 0점이 집계에서 빠지지 않게 | 질문 점수 → 능력단위별 평균 → 가중 합(01 10-3). 준거 병합은 스레드 안에서만 | **확인 필요 (Q-R1)** |
@@ -66,7 +66,7 @@ Claude Code 작업 규칙: 이 문서에서 "결정"이 있는 항목은 그대�
 | D5 | 인성 은행 질문 ↔ 능력단위(U1~U4): `questions.rubric_unit_id VARCHAR(10)`(PERSONALITY면 필수, CHECK) 또는 인성 중분류를 능력단위로 등록 | 인성 질문 구성 규칙 "역량 단위가 겹치지 않게" | 없음 → 추가 |
 | D6 | 모범답안 임베딩 테이블: `question_embeddings(question_id, embedding_model, dimension, embedding vector, content_hash, created_at)` | 기획 2-7 유사도(P0). ERD에 벡터 컬럼이 없음 | 없음 → 추가 |
 | D7 | `document_competencies.kind` | 직무역량·핵심가치 구분 | 있음 |
-| D8 | 사용자가 직접 입력한 핵심가치 저장 위치 | `document_competencies.documents_id`가 NOT NULL이라 서류 없는 직접 입력을 못 담음 | 없음 → 결정 필요 |
+| D8 | 사용자가 직접 입력한 핵심가치 저장 위치 | `document_competencies.documents_id`가 NOT NULL이라 서류 없는 직접 입력을 못 담음 | `interview_sessions.core_values`(text[])에 회차별로 저장. 최대 5개, 각 30자 (#143) |
 | D9 | `interview_questions.depth SMALLINT` | CS 꼬리질문 깊이 | 있음 |
 | D10 | `cs_question_bank.csv` 17건 검수 → APPROVED + `question_keywords` 분리 등록 | 출제 대상 | 있음 |
 | D11 | 저장 직전 회차 상태 확인(CANCELLED면 Python 결과 버림) | 취소 후 늦게 온 결과 저장 방지 | Spring 로직 |
@@ -123,7 +123,7 @@ ERD 참고(Python 영향 없음, Spring 확인용): `interview_sessions.id2`·`p
 | CS 턴 판정 지연(판정 + 꼬리 초안 한 호출) | 실전 모드 대기 | 턴 모델은 빠른 모델. 계속 느리면 턴 호출은 분기용(U1·키워드·초안)만, 정밀 판정은 `/cs/thread-feedbacks`로 옮기는 안(스키마 분리만 하면 됨) |
 | Azure STT가 기구현 프론트의 녹음 형식을 받지 않거나 일괄 인식에서 구문 목록 미지원 | STT 품질 | T01 스파이크, ffmpeg 변환, SDK 연속 인식 |
 | 두 LLM 제공자 스키마 호환 | 제공자 전환 시 실패 | 공통 부분집합 스키마 + 첫날 live 스모크 |
-| 긴 서류 잘림 | 질문 근거 누락 | 경고 반환, P2 RAG |
+| 긴 서류 발췌 | 관련도 낮은 경험이 빠짐 | 직무역량·등록 경험으로 검색, 임베딩 실패 시 고르게 발췌 (#139) |
 | 앵커 0개 | 판정 일관성 저하 | Q-R9 |
 | 공기업 자료 미수령 | PUBLIC 시연 불가 | 422 + Spring 기존 오류 처리 |
 

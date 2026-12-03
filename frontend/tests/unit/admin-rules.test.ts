@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readDailyLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
-const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, dailyLimit: 3, customDailyLimit: false, ...change });
+const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, interviewLimit: 3, customInterviewLimit: false, ...change });
 
 describe("문제 은행", () => {
   const list = [q("0412"), q("0388", { kind: "personality", categoryId: "협업", category: "협업", text: "의견이 갈렸을 때" }), q("0391", { categoryId: "운영체제", category: "운영체제" })];
@@ -166,13 +166,13 @@ describe("승인 대기·신고 목록", () => {
   });
 });
 
-describe("하루 면접 한도", () => {
-  it("비우면 기본값, 0~20회만 받는다", () => {
-    expect(readDailyLimit(" ")).toEqual({ value: null });
-    expect(readDailyLimit("0")).toEqual({ value: 0 });
-    expect(readDailyLimit("20")).toEqual({ value: 20 });
-    expect(readDailyLimit("21")).toHaveProperty("error");
-    expect(readDailyLimit("-1")).toHaveProperty("error");
-    expect(readDailyLimit("2.5")).toHaveProperty("error");
+describe("계정당 면접 한도", () => {
+  it("비우면 기본값, 0~100회만 받는다", () => {
+    expect(readInterviewLimit(" ")).toEqual({ value: null });
+    expect(readInterviewLimit("0")).toEqual({ value: 0 });
+    expect(readInterviewLimit("100")).toEqual({ value: 100 });
+    expect(readInterviewLimit("101")).toHaveProperty("error");
+    expect(readInterviewLimit("-1")).toHaveProperty("error");
+    expect(readInterviewLimit("2.5")).toHaveProperty("error");
   });
 });

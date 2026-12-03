@@ -2,13 +2,17 @@ package com.likelion.answerfit.interview.adapter.out.persistence;
 
 import com.likelion.answerfit.document.entity.DocumentGroup;
 import com.likelion.answerfit.evaluation.entity.AnswerEvaluation;
+import com.likelion.answerfit.evaluation.entity.AnswerExperienceFit;
 import com.likelion.answerfit.evaluation.entity.EvaluationStatus;
 import com.likelion.answerfit.interview.application.port.out.InterviewResultPort;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView;
+import com.likelion.answerfit.interview.domain.model.InterviewResultView.ExperienceFit;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Item;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.KeywordCheck;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Progress;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Result;
+import com.likelion.answerfit.interview.domain.model.InterviewResultView.Section;
+import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
@@ -48,6 +52,56 @@ select s from InterviewSession s where s.id = :id and exists
         return query.getResultStream().findFirst();
     }
 
+    /** 메인 질문 ID별 경험 적합도. 경험 제목은 지금 남아 있는 회원의 경험에서 가져온다. */
+    private Map<Long, ExperienceFit> experienceFits(long sessionId, long memberId) {
+        var rows =
+                em.createQuery(
+                                "select f from AnswerExperienceFit f where f.question.session.id = :id",
+                                AnswerExperienceFit.class)
+                        .setParameter("id", sessionId)
+                        .getResultList();
+        if (rows.isEmpty()) return Map.of();
+        var ids =
+                rows.stream()
+                        .flatMap(
+                                f ->
+                                        java.util.stream.Stream.of(
+                                                f.getUsedExperienceId(),
+                                                f.getRecommendedExperienceId()))
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, String> titles = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            List<?> found =
+                    em.createNativeQuery(
+                                    "select id, title from experiences where users_id = :member and id in"
+                                            + " (:ids)")
+                            .setParameter("member", memberId)
+                            .setParameter("ids", ids)
+                            .getResultList();
+            for (Object row : found) {
+                var columns = (Object[]) row;
+                titles.put(((Number) columns[0]).longValue(), (String) columns[1]);
+            }
+        }
+        Map<Long, ExperienceFit> fits = new java.util.HashMap<>();
+        for (var f : rows) {
+            String used = f.getUsedExperienceId() == null ? null : titles.get(f.getUsedExperienceId());
+            fits.put(
+                    f.getQuestionId(),
+                    new ExperienceFit(
+                            used == null ? null : f.getFitLevel(),
+                            used,
+                            f.getRecommendedExperienceId() == null
+                                    ? null
+                                    : titles.get(f.getRecommendedExperienceId()),
+                            f.getFitComment() == null ? "" : f.getFitComment(),
+                            used == null || f.getMismatchComment() == null ? "" : f.getMismatchComment()));
+        }
+        return fits;
+    }
+
     public Optional<InterviewResultView> get(long memberId, long id) {
         var owned = owned(memberId, id, false);
         if (owned.isEmpty()) return Optional.empty();
@@ -57,6 +111,9 @@ select s from InterviewSession s where s.id = :id and exists
             return Optional.of(new InterviewResultView("inProgress", null));
         if (session.getStatus() == SessionStatus.ANALYZING)
             return Optional.of(new InterviewResultView("analyzing", null));
+        // 자동 재시도 뒤에도 분석에 실패했다. 화면이 다시 분석을 요청하게 한다(#118).
+        if (session.getStatus() == SessionStatus.ANALYSIS_FAILED)
+            return Optional.of(new InterviewResultView("failed", null));
         var questions =
                 em.createQuery(
                                 "select q from InterviewQuestion q left join fetch q.mainQuestion"
@@ -100,9 +157,13 @@ select s from InterviewSession s where s.id = :id and exists
                                 .getResultStream()
                                 .findFirst()
                                 .orElse(null);
+        var fits = experienceFits(id, memberId);
+        // 묶은 면접은 섹션마다 Q1부터 센다.
         Map<Long, String> labels = new LinkedHashMap<>();
-        int main = 0;
-        for (var q : questions) if (q.isMain()) labels.put(q.getId(), "Q" + (++main));
+        Map<InterviewType, Integer> mains = new java.util.EnumMap<>(InterviewType.class);
+        for (var q : questions)
+            if (q.isMain())
+                labels.put(q.getId(), "Q" + mains.merge(q.getInterviewType(), 1, Integer::sum));
         Map<Long, Integer> followups = new java.util.HashMap<>();
         var items =
                 questions.stream()
@@ -173,7 +234,8 @@ select s from InterviewSession s where s.id = :id and exists
                                                             || session.getVideoExpiresAt()
                                                                     .isAfter(
                                                                             java.time.Instant
-                                                                                    .now())));
+                                                                                    .now())),
+                                            lower(q.getInterviewType()), fits.get(q.getId()));
                                 })
                         .toList();
         return Optional.of(
@@ -194,6 +256,23 @@ select s from InterviewSession s where s.id = :id and exists
                                                 .atZone(ZoneId.of("Asia/Seoul"))
                                                 .toLocalDate()
                                                 .toString(),
+                                session.getTotalScore() == null ? null : (int) Math.round(session.getTotalScore().doubleValue()),
+                                parts.stream()
+                                        .map(
+                                                part ->
+                                                        new Section(
+                                                                lower(part.getInterviewType()),
+                                                                part.getQuestionCount(),
+                                                                part.getTotalScore() == null
+                                                                        ? null
+                                                                        : part.getTotalScore()
+                                                                                .setScale(
+                                                                                        0,
+                                                                                        java.math
+                                                                                                .RoundingMode
+                                                                                                .HALF_UP)
+                                                                                .intValue()))
+                                        .toList(),
                                 items)));
     }
 
@@ -220,7 +299,9 @@ select s from InterviewSession s where s.id = :id and exists
                         ? 100
                         : total == 0 ? 0 : (int) (done * 100 / total);
         if (session.get().getStatus() != SessionStatus.COMPLETED) percent = Math.min(percent, 99);
-        return Optional.of(new Progress(percent, Math.toIntExact(total)));
+        return Optional.of(
+                new Progress(percent, Math.toIntExact(total),
+                        session.get().getStatus() == SessionStatus.ANALYSIS_FAILED));
     }
 
     public boolean rename(long memberId, long id, String title) {
