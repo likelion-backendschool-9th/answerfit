@@ -13,6 +13,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -288,8 +292,54 @@ class InterviewProgressIntegrationTest {
         jdbc.update("update users set interview_limit = 0 where id = ?", member);
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
                 "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}"),
-                member).andExpect(status().isConflict());
+                member).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
         assertThat(CALLS).isEmpty();
+    }
+
+    @Test
+    void AI_생성_도중_한도가_소진되면_경험과_인성_면접을_저장하지_않는다() throws Exception {
+        long group = documents(member);
+        personalityBank(4);
+        for (String type : List.of("experience", "personality")) {
+            jdbc.update("update users set interview_limit = 1 where id = ?", member);
+            CALLS.clear();
+            REPLY.set(call -> {
+                jdbc.update("update users set interview_limit = 0 where id = ?", member);
+                return reply(call);
+            });
+            String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"" + type
+                    + "\",\"count\":3,\"groupId\":\"" + group + "\"}";
+            call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
+            assertThat(CALLS).hasSize(1);
+            assertThat(jdbc.queryForObject("select count(*) from interview where users_id = ?", Long.class, member)).isZero();
+        }
+    }
+
+    @Test
+    void 마지막_한_회를_동시에_요청하면_하나만_저장한다() throws Exception {
+        bank(3);
+        jdbc.update("update users set interview_limit = 1 where id = ?", member);
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var tasks = IntStream.range(0, 2).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                        .andReturn().getResponse();
+            })).toList();
+            start.countDown();
+            var results = new ArrayList<Integer>();
+            for (var task : tasks) {
+                var response = task.get(10, TimeUnit.SECONDS);
+                results.add(response.getStatus());
+                if (response.getStatus() == 409) assertThat(response.getContentAsString()).contains("BACKEND-BUSINESS-602");
+            }
+            assertThat(results).containsExactlyInAnyOrder(201, 409);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from interview where users_id = ?", Long.class, member)).isEqualTo(1);
     }
 
     @Test

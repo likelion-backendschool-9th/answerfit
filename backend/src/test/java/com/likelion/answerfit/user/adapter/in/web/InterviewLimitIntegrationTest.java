@@ -1,5 +1,6 @@
 package com.likelion.answerfit.user.adapter.in.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -8,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -107,6 +110,32 @@ class InterviewLimitIntegrationTest {
         changeLimit(admin, member.getId(), -1).andExpect(status().isBadRequest());
         changeLimit(admin, 987654321L, 5).andExpect(status().isNotFound());
         changeLimit(member, member.getId(), 20).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 소수나_문자열_한도는_잘라_저장하지_않고_거절한다() throws Exception {
+        for (String value : List.of("100.5", "0.5", "100.0", "\"5\"", "2147483648")) {
+            changeLimit(admin, member.getId(), "{\"interviewLimit\":" + value + "}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.errorCode").value("BACKEND-GLOBAL-101"));
+        }
+        mvc.perform(get("/api/v1/members/me/usage").header("Authorization", bearer(member)))
+                .andExpect(jsonPath("$.data.interviewLimit").value(3));
+    }
+
+    @Test
+    void 정지와_해제는_다른_요청이_바꾼_한도를_덮어쓰지_않는다() {
+        var stale = users.findActiveById(member.getId()).orElseThrow();
+        jdbc.update("update users set interview_limit = 9 where id = :id", Map.of("id", member.getId()));
+        stale.suspend("테스트 정지", null, LocalDate.now());
+        users.save(stale);
+        assertThat(jdbc.queryForObject(
+                "select interview_limit from users where id = :id", Map.of("id", member.getId()), Integer.class)).isEqualTo(9);
+        jdbc.update("update users set interview_unlimited = true where id = :id", Map.of("id", member.getId()));
+        stale.activate();
+        users.save(stale);
+        assertThat(jdbc.queryForObject(
+                "select interview_unlimited from users where id = :id", Map.of("id", member.getId()), Boolean.class)).isTrue();
     }
 
     private void interview(User member, String status, Instant startedAt, boolean deleted) {
