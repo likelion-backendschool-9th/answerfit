@@ -66,7 +66,7 @@ Claude Code 작업 규칙: 이 문서에서 "결정"이 있는 항목은 그대�
 | D5 | 인성 은행 질문 ↔ 능력단위(U1~U4): `questions.rubric_unit_id VARCHAR(10)`(PERSONALITY면 필수, CHECK) 또는 인성 중분류를 능력단위로 등록 | 인성 질문 구성 규칙 "역량 단위가 겹치지 않게" | 없음 → 추가 |
 | D6 | 모범답안 임베딩 테이블: `question_embeddings(question_id, embedding_model, dimension, embedding vector, content_hash, created_at)` | 기획 2-7 유사도(P0). ERD에 벡터 컬럼이 없음 | 없음 → 추가 |
 | D7 | `document_competencies.kind` | 직무역량·핵심가치 구분 | 있음 |
-| D8 | 사용자가 직접 입력한 핵심가치 저장 위치 | `document_competencies.documents_id`가 NOT NULL이라 서류 없는 직접 입력을 못 담음 | 없음 → 결정 필요 |
+| D8 | 사용자가 직접 입력한 핵심가치 저장 위치 | `document_competencies.documents_id`가 NOT NULL이라 서류 없는 직접 입력을 못 담음 | `interview_sessions.core_values`(text[])에 회차별로 저장. 최대 5개, 각 30자 (#143) |
 | D9 | `interview_questions.depth SMALLINT` | CS 꼬리질문 깊이 | 있음 |
 | D10 | `cs_question_bank.csv` 17건 검수 → APPROVED + `question_keywords` 분리 등록 | 출제 대상 | 있음 |
 | D11 | 저장 직전 회차 상태 확인(CANCELLED면 Python 결과 버림) | 취소 후 늦게 온 결과 저장 방지 | Spring 로직 |
