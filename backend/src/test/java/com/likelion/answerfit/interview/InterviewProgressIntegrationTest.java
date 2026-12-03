@@ -410,6 +410,36 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 인성_면접은_서류_그룹의_핵심가치를_보내고_가치_질문을_저장한다() throws Exception {
+        personalityBank(4);
+        long group = documents(member);
+        tx.executeWithoutResult(s -> {
+            var jd = em.createQuery("select d from Document d where d.documentGroup.id = :group and d.docType = :type",
+                    Document.class).setParameter("group", group).setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult();
+            em.persist(DocumentCompetency.builder().document(jd).name("고객 중심").description("고객에서 출발")
+                    .evidence("대용량 트래픽을 처리합니다").sortOrder(0)
+                    .kind(com.likelion.answerfit.document.entity.CompetencyKind.CORE_VALUE).build());
+        });
+
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,"
+                + "\"groupId\":\"" + group + "\"}");
+
+        JsonNode plan = CALLS.getFirst().body();
+        assertThat(plan.at("/coreValues").size()).isEqualTo(1);
+        assertThat(plan.at("/coreValues/0/name").asString()).isEqualTo("고객 중심");
+        var value = question(firstQuestion(id));
+        assertThat(value.getBankQuestionId()).isNull();
+        assertThat(value.getQuestionText()).contains("고객 중심");
+        call(get(INTERVIEWS + "/" + id), member).andExpect(jsonPath("$.data.questions.length()").value(3));
+
+        // 보내지 않은 가치의 질문은 받지 않는다. 그래서 개수가 모자라 실패한다.
+        REPLY.set(call -> rewrite(reply(call), "\"coreValueId\":999999"));
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"groupId\":\""
+                        + group + "\"}"), member).andExpect(status().isBadGateway());
+    }
+
+    @Test
     void 능력단위가_있는_인성_질문이_모자라면_만들지_않는다() throws Exception {
         jdbc.update("update questions set rubric_unit_id = null where major = 'PERSONALITY'");
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
@@ -605,7 +635,18 @@ class InterviewProgressIntegrationTest {
         if (call.path().endsWith("/personality/question-sets")) {
             var candidates = call.body().path("bankCandidates");
             StringBuilder questions = new StringBuilder();
-            for (int index = 0; index < call.body().path("questionCount").asInt(); index++) {
+            // 핵심가치를 보내면 AI 서버처럼 첫 질문을 정해 둔 틀의 가치 질문으로 만든다.
+            var value = call.body().path("coreValues").path(0);
+            int first = 0;
+            if (!value.isMissingNode()) {
+                questions.append("""
+                        {"order":1,"source":"GENERATED","bankQuestionId":null,"coreValueId":%d,
+                         "text":"우리 회사의 핵심가치인 '%s'를 실천한 경험을 말씀해 주세요.","hint":null,
+                         "targetUnitIds":["U4"],"targetCriteriaIds":["U4-C1"],"intent":"가치 정합"}"""
+                        .formatted(value.path("coreValueId").asLong(), value.path("name").asString()));
+                first = 1;
+            }
+            for (int index = first; index < call.body().path("questionCount").asInt(); index++) {
                 var candidate = candidates.get(candidates.size() - 1 - index);
                 if (index > 0) questions.append(',');
                 questions.append("""

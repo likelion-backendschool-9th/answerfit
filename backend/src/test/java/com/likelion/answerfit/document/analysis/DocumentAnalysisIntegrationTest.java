@@ -36,7 +36,7 @@ class DocumentAnalysisIntegrationTest {
         String path="/api/v1/document-groups/"+group+"/analysis";
         when(analyzer.configured()).thenReturn(true);
         when(analyzer.analyze(any())).thenThrow(new IllegalStateException("private document text"))
-            .thenReturn(new DocumentAnalysisPort.Result("Java 개발", List.of(new DocumentAnalysisPort.Competency("Java","개발","Java"))));
+            .thenReturn(new DocumentAnalysisPort.Result("Java 개발", List.of(new DocumentAnalysisPort.Competency("Java","개발","Java")), List.of()));
         mvc.perform(post(path)).andExpect(status().isUnauthorized());
         mvc.perform(post(path).with(jwt().jwt(t->t.subject(""+other)))).andExpect(status().isForbidden());
         mvc.perform(post(path).with(jwt().jwt(t->t.subject(""+owner)))).andExpect(status().isAccepted());

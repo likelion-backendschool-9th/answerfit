@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
@@ -24,6 +25,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCan
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.CoreValue;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
@@ -131,8 +133,18 @@ public class InterviewProgressPersistence implements InterviewStore {
                     .getResultList();
             return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
                     candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
-                            question.getContent(), question.getHint())).toList(), asked);
+                            question.getContent(), question.getHint())).toList(), asked, coreValues(setup.groupId()));
         });
+    }
+
+    /** 서류 그룹의 직무기술서에서 뽑은 핵심가치(#108). 그룹이 없으면 비어 있다 */
+    private List<CoreValue> coreValues(Long groupId) {
+        if (groupId == null) return List.of();
+        return em.createQuery("""
+                select c from DocumentCompetency c where c.document.documentGroup.id = :group
+                and c.document.deletedAt is null and c.kind = :kind order by c.document.id, c.sortOrder
+                """, DocumentCompetency.class).setParameter("group", groupId).setParameter("kind", CompetencyKind.CORE_VALUE)
+                .getResultList().stream().map(value -> new CoreValue(value.getId(), value.getName())).toList();
     }
 
     @Override
@@ -142,8 +154,11 @@ public class InterviewProgressPersistence implements InterviewStore {
             var session = start(memberId, setup, setup.groupId());
             short seq = 1;
             for (var planned : questions) {
-                var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
-                        planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
+                var question = planned.bankQuestionId() == null
+                        ? InterviewQuestion.createGenerated(session, InterviewType.PERSONALITY, seq++, planned.text(),
+                                planned.intent(), planned.hint(), null)
+                        : InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
+                                planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
                 question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
                 em.persist(question);
             }
