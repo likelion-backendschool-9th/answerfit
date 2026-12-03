@@ -8,6 +8,7 @@ import com.likelion.answerfit.interview.entity.SpeechVoice;
 import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.InterviewView;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.QuestionView;
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Section;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Setup;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
@@ -19,8 +20,6 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOut
 /** 외부 호출 중에는 트랜잭션을 열지 않는다. 메서드마다 짧은 트랜잭션이다. */
 public interface InterviewStore {
 
-    /** 문제은행에서 승인된 CS 질문을 무작위로 골라 면접을 만든다. */
-    long createCs(long memberId, Setup setup);
 
     /** 본인 서류 그룹의 분석된 서류와 직무역량 */
     QuestionSetInput experienceSource(long memberId, long groupId, Setup setup);
@@ -28,9 +27,14 @@ public interface InterviewStore {
     /** 능력단위가 지정된 승인 인성 질문과 이 회원이 전에 받은 인성 질문 */
     PersonalitySetInput personalitySource(long memberId, Setup setup);
 
-    long createPersonality(long memberId, Setup setup, List<PlannedQuestion> questions);
+    /**
+     * 회차와 섹션을 순서대로 만든다. 한도는 섹션 수와 관계없이 1회로 센다.
+     * CS 섹션은 문제은행에서 승인된 질문을 무작위로 고른다.
+     */
+    long create(long memberId, Setup setup, List<SectionPlan> sections);
 
-    long createExperience(long memberId, Setup setup, List<GeneratedQuestion> questions);
+    /** 섹션 하나의 질문. 인성은 planned, 경험은 generated만 쓰고 CS는 둘 다 비어 있다. */
+    record SectionPlan(Section section, List<PlannedQuestion> planned, List<GeneratedQuestion> generated) {}
 
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);

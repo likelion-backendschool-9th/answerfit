@@ -28,12 +28,15 @@ export type DocumentGroup = {
 
 export type DocumentFile = { id: string; name: string; kind: "pdf" | "link" | "text"; uploadedAt: string };
 
+/** 묶은 면접의 한 유형. count는 그 유형의 메인 질문 수(3~8) */
+export type InterviewSection = { type: InterviewType; count: number };
+
 export type InterviewSetup = {
   /** 고르기 전에는 null */
   company: CompanyType | null;
   mode: InterviewMode;
-  type: InterviewType;
-  count: number;
+  /** 진행 순서대로. 실전 모드에서만 3개까지 묶는다 */
+  sections: InterviewSection[];
   groupId: string | null;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD). 비우면 30일 뒤 */
   deleteAfter: string | null;
@@ -43,8 +46,10 @@ export type InterviewSetup = {
   speed: SpeechSpeed;
 };
 
-export type Question = { id: string; category: string; text: string; hint: string };
-export type Interview = { id: string; mode: InterviewMode; type: InterviewType; questions: Question[] };
+/** type은 질문이 속한 섹션의 유형. 없으면 면접의 type이다 */
+export type Question = { id: string; type?: InterviewType; category: string; text: string; hint: string };
+/** type은 첫 섹션의 유형이다 */
+export type Interview = { id: string; mode: InterviewMode; type: InterviewType; sections?: InterviewSection[]; questions: Question[] };
 
 export type AnswerInput = { interviewId: string; questionId: string; seconds: number };
 export type AnswerResult = { ok: true; followUp: Question | null } | { ok: false; error: string };

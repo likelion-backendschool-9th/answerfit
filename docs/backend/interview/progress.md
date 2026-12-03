@@ -18,10 +18,17 @@
 
 | 요청 | 본문 | 응답 |
 | --- | --- | --- |
-| `POST /api/v1/interviews` | `company`, `mode`, `type`, `count`, `groupId`, `deleteAfter` | 201 `{id}` |
-| `GET /api/v1/interviews/{id}` | | `{id, mode, type, questions: [{id, category, text, hint}]}` 진행 중일 때만 |
+| `POST /api/v1/interviews` | `company`, `mode`, `sections: [{type, count}]`(진행 순서), `groupId`, `deleteAfter`. `sections`가 없으면 `type`, `count` 하나로 만든다 | 201 `{id}` |
+| `GET /api/v1/interviews/{id}` | | `{id, mode, type, sections: [{type, count}], questions: [{id, type, category, text, hint}]}` 진행 중일 때만. `type`은 첫 섹션 |
 | `POST /api/v1/interviews/{id}/questions/{questionId}/answer` | `seconds`, `transcript`(선택) | `{followUp}` |
 | `POST /api/v1/interviews/{id}/finish` | | 200 |
+
+## 유형 묶기 (#144)
+
+- 실전 모드에서만 서로 다른 유형을 3개까지 묶는다. PT는 묶지 않는다. 섹션마다 질문은 3~8개다.
+- 섹션마다 질문을 차례로 만든 뒤(AI는 섹션 순서대로 부른다), 회차·섹션(`interview`)·질문을 한 트랜잭션에 저장한다. 질문 `seq`는 섹션을 이어서 매긴다.
+- 한 섹션이라도 만들지 못하면 회차를 만들지 않는다. 이용 한도는 묶어도 1회로 센다.
+- 서류 그룹은 경험·인성 섹션에만 저장하고 CS 섹션은 비운다.
 
 ## 범위 밖
 

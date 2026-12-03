@@ -28,17 +28,39 @@ public interface InterviewProgressUseCase {
     /** 면접 준비 화면에서 목소리를 미리 듣는 문장 */
     byte[] sampleSpeech(long memberId, SpeechVoice voice, SpeechRate rate);
 
-    /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
-    /** coreValues는 인성 면접에서 직접 입력한 회사 핵심가치다. 앞뒤 공백과 빈 값·중복을 뺀다. */
-    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter,
+    /**
+     * sections는 진행 순서대로다. 실전 모드에서만 유형을 3개까지 묶는다(#144).
+     * groupId는 경험·인성 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. voice·rate는 질문을 읽는 목소리와 속도다.
+     * coreValues는 인성 면접에서 직접 입력한 회사 핵심가치다. 앞뒤 공백과 빈 값·중복을 뺀다.
+     */
+    record Setup(CompanyType company, RunMode mode, List<Section> sections, Long groupId, LocalDate deleteAfter,
                  SpeechVoice voice, SpeechRate rate, List<String> coreValues) {
         public Setup {
+            sections = sections == null ? List.of() : List.copyOf(sections);
             coreValues = coreValues == null ? List.of() : coreValues.stream().filter(Objects::nonNull)
                     .map(String::strip).filter(value -> !value.isEmpty()).distinct().toList();
         }
+
+        /** 첫 섹션의 유형. 섹션 하나만 다루는 곳에서 쓴다. */
+        public InterviewType type() {
+            return sections.isEmpty() ? null : sections.getFirst().type();
+        }
+
+        public int count() {
+            return sections.isEmpty() ? 0 : sections.getFirst().count();
+        }
+
+        /** 섹션 하나만 담은 설정. 섹션마다 질문을 만들 때 쓴다. */
+        public Setup only(Section section) {
+            return new Setup(company, mode, List.of(section), groupId, deleteAfter, voice, rate, coreValues);
+        }
     }
 
-    record QuestionView(long id, String category, String text, String hint) {}
+    record Section(InterviewType type, int count) {}
 
-    record InterviewView(long id, RunMode mode, InterviewType type, List<QuestionView> questions) {}
+    /** type은 이 질문이 속한 섹션의 유형이다. */
+    record QuestionView(long id, InterviewType type, String category, String text, String hint) {}
+
+    /** type은 첫 섹션의 유형이다. */
+    record InterviewView(long id, RunMode mode, InterviewType type, List<Section> sections, List<QuestionView> questions) {}
 }

@@ -149,12 +149,47 @@ class InterviewProgressIntegrationTest {
                 "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
                 "{\"company\":\"private\",\"mode\":\"fast\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"experience\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"sections\":[{\"type\":\"cs\",\"count\":3},{\"type\":\"personality\",\"count\":3}],\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"sections\":[{\"type\":\"cs\",\"count\":3},{\"type\":\"cs\",\"count\":3}],\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"sections\":[{\"type\":\"cs\",\"count\":3},{\"type\":\"pt\",\"count\":3}],\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"sections\":[{\"type\":\"cs\",\"count\":3},{\"type\":\"personality\",\"count\":2}],\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"sections\":[{\"type\":\"cs\",\"count\":3},{\"type\":\"personality\",\"count\":3},{\"type\":\"experience\",\"count\":3},{\"type\":\"pt\",\"count\":3}],\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"sections\":[],\"deleteAfter\":\"" + KEEP + "\"}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\""
                         + LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(51) + "\"}")) {
             call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
                     .andExpect(status().isBadRequest());
         }
+    }
+
+    @Test
+    void 실전_모드는_유형을_순서대로_묶어_섹션마다_질문을_만들고_한도는_1회로_센다() throws Exception {
+        bank(4);
+        personalityBank(4);
+        long group = documents(member);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"groupId\":\"" + group + "\",\"sections\":["
+                + "{\"type\":\"experience\",\"count\":3},{\"type\":\"cs\",\"count\":4},{\"type\":\"personality\",\"count\":3}],"
+                + "\"deleteAfter\":\"" + KEEP + "\"}");
+
+        assertThat(CALLS).extracting(Call::path).containsExactly("/internal/v1/experience/question-sets",
+                "/internal/v1/personality/question-sets");
+        call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("experience"))
+                .andExpect(jsonPath("$.data.sections[0].type").value("experience"))
+                .andExpect(jsonPath("$.data.sections[1].type").value("cs"))
+                .andExpect(jsonPath("$.data.sections[1].count").value(4))
+                .andExpect(jsonPath("$.data.sections[2].type").value("personality"))
+                .andExpect(jsonPath("$.data.questions.length()").value(10))
+                .andExpect(jsonPath("$.data.questions[2].type").value("experience"))
+                .andExpect(jsonPath("$.data.questions[3].type").value("cs"))
+                .andExpect(jsonPath("$.data.questions[7].type").value("personality"));
+        assertThat(jdbc.queryForList("select interview_type from interview where session_id = ? order by section_order",
+                String.class, Long.parseLong(id))).containsExactly("EXPERIENCE", "CS", "PERSONALITY");
+        assertThat(jdbc.queryForList("select document_group_id from interview where session_id = ? order by section_order",
+                Long.class, Long.parseLong(id))).containsExactly(group, null, group);
+        assertThat(jdbc.queryForObject("select count(distinct session_id) from interview where users_id = ?", Long.class, member))
+                .isEqualTo(1);
     }
 
     @Test

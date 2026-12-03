@@ -4,7 +4,7 @@ import { KEEP_DAYS, todayInSeoul } from "@/features/interview/setup";
 import { addDays, defaultTitle, summarize, mainItems, type InterviewResult, type ResultState } from "@/features/interview/result";
 import type { InterviewRecord } from "@/features/interview/records";
 import { analysisAt } from "@/features/interview/analysis";
-import type { AnswerInput, Interview, InterviewSetup, Question, RecordType } from "@/features/interview/types";
+import type { AnswerInput, Interview, InterviewSection, InterviewSetup, InterviewType, Question, RecordType } from "@/features/interview/types";
 import { listDemoGroups } from "./documents";
 import { demoRecords, SAMPLE_ID } from "./records";
 import { buildItem, recordResult, sampleResult } from "./result";
@@ -19,7 +19,7 @@ type DemoQuestion = Question & { followUp?: string };
 const make = (prefix: string, rows: [category: string, text: string, hint: string, followUp?: string][]): DemoQuestion[] =>
   rows.map(([category, text, hint, followUp], i) => ({ id: `${prefix}-${i + 1}`, category, text, hint, followUp }));
 
-const QUESTIONS: Record<InterviewSetup["type"], DemoQuestion[]> = {
+const QUESTIONS: Record<InterviewType, DemoQuestion[]> = {
   experience: make("exp", [
     ["자기소개 · 지원 동기", "지원 직무에서 가장 자신 있는 역량을 실제 경험과 함께 말씀해 주세요.", "역량 한 가지를 먼저 말하고, 그 역량을 쓴 상황과 결과를 이어서 말해 보세요."],
     ["직무 역량 · 대용량 트래픽 처리", "트래픽이 갑자기 몰렸던 상황에서 서버 장애를 어떻게 해결했는지, 본인의 역할을 중심으로 설명해 주세요.", "병목 지점 파악, 캐시, 오토스케일링, 응답 시간 개선 수치 키워드를 활용하세요. 상황 → 내 역할 → 해결 방법 → 결과 순서로 말해 보세요. 결과는 숫자로 말하면 더 설득력 있어요.", "응답 시간 개선 결과를 숫자로 설명해 주세요."],
@@ -71,8 +71,10 @@ type Saved = {
   id: string;
   company: InterviewSetup["company"];
   mode: InterviewSetup["mode"];
-  type: InterviewSetup["type"];
+  /** 첫 섹션. 결과 화면은 아직 첫 섹션만 보여 준다(#144 두 번째 PR) */
+  type: InterviewType;
   count: number;
+  sections: InterviewSection[];
   groupId: string | null;
   deleteAfter: string | null;
   startedAt: string;
@@ -92,6 +94,7 @@ async function read(id: string): Promise<Saved | null> {
       mode: saved.mode === "real" ? "real" : "practice",
       type: saved.type,
       count: Number(saved.count) || 0,
+      sections: Array.isArray(saved.sections) ? saved.sections.filter(({ type }) => type in QUESTIONS) : [{ type: saved.type, count: Number(saved.count) || 0 }],
       groupId: saved.groupId ?? null,
       deleteAfter: saved.deleteAfter ?? null,
       startedAt: saved.startedAt ?? new Date().toISOString(),
@@ -108,17 +111,18 @@ async function write(saved: Saved) {
   (await cookies()).set(COOKIE, JSON.stringify(saved), { path: "/", sameSite: "lax", httpOnly: true });
 }
 
-export async function createDemoInterview({ company, mode, type, count, groupId, deleteAfter }: InterviewSetup) {
+export async function createDemoInterview({ company, mode, sections, groupId, deleteAfter }: InterviewSetup) {
   const id = `demo-${Date.now().toString(36)}`;
-  await write({ id, company, mode, type, count, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
+  const [{ type, count }] = sections;
+  await write({ id, company, mode, type, count, sections, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
   return id;
 }
 
 export async function findDemoInterview(id: string): Promise<Interview | null> {
   const saved = await read(id);
   if (!saved) return null;
-  const questions = QUESTIONS[saved.type].slice(0, saved.count).map(open);
-  return questions.length > 0 ? { id, mode: saved.mode, type: saved.type, questions } : null;
+  const questions = saved.sections.flatMap(({ type, count }) => QUESTIONS[type].slice(0, count).map((question) => ({ ...open(question), type })));
+  return questions.length > 0 ? { id, mode: saved.mode, type: saved.type, sections: saved.sections, questions } : null;
 }
 
 const followUpOf = ({ id, category, followUp }: DemoQuestion): Question | null =>
@@ -131,7 +135,7 @@ export async function analyzeDemoAnswer({ interviewId, questionId, seconds }: An
   // 다시 분석하면 앞의 답변을 바꾼다
   const answers = saved.answers.filter(([id]) => id !== questionId);
   await write({ ...saved, answers: [...answers, [questionId, seconds]] });
-  const question = QUESTIONS[saved.type].find(({ id }) => id === questionId);
+  const question = saved.sections.flatMap(({ type }) => QUESTIONS[type]).find(({ id }) => id === questionId);
   return question ? followUpOf(question) : null;
 }
 

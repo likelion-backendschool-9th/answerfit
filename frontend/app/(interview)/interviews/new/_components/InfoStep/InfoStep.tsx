@@ -2,7 +2,7 @@
 
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import type { IconName } from "@/components/ui/Icon/Icon";
-import { COMPANY_LABEL, COUNTS, KEEP_MAX_DAYS, needsDocuments, SPEED_LABEL, TYPE_LABEL, VOICE_LABEL } from "@/features/interview/setup";
+import { chooseMode, chooseType, COMPANY_LABEL, COUNTS, hasPersonality, KEEP_MAX_DAYS, MAX_SECTIONS, sectionsNeedDocuments, SPEED_LABEL, TYPE_LABEL, VOICE_LABEL } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup, InterviewType, SpeechSpeed, SpeechVoice } from "@/features/interview/types";
 import { CoreValueField } from "../CoreValueField/CoreValueField";
 import { DocumentSection } from "../DocumentSection/DocumentSection";
@@ -21,6 +21,11 @@ const TYPES: { type: InterviewType; icon: IconName; description: string }[] = [
 
 export function InfoStep({ setup, groups, today, onChange }: Props) {
   const set = (change: Partial<InterviewSetup>) => onChange({ ...setup, ...change });
+  const { sections } = setup;
+  const real = setup.mode === "real";
+  const bundled = sections.length > 1;
+  const order = (type: InterviewType) => sections.findIndex((section) => section.type === type) + 1;
+  const setCount = (type: InterviewType, count: number) => set({ sections: sections.map((section) => (section.type === type ? { ...section, count } : section)) });
   return (
     <>
       <Section title="기업 구분" description="어떤 기업의 면접을 준비하는지 골라 주세요.">
@@ -29,26 +34,50 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
           <ChoiceCard compact name="company" icon="building" title={COMPANY_LABEL.private} description="대기업 · 중견기업 · 스타트업" checked={setup.company === "private"} onSelect={() => set({ company: "private" })} />
         </div>
       </Section>
-      <Section title="면접 유형" description="어떤 면접을 연습할지 골라 주세요.">
-        <div className={styles.types} role="radiogroup" aria-label="면접 유형">
+      <Section
+        title="면접 유형"
+        description={real ? `실전 모드는 ${MAX_SECTIONS}개까지 골라 한 번에 볼 수 있어요. 누른 순서대로 진행해요(PT 제외).` : "어떤 면접을 연습할지 골라 주세요."}
+      >
+        <div className={styles.types} role={real ? "group" : "radiogroup"} aria-label="면접 유형">
           {TYPES.map(({ type, icon, description }) => (
-            <ChoiceCard compact key={type} name="type" icon={icon} title={TYPE_LABEL[type]} description={description} checked={setup.type === type} onSelect={() => set({ type })} />
+            <ChoiceCard
+              compact
+              multiple={real}
+              key={type}
+              name="type"
+              icon={icon}
+              title={bundled && order(type) > 0 ? `${order(type)}. ${TYPE_LABEL[type]}` : TYPE_LABEL[type]}
+              description={description}
+              checked={order(type) > 0}
+              onSelect={() => set({ sections: chooseType(setup, type) })}
+            />
           ))}
         </div>
       </Section>
       <Section title="진행 방식">
         <div className={styles.modes} role="radiogroup" aria-label="진행 방식">
-          <ChoiceCard compact name="mode" icon="bulb" title="연습 모드" description="시간 제한 없음 · 힌트 보기 · 꼬리 질문 직접 선택" checked={setup.mode === "practice"} onSelect={() => set({ mode: "practice" })} />
-          <ChoiceCard compact name="mode" icon="timer" title="실전 모드" description="답변당 1~2분 · 힌트 없음 · 꼬리 질문 자동 진행" checked={setup.mode === "real"} onSelect={() => set({ mode: "real" })} />
+          <ChoiceCard compact name="mode" icon="bulb" title="연습 모드" description="시간 제한 없음 · 힌트 보기 · 꼬리 질문 직접 선택" checked={setup.mode === "practice"} onSelect={() => set({ mode: "practice", sections: chooseMode(sections, "practice") })} />
+          <ChoiceCard compact name="mode" icon="timer" title="실전 모드" description="답변당 1~2분 · 힌트 없음 · 꼬리 질문 자동 진행" checked={setup.mode === "real"} onSelect={() => set({ mode: "real", sections: chooseMode(sections, "real") })} />
         </div>
       </Section>
-      <Section title="질문 수" description="3~8개 중에서 골라 주세요. 꼬리 질문은 개수에 포함되지 않아요.">
-        <div className={styles.counts} role="radiogroup" aria-label="질문 수">
-          {COUNTS.map((count) => (
-            <label key={count} className={styles.count}>
-              <input type="radio" name="count" className={styles.input} checked={setup.count === count} onChange={() => set({ count })} />
-              {count}
-            </label>
+      <Section title="질문 수" description={`${bundled ? "유형마다 " : ""}3~8개 중에서 골라 주세요. 꼬리 질문은 개수에 포함되지 않아요.`}>
+        <div className={styles.countRows}>
+          {sections.map(({ type, count: chosen }, index) => (
+            <div key={type} className={styles.countRow}>
+              {bundled && (
+                <span className={styles.countLabel}>
+                  {index + 1}. {TYPE_LABEL[type]}
+                </span>
+              )}
+              <div className={styles.counts} role="radiogroup" aria-label={bundled ? `${TYPE_LABEL[type]} 질문 수` : "질문 수"}>
+                {COUNTS.map((count) => (
+                  <label key={count} className={styles.count}>
+                    <input type="radio" name={`count-${type}`} className={styles.input} checked={chosen === count} onChange={() => setCount(type, count)} />
+                    {count}
+                  </label>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </Section>
@@ -75,8 +104,8 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
       <Section title="영상 보관 기간" description={`이날이 지나면 녹화 영상이 삭제돼요. 실제 면접 기간으로 선택하세요. 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`}>
         <KeepDateField value={setup.deleteAfter} today={today} onChange={(deleteAfter) => set({ deleteAfter })} />
       </Section>
-      {needsDocuments(setup.type) && <DocumentSection setup={setup} groups={groups} today={today} onChange={set} />}
-      {setup.type === "personality" && (
+      {sectionsNeedDocuments(sections) && <DocumentSection setup={setup} groups={groups} today={today} onChange={set} />}
+      {hasPersonality(sections) && (
         <Section title="회사 핵심가치 (선택)" description="지원하는 회사의 인재상이나 핵심가치를 적으면 가치 질문과 컬처핏 평가에 활용해요. 직접 입력하거나 서류에서 추출한 핵심가치가 없으면 컬처핏은 평가하지 않아요.">
           <CoreValueField values={setup.coreValues} onChange={(coreValues) => set({ coreValues })} />
         </Section>

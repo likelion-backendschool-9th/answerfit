@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, initRoom, REAL_LIMIT_SECONDS, roomReducer, type RoomEvent, type RoomState } from "@/features/interview/room";
+import { clock, initRoom, REAL_LIMIT_SECONDS, roomReducer, sectionOf, type RoomEvent, type RoomState } from "@/features/interview/room";
 import type { InterviewMode, Question } from "@/features/interview/types";
 
 const q = (id: string): Question => ({ id, category: "", text: id, hint: "" });
@@ -73,4 +73,12 @@ it("시간 표시", () => {
   expect(clock(0)).toBe("00:00");
   expect(clock(768)).toBe("12:48");
   expect(clock(3661)).toBe("61:01");
+});
+
+it("묶은 면접은 유형이 바뀌는 곳에서 섹션을 나눈다", () => {
+  const typed = (id: string, type: "cs" | "personality") => ({ ...q(id), type });
+  const room = initRoom({ id: "i", mode: "real", type: "cs", questions: [typed("1", "cs"), typed("2", "cs"), typed("3", "personality")] });
+  expect(sectionOf({ ...room, index: 1 })).toEqual({ number: 1, total: 2, type: "cs", start: 0, size: 2 });
+  expect(sectionOf({ ...room, index: 2 })).toEqual({ number: 2, total: 2, type: "personality", start: 2, size: 1 });
+  expect(sectionOf(start())).toEqual({ number: 1, total: 1, type: "cs", start: 0, size: 2 });
 });

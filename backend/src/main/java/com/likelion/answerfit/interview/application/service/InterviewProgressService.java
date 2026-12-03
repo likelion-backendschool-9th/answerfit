@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -17,10 +19,13 @@ import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.interview.entity.SpeechVoice;
 import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase;
+import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Section;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailure;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
+import com.likelion.answerfit.interview.application.port.out.InterviewStore.SectionPlan;
 import com.likelion.answerfit.interview.entity.InterviewType;
+import com.likelion.answerfit.interview.entity.RunMode;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
 import com.likelion.answerfit.user.application.port.in.UsageUseCase;
@@ -37,6 +42,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private static final int MAX_TRANSCRIPT_LENGTH = 10_000;
     // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
     private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
+    private static final int MAX_SECTIONS = 3;
     /** 가치 질문이 질문 수(3~8개)를 다 차지하지 않을 만큼 받는다. */
     private static final int MAX_CORE_VALUES = 5;
     private static final int MAX_CORE_VALUE_LENGTH = 30;
@@ -68,18 +74,25 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         checkMember(memberId);
         validate(setup);
         requireRemaining(memberId);
-        if (setup.type() == InterviewType.CS) return store.createCs(memberId, setup);
         InterviewAi client = ai.get();
-        if (client == null) {
+        if (client == null && setup.sections().stream().anyMatch(section -> section.type() != InterviewType.CS)) {
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "면접 질문 생성이 아직 설정되지 않았어요.");
         }
         try {
-            if (setup.type() == InterviewType.PERSONALITY) {
-                var planned = client.planPersonalityQuestions(store.personalitySource(memberId, setup));
-                return store.createPersonality(memberId, setup, planned);
+            // shortcut: 섹션마다 AI를 차례로 부른다. 묶은 면접 준비가 느리면 섹션을 동시에 만든다.
+            List<SectionPlan> plans = new ArrayList<>();
+            for (var section : setup.sections()) {
+                var part = setup.only(section);
+                plans.add(switch (section.type()) {
+                    case CS -> new SectionPlan(section, List.of(), List.of());
+                    case PERSONALITY -> new SectionPlan(section,
+                            client.planPersonalityQuestions(store.personalitySource(memberId, part)), List.of());
+                    case EXPERIENCE -> new SectionPlan(section, List.of(),
+                            client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), part)));
+                    case PT -> throw invalid("PT 면접은 아직 준비 중이에요.");
+                });
             }
-            var questions = client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), setup));
-            return store.createExperience(memberId, setup, questions);
+            return store.create(memberId, setup, plans);
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
         }
@@ -95,14 +108,23 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     }
 
     private void validate(Setup setup) {
-        if (setup.company() == null || setup.mode() == null || setup.type() == null) {
+        var sections = setup.sections();
+        if (setup.company() == null || setup.mode() == null || sections.isEmpty()
+                || sections.stream().anyMatch(section -> section.type() == null)) {
             throw invalid("기업 구분, 면접 유형, 진행 방식을 골라 주세요.");
         }
+        if (sections.size() > MAX_SECTIONS) throw invalid("면접 유형은 " + MAX_SECTIONS + "개까지 묶을 수 있어요.");
+        if (sections.size() > 1 && setup.mode() != RunMode.REAL) throw invalid("유형 묶기는 실전 모드에서만 할 수 있어요.");
+        if (sections.stream().map(Section::type).distinct().count() != sections.size()) throw invalid("같은 유형은 한 번만 고를 수 있어요.");
         // 공기업은 경험면접만 공기업 기준으로 평가하고, CS·인성은 사기업 기준을 쓴다(AI 서버가 정한다).
-        if (setup.type() == InterviewType.PT) throw invalid("PT 면접은 아직 준비 중이에요.");
-        if (setup.count() < 3 || setup.count() > 8) throw invalid("질문 수는 3~8개로 골라 주세요.");
-        if (setup.type() == InterviewType.EXPERIENCE && setup.groupId() == null) throw invalid("서류 그룹을 골라 주세요.");
-        if (!setup.coreValues().isEmpty() && setup.type() != InterviewType.PERSONALITY) {
+        if (sections.stream().anyMatch(section -> section.type() == InterviewType.PT)) throw invalid("PT 면접은 아직 준비 중이에요.");
+        if (sections.stream().anyMatch(section -> section.count() < 3 || section.count() > 8)) {
+            throw invalid("질문 수는 유형마다 3~8개로 골라 주세요.");
+        }
+        if (sections.stream().anyMatch(section -> section.type() == InterviewType.EXPERIENCE) && setup.groupId() == null) {
+            throw invalid("서류 그룹을 골라 주세요.");
+        }
+        if (!setup.coreValues().isEmpty() && sections.stream().noneMatch(section -> section.type() == InterviewType.PERSONALITY)) {
             throw invalid("핵심가치는 인성 면접에서만 입력할 수 있어요.");
         }
         if (setup.coreValues().size() > MAX_CORE_VALUES || setup.coreValues().stream().anyMatch(value -> value.length() > MAX_CORE_VALUE_LENGTH)) {
