@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -29,6 +30,8 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
+import com.likelion.answerfit.interview.entity.SpeechRate;
+import com.likelion.answerfit.interview.entity.SpeechVoice;
 
 import lombok.RequiredArgsConstructor;
 
@@ -43,9 +46,9 @@ public class InterviewProgressController {
     private final InterviewProgressUseCase interviews;
 
     /** 값은 프론트 형식(소문자)이다. */
-    /** sections가 없으면 type·count 하나로 만든다. */
+    /** sections가 없으면 type·count 하나로 만든다. voice(male·female)와 speed(slow·normal·fast)는 비우면 남성·보통이다. */
     public record SetupRequest(String company, String mode, String type, Integer count, List<SectionRequest> sections,
-                               String groupId, LocalDate deleteAfter) {}
+                               String groupId, LocalDate deleteAfter, String voice, String speed) {}
 
     public record SectionRequest(String type, Integer count) {}
 
@@ -74,7 +77,8 @@ public class InterviewProgressController {
         var setup = new Setup(parse(CompanyType.class, request.company()), parse(RunMode.class, request.mode()),
                 sections.stream().map(section -> new Section(parse(InterviewType.class, section == null ? null : section.type()),
                         section == null || section.count() == null ? 0 : section.count())).toList(),
-                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter());
+                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter(),
+                voice(request.voice()), rate(request.speed()));
         return ApiResponse.ok(new Created(String.valueOf(interviews.create(member(jwt), setup))));
     }
 
@@ -102,8 +106,17 @@ public class InterviewProgressController {
     }
 
     @GetMapping("/speech-sample")
-    public ResponseEntity<byte[]> sampleSpeech(@AuthenticationPrincipal Jwt jwt) {
-        return audio(interviews.sampleSpeech(member(jwt)));
+    public ResponseEntity<byte[]> sampleSpeech(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String voice, @RequestParam(required = false) String speed) {
+        return audio(interviews.sampleSpeech(member(jwt), voice(voice), rate(speed)));
+    }
+
+    private static SpeechVoice voice(String value) {
+        return value == null ? SpeechVoice.MALE : parse(SpeechVoice.class, value);
+    }
+
+    private static SpeechRate rate(String value) {
+        return value == null ? SpeechRate.NORMAL : parse(SpeechRate.class, value);
     }
 
     private static ResponseEntity<byte[]> audio(byte[] audio) {

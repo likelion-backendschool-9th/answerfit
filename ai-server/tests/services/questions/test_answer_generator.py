@@ -15,7 +15,7 @@ from app.main import create_app
 from app.prompts.questions import question_answer_schema
 from app.services.llm_runner import LLMRunner
 from app.services.questions.answer_generator import QuestionAnswerGenerator, clean_keywords
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 GENERATION_ID = "5f0c7b52-8a1e-4a52-9a0c-2f5f7c3a1b11"
 ANSWER = "인덱스는 정렬된 B+Tree로 조회 범위를 좁힙니다.\n\n- 쓰기는 느려집니다."
@@ -30,7 +30,7 @@ def make_llm(*outputs: dict[str, Any]) -> FakeLLMClient:
 
 
 def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, timeout_s: float = 28, **change: Any) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
     app.state.question_answer_generator = QuestionAnswerGenerator(runner, timeout_s)
     body = {

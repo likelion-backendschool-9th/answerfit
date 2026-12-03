@@ -18,7 +18,17 @@ from app.clients.embedding_client import EmbeddingClient
 from app.clients.llm.factory import build_clients
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
-from app.core.providers import EMBEDDING, TASK_MODELS, EmbeddingSpec, LLMTask, ModelSpec, api_key, validate_providers
+from app.core.providers import (
+    EMBEDDING,
+    PROVIDER_MODELS,
+    EmbeddingSpec,
+    LLMProvider,
+    LLMTask,
+    ModelSpec,
+    api_key,
+    start_provider,
+    validate_providers,
+)
 from app.core.settings import Settings, load_settings
 from app.rubrics.loader import DATA_DIR, load_bundles
 from app.rubrics.registry import RubricRegistry
@@ -27,21 +37,22 @@ from app.services.llm_runner import LLMRunner
 
 def create_app(
     settings: Settings | None = None,
-    task_models: Mapping[LLMTask, ModelSpec] = TASK_MODELS,
+    provider_models: Mapping[LLMProvider, Mapping[LLMTask, ModelSpec]] = PROVIDER_MODELS,
     embedding: EmbeddingSpec = EMBEDDING,
     rubric_dir: Path = DATA_DIR,
 ) -> FastAPI:
     configure_logging()
     settings = settings or load_settings()
-    validate_providers(settings, task_models, embedding)
+    validate_providers(settings, provider_models, embedding)
+    provider = start_provider(settings, provider_models)
     rubrics = RubricRegistry(load_bundles(rubric_dir))
-    clients = build_clients(settings, task_models)
+    clients = build_clients(settings, provider_models)
     http_client = httpx2.AsyncClient(timeout=None)
     embedding_key = api_key(settings, embedding.provider).get_secret_value()
     embedding_client = EmbeddingClient(embedding_key, embedding.model, settings.embedding_timeout_s)
     deps = Deps(
         settings=settings,
-        llm_runner=LLMRunner(clients, task_models, settings.llm_max_concurrency),
+        llm_runner=LLMRunner(clients, provider_models[provider], settings.llm_max_concurrency),
         rubrics=rubrics,
         http_client=http_client,
         embedding=embedding,
@@ -61,6 +72,9 @@ def create_app(
     app.state.rubrics = rubrics
     # 라우터가 직접 쓰는 곳(#107 서류 분석)이 있어 앱 상태에도 둔다.
     app.state.llm_runner = deps.llm_runner
+    # 관리자가 고른 제공자로 바꿀 때 쓴다(llm_status.py).
+    app.state.provider_models = provider_models
+    app.state.llm_provider = provider
     for module in v1.api_modules():
         module.install(app, deps)
     register_error_handlers(app)

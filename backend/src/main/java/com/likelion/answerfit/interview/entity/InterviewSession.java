@@ -86,8 +86,18 @@ public class InterviewSession {
     @Column(name = "interview_date")
     private LocalDate interviewDate;
 
+    // 고르기 전에 만든 회차는 NULL이고 남성·보통으로 읽는다.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "speech_voice", length = 10)
+    private SpeechVoice speechVoice;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "speech_rate", length = 10)
+    private SpeechRate speechRate;
+
     @Builder
-    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate) {
+    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate,
+                             SpeechVoice speechVoice, SpeechRate speechRate) {
         Assert.notNull(runMode, "진행 모드는 필수입니다.");
         Assert.notNull(companyType, "기업 유형은 필수입니다.");
         this.startedAt = Instant.now();
@@ -97,6 +107,16 @@ public class InterviewSession {
         this.status = SessionStatus.IN_PROGRESS;
         this.interviewDate = interviewDate;
         this.videoExpiresAt = calculateVideoExpiresAt(interviewDate);
+        this.speechVoice = speechVoice;
+        this.speechRate = speechRate;
+    }
+
+    public SpeechVoice getSpeechVoice() {
+        return speechVoice == null ? SpeechVoice.MALE : speechVoice;
+    }
+
+    public SpeechRate getSpeechRate() {
+        return speechRate == null ? SpeechRate.NORMAL : speechRate;
     }
 
     public void changeTitle(String title) {
@@ -159,7 +179,7 @@ public class InterviewSession {
     }
 
     // 실제 면접일 다음 날 0시(KST)
-    // shortcut: 면접일이 없으면 NULL(보관 기간 미정). 기본 보관 기간이 정해지면 여기서 채운다.
+    // 면접 생성 API가 보관 날짜를 받아야 만들므로 NULL은 그 전에 만든 회차뿐이다. 그런 회차는 영상 업로드 때 기본 기한을 쓴다.
     private static Instant calculateVideoExpiresAt(LocalDate interviewDate) {
         if (interviewDate == null) {
             return null;

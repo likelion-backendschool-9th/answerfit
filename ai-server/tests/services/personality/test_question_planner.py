@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 UNITS = ("U1", "U2", "U3", "U4")
@@ -31,7 +31,7 @@ def post(token: str = INTERNAL_TOKEN, **change: Any) -> httpx2.Response:
         "excludedBankQuestionIds": [],
         **change,
     }
-    client = TestClient(create_app(make_settings(), TASK_MODELS, EMBEDDING))
+    client = TestClient(create_app(make_settings(), PROVIDER_MODELS, EMBEDDING))
     return client.post("/internal/v1/personality/question-sets", json=body, headers={"X-Internal-Token": token})
 
 

@@ -3,6 +3,9 @@ export type InterviewMode = "practice" | "real";
 /** public은 공기업, private는 사기업 */
 export type CompanyType = "public" | "private";
 export type InterviewType = "experience" | "cs" | "personality" | "pt";
+/** 질문을 읽는 면접관 목소리와 속도 */
+export type SpeechVoice = "male" | "female";
+export type SpeechSpeed = "slow" | "normal" | "fast";
 /** 기록에 남는 유형 */
 export type RecordType = InterviewType;
 
@@ -37,6 +40,8 @@ export type InterviewSetup = {
   groupId: string | null;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD). 비우면 30일 뒤 */
   deleteAfter: string | null;
+  voice: SpeechVoice;
+  speed: SpeechSpeed;
 };
 
 /** type은 질문이 속한 섹션의 유형. 없으면 면접의 type이다 */
