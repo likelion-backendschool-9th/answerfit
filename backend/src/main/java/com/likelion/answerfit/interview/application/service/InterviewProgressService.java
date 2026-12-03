@@ -20,6 +20,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -39,15 +40,17 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final InterviewStore store;
     private final Supplier<InterviewAi> ai;
     private final MemberUseCase members;
+    private final UsageUseCase usages;
     private final BlobStoragePort files;
     private final String voice;
     private final Clock clock;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
-            BlobStoragePort files, String voice, Clock clock) {
+            UsageUseCase usages, BlobStoragePort files, String voice, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
+        this.usages = usages;
         this.files = files;
         this.voice = voice;
         this.clock = clock;
@@ -57,6 +60,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     public long create(long memberId, Setup setup) {
         checkMember(memberId);
         validate(setup);
+        requireRemaining(memberId);
         if (setup.type() == InterviewType.CS) return store.createCs(memberId, setup);
         InterviewAi client = ai.get();
         if (client == null) {
@@ -64,13 +68,22 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
         try {
             if (setup.type() == InterviewType.PERSONALITY) {
-                var source = store.personalitySource(memberId, setup);
-                return store.createPersonality(memberId, setup, client.planPersonalityQuestions(source));
+                var planned = client.planPersonalityQuestions(store.personalitySource(memberId, setup));
+                return store.createPersonality(memberId, setup, planned);
             }
-            var source = store.experienceSource(memberId, setup.groupId(), setup);
-            return store.createExperience(memberId, setup, client.generateExperienceQuestions(source));
+            var questions = client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), setup));
+            return store.createExperience(memberId, setup, questions);
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+        }
+    }
+
+    /** 계정당 면접 한도(#124). 시작하면 음성·AI 비용이 들어 화면뿐 아니라 여기서도 막는다. */
+    private void requireRemaining(long memberId) {
+        var usage = usages.getUsage(memberId);
+        if (usage.exhausted()) {
+            throw new CustomException(ErrorCode.INTERVIEW_LIMIT_REACHED,
+                    "볼 수 있는 면접을 모두 봤어요(계정당 %d회). 더 보려면 관리자에게 문의해 주세요.".formatted(usage.interviewLimit()));
         }
     }
 
