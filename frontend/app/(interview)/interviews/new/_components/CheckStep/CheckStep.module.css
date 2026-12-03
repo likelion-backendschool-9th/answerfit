@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20rem;
   /* 카메라가 켜지기 전후로 높이가 바뀌지 않게 PC에서는 넉넉한 높이로 고정한다 */
-  grid-auto-rows: 36rem;
+  grid-auto-rows: 44rem;
   align-items: stretch;
   gap: var(--space-5);
 }
