@@ -386,6 +386,36 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 인성_면접은_직접_입력한_핵심가치를_정리해_회차에_저장하고_질문_생성에_보낸다() throws Exception {
+        personalityBank(4);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,"
+                + "\"coreValues\":[\" 고객 중심 \",\"도전\",\"도전\",\"\"]}");
+
+        JsonNode plan = CALLS.getFirst().body();
+        assertThat(plan.at("/coreValues").size()).isEqualTo(2);
+        assertThat(plan.at("/coreValues/0/name").asString()).isEqualTo("고객 중심");
+        assertThat(plan.at("/coreValues/0/coreValueId").isMissingNode()).isTrue();
+        assertThat(plan.at("/coreValues/1/name").asString()).isEqualTo("도전");
+        List<String> saved = tx.execute(s -> em.find(InterviewSession.class, Long.parseLong(id)).getCoreValues());
+        assertThat(saved).containsExactly("고객 중심", "도전");
+    }
+
+    @Test
+    void 핵심가치는_인성_면접에서_5개까지_각_30자_이내만_받는다() throws Exception {
+        personalityBank(4);
+        String six = "[\"가\",\"나\",\"다\",\"라\",\"마\",\"바\"]";
+        String tooLong = "[\"" + "가".repeat(31) + "\"]";
+        for (String body : List.of(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"coreValues\":" + six + "}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"coreValues\":" + tooLong + "}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"coreValues\":[\"도전\"]}")) {
+            call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(CALLS).isEmpty();
+    }
+
+    @Test
     void 인성_질문은_보낸_후보만_받고_문장은_문제은행_값을_쓴다() throws Exception {
         personalityBank(4);
         String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";

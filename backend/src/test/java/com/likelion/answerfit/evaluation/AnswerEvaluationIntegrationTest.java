@@ -135,6 +135,18 @@ class AnswerEvaluationIntegrationTest {
     }
 
     @Test
+    void 인성_스레드는_회차에_저장한_핵심가치로_판정한다() {
+        seed(InterviewType.PERSONALITY, true, List.of("고객 중심", "도전"));
+
+        drain();
+
+        Call thread = CALLS.getFirst();
+        assertThat(thread.path()).isEqualTo("/internal/v1/personality/thread-evaluations");
+        assertThat(thread.body().at("/coreValues/0").asString()).isEqualTo("고객 중심");
+        assertThat(thread.body().at("/coreValues/1").asString()).isEqualTo("도전");
+    }
+
+    @Test
     void 평가_불가는_점수를_비워_두고_0점으로_바꾸지_않는다() {
         REPLY.set(call -> call.path().endsWith("/section-scores")
                 ? new Reply(200, "{\"status\":\"NOT_ASSESSABLE\",\"sectionTotal\":null,\"avgAnswerScore\":null}")
@@ -296,12 +308,17 @@ class AnswerEvaluationIntegrationTest {
     record Ids(long session, long main, long followUp) {}
 
     private Ids experience(boolean answered) {
+        return seed(InterviewType.EXPERIENCE, answered, List.of());
+    }
+
+    private Ids seed(InterviewType type, boolean answered, List<String> coreValues) {
         return tx.execute(s -> {
-            var session = InterviewSession.builder().runMode(RunMode.PRACTICE).companyType(CompanyType.PRIVATE).build();
+            var session = InterviewSession.builder().runMode(RunMode.PRACTICE).companyType(CompanyType.PRIVATE)
+                    .coreValues(coreValues).build();
             em.persist(session);
             em.persist(Interview.builder().session(session).usersId(member).sectionOrder((short) 1)
-                    .interviewType(InterviewType.EXPERIENCE).questionCount((short) 3).documentGroupId(999L).build());
-            var main = InterviewQuestion.createGenerated(session, InterviewType.EXPERIENCE, (short) 1,
+                    .interviewType(type).questionCount((short) 3).documentGroupId(999L).build());
+            var main = InterviewQuestion.createGenerated(session, type, (short) 1,
                     "주문 조회가 느려진 원인을 어떻게 찾으셨나요?", "원인 검증", null, null);
             var followUp = InterviewQuestion.createFollowUp(main, (short) 2, "재발을 막으려고 한 일이 있나요?", null, null);
             if (answered) {
