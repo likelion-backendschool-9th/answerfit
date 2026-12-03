@@ -71,8 +71,7 @@ async def test_silence_is_empty_text(body: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     "response",
     [
-        httpx2.Response(400, text="원문"),
-        httpx2.Response(401),
+        httpx2.Response(408),
         httpx2.Response(429),
         httpx2.Response(503),
         httpx2.Response(200, text="not json"),
@@ -86,6 +85,17 @@ async def test_failures(response: httpx2.Response) -> None:
         await transcribe(lambda _: response)
     assert caught.value.code is ErrorCode.STT_FAILED
     assert "원문" not in caught.value.message
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 413])
+async def test_rejected_is_not_retryable(status: int, caplog: pytest.LogCaptureFixture) -> None:
+    """키 오류나 읽을 수 없는 녹음은 다시 보내도 같아서 STT_REJECTED(422)로 알린다."""
+    body = {"error": {"message": "원문", "type": "invalid_request_error"}}
+    with caplog.at_level("WARNING"), pytest.raises(AppError) as caught:
+        await transcribe(lambda _: httpx2.Response(status, json=body))
+    assert caught.value.code is ErrorCode.STT_REJECTED
+    assert f"status={status}" in caplog.text and "type=invalid_request_error" in caplog.text
+    assert "원문" not in caplog.text and "원문" not in caught.value.message
 
 
 async def test_connection_error() -> None:
