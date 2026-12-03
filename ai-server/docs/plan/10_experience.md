@@ -102,7 +102,7 @@
       "hint": "문제를 처음 알아챈 지표, 원인을 확인한 방법, 개선 효과를 순서대로 말해 보세요."
     }
   ],
-  "warnings": ["DOCUMENT_TRUNCATED:13"],
+  "warnings": ["DOCUMENT_EXCERPTED:13"],
   "attempts": 1,
   "llm": { "...": "..." }
 }
@@ -116,10 +116,18 @@ Spring 저장: `interview_questions(source=GENERATED, question_text=text, intent
 3. 지원 직무 맥락: `task.instruction`, `task.background`
 4. 능력단위 정의 + 준거 (`UNIT_CRITERIA_BLOCK`, 전 단위) — 질문마다 목표를 고르게 하기 위함
 5. 직무역량 목록(ID와 함께)
-6. 서류: `<document id="11" type="COVER_LETTER">…</document>` (문서당 최대 15,000자, 넘으면 앞부분만 넣고 `warnings`에 기록 — `# shortcut: 긴 서류 잘림, RAG(P2)에서 해결`)
+6. 서류: `<document id="11" type="COVER_LETTER">…</document>` (문서당 최대 15,000자. 넘으면 발췌해 넣고 `warnings`에 `DOCUMENT_EXCERPTED:{id}`를 기록한다 — 3-2-1)
 7. 등록 경험: `<experience id="7">…</experience>`
 8. 질문 규칙: `experience.json _question_rules`의 `claim_routing, past_behavior_first, evidence, diversity, coverage, fallback, forbidden, hint` 문장 전부 + `QUESTION_COMMON_RULES`
 9. 출력 지시: **`questionCount + 2`개 후보**를 만들게 한다(검증 탈락 대비, 재생성 호출을 줄이기 위함). TTS로 읽으므로 두 문장 이내, 100자 내외.
+
+### 3-2-1. 긴 서류 발췌 (#139, `services/experience/document_excerpts.py`)
+- 15,000자(`EXP_DOCUMENT_MAX_CHARS`) 이하 서류는 그대로 넣는다. 넘는 서류만 발췌한다.
+- 조각: 빈 줄로 나눈 문단을 1,000자 안팎으로 묶는다. 긴 문단은 문장에서, 긴 문장은 1,000자에서 자른다.
+- 검색: 직무역량(이름·설명·공고 원문)과 등록 경험 제목을 검색어로, 조각마다 가장 가까운 검색어와의 코사인 유사도를 점수로 쓴다. 점수 순으로 한도까지 채운 뒤 원래 순서로 되돌리고, 빠진 곳은 `…` 줄로 잇는다.
+- 검색어가 없거나 임베딩이 실패하면 서류 전체에서 같은 간격으로 고른다. 질문 생성은 멈추지 않는다.
+- 조각과 벡터는 저장하지 않고 요청마다 만든다(이 서버는 DB에 연결하지 않는다). 같은 서류로 다시 연습하면 다시 임베딩한다.
+- 근거 인용(`source_quote`) 검사는 발췌문이 아니라 서류 원문 전체로 한다.
 
 ### 3-3. 스키마 (`exp_question_candidates`)
 ```
