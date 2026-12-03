@@ -3,6 +3,7 @@
 BEGIN;
 \i /answerfit/sql/production-baseline.sql
 \i /answerfit/sql/local-signup-postgresql.sql
+\i /answerfit/sql/interview-limit-postgresql-draft.sql
 \i /answerfit/sql/answer-evaluation-postgresql.sql
 \i /answerfit/sql/personality-rubric-unit-postgresql.sql
 COMMIT;
