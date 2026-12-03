@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { StepBar } from "@/components/ui/StepBar/StepBar";
 import { startInterviewAction } from "@/features/interview/actions";
-import { sectionsNeedDocuments, setupError } from "@/features/interview/setup";
+import { hasPersonality, sectionsNeedDocuments, setupError } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup as Setup } from "@/features/interview/types";
 import type { Usage } from "@/features/member/types";
 import { CheckStep } from "../CheckStep/CheckStep";
@@ -34,7 +34,7 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
   const effective: Setup = {
     ...setup,
     groupId: sectionsNeedDocuments(setup.sections) ? setup.groupId : null,
-    coreValues: setup.sections.some(({ type }) => type === "personality") ? setup.coreValues : [],
+    coreValues: hasPersonality(setup.sections) ? setup.coreValues : [],
   };
 
   function goNext() {

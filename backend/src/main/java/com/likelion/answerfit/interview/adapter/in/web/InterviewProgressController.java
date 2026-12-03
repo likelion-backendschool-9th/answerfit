@@ -46,7 +46,10 @@ public class InterviewProgressController {
     private final InterviewProgressUseCase interviews;
 
     /** 값은 프론트 형식(소문자)이다. */
-    /** sections가 없으면 type·count 하나로 만든다. */
+    /**
+     * sections가 없으면 type·count 하나로 만든다. voice(male·female)와 speed(slow·normal·fast)는 비우면 남성·보통이다.
+     * coreValues는 인성 면접에서 직접 입력한 회사 핵심가치다.
+     */
     public record SetupRequest(String company, String mode, String type, Integer count, List<SectionRequest> sections,
                                String groupId, LocalDate deleteAfter, String voice, String speed, List<String> coreValues) {}
 
@@ -77,7 +80,8 @@ public class InterviewProgressController {
         var setup = new Setup(parse(CompanyType.class, request.company()), parse(RunMode.class, request.mode()),
                 sections.stream().map(section -> new Section(parse(InterviewType.class, section == null ? null : section.type()),
                         section == null || section.count() == null ? 0 : section.count())).toList(),
-                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter(), voice(request.voice()), rate(request.speed()), request.coreValues());
+                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter(),
+                voice(request.voice()), rate(request.speed()), request.coreValues());
         return ApiResponse.ok(new Created(String.valueOf(interviews.create(member(jwt), setup))));
     }
 

@@ -192,8 +192,8 @@ public class InterviewProgressPersistence implements InterviewStore {
             // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다. 묶어도 1회로 센다.
             usages.requireRemainingForUpdate(memberId);
             var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                    .interviewDate(setup.deleteAfter()).coreValues(setup.coreValues())
-                    .speechVoice(setup.voice()).speechRate(setup.rate()).build();
+                    .interviewDate(setup.deleteAfter()).coreValues(setup.coreValues()).speechVoice(setup.voice())
+                    .speechRate(setup.rate()).build();
             em.persist(session);
             short order = 1;
             short seq = 1;
@@ -233,6 +233,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             }
             case PERSONALITY -> {
                 for (var planned : plan.planned()) {
+                    // 문제은행 ID가 없으면 AI가 핵심가치로 만든 질문이다.
                     var question = planned.bankQuestionId() == null
                             ? InterviewQuestion.createGenerated(session, InterviewType.PERSONALITY, seq++, planned.text(),
                                     planned.intent(), planned.hint(), null)

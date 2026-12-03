@@ -23,6 +23,8 @@ export const keepDateOf = (interviewDate: string | null, today: string) =>
 /** 자소서·직무기술서로 질문을 만드는 유형 */
 export const needsDocuments = (type: InterviewType) => type === "experience" || type === "personality";
 export const sectionsNeedDocuments = (sections: InterviewSection[]) => sections.some(({ type }) => needsDocuments(type));
+/** 핵심가치는 인성 면접에서만 쓴다 */
+export const hasPersonality = (sections: InterviewSection[]) => sections.some(({ type }) => type === "personality");
 
 /** 실전 모드에서 묶을 수 있는 유형 수 */
 export const MAX_SECTIONS = 3;
@@ -69,7 +71,7 @@ export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today
     if (sections.some(({ type }) => type === "pt")) return "PT 면접은 다른 유형과 묶을 수 없어요.";
   }
   if (sections.some(({ count }) => !COUNTS.includes(count))) return "질문 수를 3~8개 중에서 골라 주세요.";
-  if (setup.coreValues.length > 0 && !sections.some(({ type }) => type === "personality")) return "핵심가치는 인성 면접에서만 입력할 수 있어요.";
+  if (setup.coreValues.length > 0 && !hasPersonality(sections)) return "핵심가치는 인성 면접에서만 입력할 수 있어요.";
   if (setup.coreValues.length > CORE_VALUE_COUNT || setup.coreValues.some((value) => !value.trim() || value.length > CORE_VALUE_MAX))
     return `핵심가치는 ${CORE_VALUE_COUNT}개까지, 각 ${CORE_VALUE_MAX}자 이내로 입력해 주세요.`;
   if (!Object.hasOwn(VOICE_LABEL, setup.voice) || !Object.hasOwn(SPEED_LABEL, setup.speed)) return "면접관 목소리와 속도를 골라 주세요.";
@@ -78,7 +80,8 @@ export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today
   if (setup.deleteAfter < today) return "영상 보관 날짜는 오늘부터 고를 수 있어요.";
   if (setup.deleteAfter > lastKeepDate(today)) return `영상은 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`;
   if (!sectionsNeedDocuments(sections)) return undefined;
-  if (!sections.some(({ type }) => type === "experience") && setup.groupId === null) return undefined;
+  // 인성 면접은 서류 없이도 본다. 그때는 직접 입력한 핵심가치로만 컬처핏을 평가한다. 경험 면접이 있으면 서류가 꼭 필요하다
+  if (sections.every(({ type }) => type !== "experience") && setup.groupId === null) return undefined;
   const group = groups.find(({ id }) => id === setup.groupId);
   if (!group) return "서류 그룹을 골라 주세요.";
   if (group.error) return "스캔에 실패한 서류 그룹은 쓸 수 없어요.";

@@ -118,6 +118,8 @@ describe("유형 묶기", () => {
     expect(check(real("cs", "cs"))).toBeDefined();
     expect(check(real("cs", "pt"))).toBeDefined();
     expect(check(real("experience", "cs", "personality", "pt"))).toBeDefined();
+    // 경험이 있으면 서류가 필요하고, 인성만이면 서류 없이도 된다(#156)
+    expect(check({ ...real("cs", "experience"), groupId: null })).toBeDefined();
     expect(check({ ...real("cs", "personality"), groupId: null })).toBeUndefined();
     expect(check({ ...real("cs"), sections: [{ type: "cs", count: 4 }, { type: "experience", count: 9 }] })).toBeDefined();
   });
@@ -134,4 +136,6 @@ describe("핵심가치", () => {
     expect(personality([" "])).toBeDefined();
   });
   it("다른 유형에서는 받지 않는다", () => expect(check({ coreValues: ["도전"] })).toBeDefined());
+  it("묶은 섹션에 인성이 있으면 받는다", () =>
+    expect(check({ mode: "real", sections: [{ type: "cs", count: 3 }, { type: "personality", count: 3 }], groupId: null, coreValues: ["도전"] })).toBeUndefined());
 });
