@@ -19,7 +19,7 @@ from app.main import create_app
 from app.rubrics.loader import DATA_DIR, load_bundles
 from app.rubrics.models import RubricBundle
 from app.rubrics.registry import RubricRegistry
-from tests.fakes import EMBEDDING, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, PROVIDER_MODELS, make_settings
 
 PRIVATE_TYPES = list(InterviewType)
 
@@ -132,7 +132,7 @@ def test_invalid_rubric_stops_startup(
 ) -> None:
     edit(data_dir, name, change)
     with pytest.raises(AppError) as caught:
-        create_app(make_settings(), TASK_MODELS, EMBEDDING, data_dir)
+        create_app(make_settings(), PROVIDER_MODELS, EMBEDDING, data_dir)
     assert caught.value.code is ErrorCode.CONFIG_INVALID
     assert expected in caught.value.message
 

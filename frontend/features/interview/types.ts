@@ -3,6 +3,9 @@ export type InterviewMode = "practice" | "real";
 /** public은 공기업, private는 사기업 */
 export type CompanyType = "public" | "private";
 export type InterviewType = "experience" | "cs" | "personality" | "pt";
+/** 질문을 읽는 면접관 목소리와 속도 */
+export type SpeechVoice = "male" | "female";
+export type SpeechSpeed = "slow" | "normal" | "fast";
 /** 기록에 남는 유형 */
 export type RecordType = InterviewType;
 
@@ -36,6 +39,8 @@ export type InterviewSetup = {
   deleteAfter: string | null;
   /** 인성 면접에서 직접 입력한 회사 핵심가치. 다른 유형은 빈 배열 */
   coreValues: string[];
+  voice: SpeechVoice;
+  speed: SpeechSpeed;
 };
 
 export type Question = { id: string; category: string; text: string; hint: string };

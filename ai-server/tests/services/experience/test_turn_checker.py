@@ -19,7 +19,7 @@ from app.rubrics.loader import DATA_DIR
 from app.schemas.experience import TurnCheckResponse
 from app.services.experience.turn_checker import TurnChecker
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 TARGETS = ["U2-C1", "U2-C2", "U2-C3"]
@@ -67,7 +67,7 @@ def make_llm(observed: dict[str, str] | None = None, **change: Any) -> FakeLLMCl
 def post(
     llm: FakeLLMClient, rubric_dir: Path = DATA_DIR, token: str = INTERNAL_TOKEN, **change: Any
 ) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING, rubric_dir)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING, rubric_dir)
     app.state.turn_checker = TurnChecker(LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2), app.state.rubrics, 2, 1)
     body = {
         "requestId": REQUEST_ID,

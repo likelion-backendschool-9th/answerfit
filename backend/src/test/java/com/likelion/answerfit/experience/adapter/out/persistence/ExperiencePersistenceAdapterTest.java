@@ -16,7 +16,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
-@DataJpaTest
+@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @Import(ExperiencePersistenceAdapter.class)
 class ExperiencePersistenceAdapterTest {
 
@@ -116,4 +116,20 @@ class ExperiencePersistenceAdapterTest {
         assertThat(adapter.findByIdAndUserId(saved.getId(), ME)).isEmpty();
         assertThat(detailRows()).isZero();
     }
+    @Test
+    void 최근_열_개의_경험과_그_상세만_DB에서_읽는다() {
+        for (int i = 0; i < 11; i++) saveNew(ME, "경험" + i, detail(null, "내용" + i));
+        saveNew(8L, "다른 회원 경험", detail(null, "비공개"));
+        entityManager.flush();
+        entityManager.clear();
+        var stats = entityManager.unwrap(org.hibernate.Session.class).getSessionFactory().getStatistics();
+        stats.clear();
+        var recent = adapter.findRecentByUserId(ME, 10);
+        assertThat(recent).extracting(experience -> experience.getProfile().title())
+                .containsExactly("경험10", "경험9", "경험8", "경험7", "경험6", "경험5", "경험4", "경험3", "경험2", "경험1");
+        assertThat(stats.getEntityStatistics("com.likelion.answerfit.experience.adapter.out.persistence.entity.ExperienceJpaEntity").getLoadCount()).isEqualTo(10);
+        assertThat(stats.getEntityStatistics("com.likelion.answerfit.experience.adapter.out.persistence.entity.ExperienceDetailJpaEntity").getLoadCount()).isEqualTo(10);
+        assertThat(adapter.findRecentByUserId(999L, 10)).isEmpty();
+    }
+
 }

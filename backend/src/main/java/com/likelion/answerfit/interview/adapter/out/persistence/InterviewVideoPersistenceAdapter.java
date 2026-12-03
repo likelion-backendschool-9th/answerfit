@@ -23,8 +23,10 @@ public class InterviewVideoPersistenceAdapter implements InterviewVideoPort {
         return query.getResultStream().findFirst();
     }
     private Session view(InterviewSession session) {
-        var keys = em.createQuery("select q.videoKey from InterviewQuestion q where q.session.id = :id and q.videoKey is not null", String.class)
-            .setParameter("id", session.getId()).getResultList();
+        var keys = new java.util.ArrayList<>(em.createQuery("select q.videoKey from InterviewQuestion q where q.session.id = :id and q.videoKey is not null", String.class)
+            .setParameter("id", session.getId()).getResultList());
+        keys.addAll(em.createQuery("select q.audioKey from InterviewQuestion q where q.session.id = :id and q.audioKey is not null", String.class)
+            .setParameter("id", session.getId()).getResultList());
         return new Session(session.getVideoExpiresAt(), session.getVideosDeletedAt() != null,
             session.getStatus() == SessionStatus.CANCELLED, keys);
     }
@@ -38,9 +40,11 @@ public class InterviewVideoPersistenceAdapter implements InterviewVideoPort {
         return em.createQuery("select q.videoKey from InterviewQuestion q where q.id = :id and q.session.id = :session and q.videoKey is not null", String.class)
             .setParameter("id", questionId).setParameter("session", sessionId).getResultStream().findFirst();
     }
-    public void attach(long sessionId, long questionId, String key, Instant fallbackExpiry) {
+    public void attach(long sessionId, long questionId, String key, String audioKey, Instant fallbackExpiry) {
         em.find(InterviewSession.class, sessionId).ensureVideoExpiry(fallbackExpiry);
-        em.find(InterviewQuestion.class, questionId).storeVideo(key);
+        var question = em.find(InterviewQuestion.class, questionId);
+        question.storeVideo(key);
+        if (audioKey != null) question.storeAudio(audioKey);
     }
     public void clear(long sessionId, boolean cancel) {
         var session = em.find(InterviewSession.class, sessionId);

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 import org.springframework.http.MediaType;
@@ -12,7 +13,9 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.QuestionSpeech;
@@ -27,6 +30,8 @@ public final class HttpInterviewAi implements InterviewAi {
 
     // AI 서버 personality/probe_policy.py의 가정형 꼬리질문 ID
     private static final String SITUATIONAL_PROBE = "SITUATIONAL";
+    private static final int MAX_HINTS = 100;
+    private static final int MAX_HINT_LENGTH = 50;
 
     private final String base;
     private final JsonMapper json;
@@ -69,7 +74,18 @@ public final class HttpInterviewAi implements InterviewAi {
         input.competencies().forEach(competency -> competencies.addObject()
                 .put("competencyId", competency.competencyId()).put("name", competency.name())
                 .put("description", competency.description()).put("evidence", competency.evidence()));
-        // shortcut: 경험 정리(experiences)는 보내지 않는다. 질문 품질을 높이려면 경험 도메인을 함께 보낸다.
+        ArrayNode experiences = body.putArray("experiences");
+        input.experiences().forEach(experience -> {
+            ObjectNode node = experiences.addObject().put("experienceId", experience.experienceId())
+                    .put("title", experience.title()).put("activityType", experience.activityType())
+                    .put("organizationName", experience.organization()).put("myPosition", experience.role());
+            ArrayNode details = node.putArray("details");
+            experience.details().forEach(detail -> {
+                ObjectNode item = details.addObject().put("content", detail.content())
+                        .put("performance", detail.performance());
+                detail.keywords().forEach(item.putArray("keyword")::add);
+            });
+        });
         JsonNode response = post(generation, "/experience/question-sets", body, "면접 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         List<GeneratedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
@@ -91,26 +107,40 @@ public final class HttpInterviewAi implements InterviewAi {
         ArrayNode candidates = body.putArray("bankCandidates");
         input.candidates().forEach(candidate -> candidates.addObject().put("bankQuestionId", candidate.bankQuestionId())
                 .put("unitId", candidate.unitId()).put("text", candidate.text()).put("hint", candidate.hint()));
-        // 직접 입력한 값은 coreValueId 없이 이름만 보낸다.
-        ArrayNode values = body.putArray("coreValues");
-        input.coreValues().forEach(name -> values.addObject().put("name", name));
+        ArrayNode coreValues = body.putArray("coreValues");
+        input.coreValues().forEach(value -> {
+            ObjectNode item = coreValues.addObject().put("name", value.name());
+            if (value.id() != null) item.put("coreValueId", value.id());
+        });
         input.excludedBankQuestionIds().forEach(body.putArray("excludedBankQuestionIds")::add);
         JsonNode response = post(turns, "/personality/question-sets", body, "인성 면접 질문을 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         // 보낸 후보만 받고 문장·힌트는 DB 값을 쓴다. AI가 고친 문장이나 모르는 ID는 저장하지 않는다.
         Map<Long, BankCandidate> sent = new HashMap<>();
         input.candidates().forEach(candidate -> sent.put(candidate.bankQuestionId(), candidate));
+        List<CoreValue> values = new ArrayList<>(input.coreValues());
         List<PlannedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
-            // 핵심가치를 보내지 않으므로 은행 질문만 온다.
-            if (!question.path("bankQuestionId").isNumber()) continue;
-            BankCandidate candidate = sent.remove(question.path("bankQuestionId").asLong());
-            if (candidate == null) continue;
             ObjectNode meta = json.createObjectNode();
             ObjectNode rubric = meta.putObject("rubricMeta");
             rubric.set("targetUnitIds", question.path("targetUnitIds"));
             rubric.set("targetCriteriaIds", question.path("targetCriteriaIds"));
-            questions.add(new PlannedQuestion(candidate.bankQuestionId(), candidate.text(), candidate.hint(),
-                    question.path("intent").asString(null), meta));
+            String intent = question.path("intent").asString(null);
+            if ("GENERATED".equals(question.path("source").asString())) {
+                // 가치 질문은 AI 서버가 정해 둔 틀에 값 이름을 넣어 만든다. 보낸 값마다 한 번만 받는다.
+                Long valueId = question.path("coreValueId").isNumber() ? question.path("coreValueId").asLong() : null;
+                String text = question.path("text").asString("").strip();
+                if (text.isEmpty() || text.length() > 500) continue;
+                CoreValue value = values.stream().filter(item -> Objects.equals(item.id(), valueId)
+                        && text.contains(item.name())).findFirst().orElse(null);
+                if (value == null) continue;
+                values.remove(value);
+                questions.add(new PlannedQuestion(null, text, null, intent, meta));
+                continue;
+            }
+            if (!question.path("bankQuestionId").isNumber()) continue;
+            BankCandidate candidate = sent.remove(question.path("bankQuestionId").asLong());
+            if (candidate == null) continue;
+            questions.add(new PlannedQuestion(candidate.bankQuestionId(), candidate.text(), candidate.hint(), intent, meta));
         }
         // 후보가 요청 개수 이상일 때만 부르므로, 모자라면 AI 응답이 잘못된 것이다.
         if (questions.size() < input.questionCount()) throw new AiFailure("인성 면접 질문을 고르지 못했어요.");
@@ -128,6 +158,11 @@ public final class HttpInterviewAi implements InterviewAi {
             main.put("text", input.main().text()).put("category", input.bank().category())
                     .put("modelAnswer", input.bank().modelAnswer());
             input.bank().keywords().forEach(main.putArray("keywords")::add);
+            var embedding = input.bank().embedding();
+            if (embedding != null) {
+                ArrayNode vector = main.putObject("modelAnswerEmbedding").put("model", embedding.model()).putArray("vector");
+                for (float value : embedding.vector()) vector.add(value);
+            }
             body.put("supplementUsed", input.followUpMetas().stream()
                     .anyMatch(meta -> "SUPPLEMENT".equals(meta.path("followUpType").asString(null))));
         } else {
@@ -165,10 +200,37 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure {
-        URI uri = URI.create(base + "/internal/v1/transcriptions/upload?locale=ko-KR&requestId=" + requestId);
+    public Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("purpose", "MODEL_ANSWER");
+        texts.forEach(body.putArray("texts")::add);
+        JsonNode response = post(turns, "/embeddings", body, "모범답안을 임베딩하지 못했어요.");
+        List<float[]> vectors = new ArrayList<>();
+        for (JsonNode node : response.path("vectors")) {
+            float[] vector = new float[node.size()];
+            for (int index = 0; index < vector.length; index++) vector[index] = node.get(index).floatValue();
+            vectors.add(vector);
+        }
+        String model = response.path("model").asString("");
+        if (model.isBlank() || vectors.size() != texts.size() || vectors.stream().anyMatch(vector -> vector.length == 0)) {
+            throw new AiFailure("모범답안 임베딩 응답이 올바르지 않아요.");
+        }
+        return new Embeddings(model, vectors);
+    }
+
+    @Override
+    public String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure {
+        var uri = UriComponentsBuilder.fromUriString(base + "/internal/v1/transcriptions/upload")
+                .queryParam("locale", "ko-KR").queryParam("requestId", requestId);
+        // AI 서버는 50자 이하 힌트를 100개까지 받는다. 값은 변수로 넣어야 B+Tree의 +까지 인코딩된다.
+        Map<String, String> hints = new HashMap<>();
+        phraseHints.stream().map(String::strip).filter(hint -> !hint.isEmpty() && hint.length() <= MAX_HINT_LENGTH)
+                .distinct().limit(MAX_HINTS).forEach(hint -> {
+                    String name = "h" + hints.size();
+                    hints.put(name, hint);
+                    uri.queryParam("phraseHints", "{" + name + "}");
+                });
         try {
-            String response = speech.post().uri(uri).contentType(MediaType.parseMediaType(mediaType)).body(audio)
+            String response = speech.post().uri(uri.encode().buildAndExpand(hints).toUri()).contentType(MediaType.parseMediaType(mediaType)).body(audio)
                     .retrieve().body(String.class);
             return json.readTree(response).path("text").asString("");
         } catch (RestClientResponseException failure) {
@@ -182,8 +244,9 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public byte[] synthesize(String requestId, String text, String voice) throws AiFailure {
-        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice);
+    public byte[] synthesize(String requestId, String text, String voice, SpeechRate rate) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice)
+                .put("rate", rate.name().toLowerCase(java.util.Locale.ROOT));
         try {
             byte[] audio = turns.post().uri(URI.create(base + "/internal/v1/speech-syntheses"))
                     .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))

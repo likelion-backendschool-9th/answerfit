@@ -2,8 +2,8 @@
 
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import type { IconName } from "@/components/ui/Icon/Icon";
-import { COMPANY_LABEL, COUNTS, KEEP_MAX_DAYS, needsDocuments, TYPE_LABEL } from "@/features/interview/setup";
-import type { DocumentGroup, InterviewSetup, InterviewType } from "@/features/interview/types";
+import { COMPANY_LABEL, COUNTS, KEEP_MAX_DAYS, needsDocuments, SPEED_LABEL, TYPE_LABEL, VOICE_LABEL } from "@/features/interview/setup";
+import type { DocumentGroup, InterviewSetup, InterviewType, SpeechSpeed, SpeechVoice } from "@/features/interview/types";
 import { CoreValueField } from "../CoreValueField/CoreValueField";
 import { DocumentSection } from "../DocumentSection/DocumentSection";
 import { KeepDateField } from "../KeepDateField/KeepDateField";
@@ -52,12 +52,32 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
           ))}
         </div>
       </Section>
+      <Section title="면접관 목소리" description="질문을 읽어 줄 목소리와 빠르기예요. 다음 단계에서 미리 들어 볼 수 있어요.">
+        <div className={styles.voice}>
+          <div className={styles.counts} role="radiogroup" aria-label="목소리">
+            {(Object.keys(VOICE_LABEL) as SpeechVoice[]).map((voice) => (
+              <label key={voice} className={styles.option}>
+                <input type="radio" name="voice" className={styles.input} checked={setup.voice === voice} onChange={() => set({ voice })} />
+                {VOICE_LABEL[voice]}
+              </label>
+            ))}
+          </div>
+          <div className={styles.counts} role="radiogroup" aria-label="말하는 속도">
+            {(Object.keys(SPEED_LABEL) as SpeechSpeed[]).map((speed) => (
+              <label key={speed} className={styles.option}>
+                <input type="radio" name="speed" className={styles.input} checked={setup.speed === speed} onChange={() => set({ speed })} />
+                {SPEED_LABEL[speed]}
+              </label>
+            ))}
+          </div>
+        </div>
+      </Section>
       <Section title="영상 보관 기간" description={`이날이 지나면 녹화 영상이 삭제돼요. 실제 면접 기간으로 선택하세요. 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`}>
         <KeepDateField value={setup.deleteAfter} today={today} onChange={(deleteAfter) => set({ deleteAfter })} />
       </Section>
       {needsDocuments(setup.type) && <DocumentSection setup={setup} groups={groups} today={today} onChange={set} />}
       {setup.type === "personality" && (
-        <Section title="회사 핵심가치 (선택)" description="지원하는 회사의 인재상이나 핵심가치를 적으면 가치 질문이 나오고, 컬처핏도 평가해요. 비워 두면 컬처핏은 평가하지 않아요.">
+        <Section title="회사 핵심가치 (선택)" description="지원하는 회사의 인재상이나 핵심가치를 적으면 가치 질문과 컬처핏 평가에 활용해요. 직접 입력하거나 서류에서 추출한 핵심가치가 없으면 컬처핏은 평가하지 않아요.">
           <CoreValueField values={setup.coreValues} onChange={(coreValues) => set({ coreValues })} />
         </Section>
       )}

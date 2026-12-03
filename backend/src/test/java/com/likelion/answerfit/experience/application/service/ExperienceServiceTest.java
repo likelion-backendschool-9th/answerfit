@@ -117,6 +117,11 @@ class ExperienceServiceTest {
         }
 
         @Override
+        public List<Experience> findRecentByUserId(Long userId, int limit) {
+            return findAllByUserId(userId).reversed().stream().limit(limit).toList();
+        }
+
+        @Override
         public Optional<Experience> findByIdAndUserId(Long experienceId, Long userId) {
             return Optional.ofNullable(store.get(experienceId)).filter(experience -> experience.isOwnedBy(userId));
         }

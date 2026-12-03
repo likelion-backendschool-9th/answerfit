@@ -73,7 +73,7 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />
       </div>
-      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} onReadyChange={setDevicesReady} />}
+      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
       <div className={styles.actions}>
         <p className={styles.error} role="alert">
           {error}

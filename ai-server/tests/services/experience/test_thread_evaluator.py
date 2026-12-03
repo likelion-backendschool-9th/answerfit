@@ -18,7 +18,7 @@ from app.prompts.threads import thread_evaluation_schema
 from app.rubrics.loader import load_bundles
 from app.services.experience.thread_evaluator import ExperienceThreadEvaluator
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 BUNDLE = load_bundles()[InterviewType.EXPERIENCE, CompanyType.PRIVATE]
@@ -94,7 +94,7 @@ def post(
     timeout_s: float = 90,
     **change: Any,
 ) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     app.state.thread_evaluator = ExperienceThreadEvaluator(
         LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2), app.state.rubrics, timeout_s
     )
@@ -173,7 +173,7 @@ def test_scores_and_feedback(caplog: pytest.LogCaptureFixture) -> None:
 def test_scores_can_be_sent_to_section_scores() -> None:
     body = ok(post(make_llm(make_data(SIXTY_PERCENT))))
     thread = {"mainQuestionId": 101, "status": body["status"], **body["scores"]}
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     section = TestClient(app).post(
         "/internal/v1/section-scores",
         json={

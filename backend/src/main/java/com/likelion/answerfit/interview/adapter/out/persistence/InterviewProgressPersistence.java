@@ -1,5 +1,6 @@
 package com.likelion.answerfit.interview.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,7 +12,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocType;
+import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
+import com.likelion.answerfit.experience.domain.model.Experience;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
 import com.likelion.answerfit.global.exception.CustomException;
@@ -24,6 +28,11 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCan
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.Embedding;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.Embeddings;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.ExperienceDetail;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.CoreValue;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
@@ -31,6 +40,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.Turn;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOutcome;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
+import com.likelion.answerfit.interview.application.port.out.InterviewStore.UnansweredVideo;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewQuestionSource;
@@ -39,6 +49,7 @@ import com.likelion.answerfit.interview.entity.QuestionSpeech;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.SessionStatus;
 import com.likelion.answerfit.question.entity.Question;
+import com.likelion.answerfit.question.entity.QuestionEmbedding;
 import com.likelion.answerfit.question.entity.QuestionKeyword;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.entity.QuestionStatus;
@@ -54,15 +65,20 @@ import tools.jackson.databind.node.ObjectNode;
 public class InterviewProgressPersistence implements InterviewStore {
 
     private static final String EXPERIENCE_CATEGORY = "경험 면접";
+    // 질문 생성 프롬프트가 길어지지 않게 최근에 등록한 경험만 보낸다.
+    private static final int MAX_EXPERIENCES = 10;
+    private static final int EXPERIENCE_TEXT_BUDGET = 15_000;
 
     private final EntityManager em;
     private final TransactionTemplate transaction;
     private final JsonMapper json;
+    private final ExperiencePort experiences;
     private final UsageUseCase usages;
 
     public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json,
-            UsageUseCase usages) {
+            ExperiencePort experiences, UsageUseCase usages) {
         this.em = em;
+        this.experiences = experiences;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
         this.usages = usages;
@@ -109,8 +125,43 @@ public class InterviewProgressPersistence implements InterviewStore {
                     documents.stream().map(document -> new SourceDocument(document.getId(), document.getDocType().name(),
                             document.getExtractedText())).toList(),
                     competencies.stream().map(competency -> new Competency(competency.getId(), competency.getName(),
-                            competency.getDescription(), competency.getEvidence())).toList());
+                            competency.getDescription(), competency.getEvidence())).toList(),
+                    experiences.findRecentByUserId(memberId, MAX_EXPERIENCES).stream()
+                            .map(InterviewProgressPersistence::registered).toList());
         });
+    }
+
+    private static RegisteredExperience registered(Experience experience) {
+        // 최근 10개의 메타데이터·키워드·본문·성과를 합쳐 최대 15,000자다. 원본 저장값은 바꾸지 않는다.
+        var budget = new TextBudget(EXPERIENCE_TEXT_BUDGET / MAX_EXPERIENCES);
+        var profile = experience.getProfile();
+        String title = budget.take(profile.title());
+        String type = budget.take(profile.type() == null ? null : profile.type().name());
+        String organization = budget.take(profile.organization());
+        String role = budget.take(profile.role());
+        var details = new ArrayList<ExperienceDetail>();
+        for (var detail : experience.getDetails()) {
+            if (budget.remaining == 0) break;
+            var keywords = detail.getKeywords().stream().map(budget::take).filter(value -> !value.isEmpty()).toList();
+            details.add(new ExperienceDetail(keywords, budget.take(detail.getContent()), budget.take(detail.getPerformance())));
+        }
+        return new RegisteredExperience(experience.getId(), title, type, organization, role, details);
+    }
+
+    private static final class TextBudget {
+        private int remaining;
+
+        TextBudget(int remaining) {
+            this.remaining = remaining;
+        }
+
+        String take(String value) {
+            if (value == null) return null;
+            int end = Math.min(value.length(), remaining);
+            if (end > 0 && end < value.length() && Character.isHighSurrogate(value.charAt(end - 1))) end--;
+            remaining -= end;
+            return value.substring(0, end);
+        }
     }
 
     @Override
@@ -131,8 +182,27 @@ public class InterviewProgressPersistence implements InterviewStore {
                     .getResultList();
             return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
                     candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
-                            question.getContent(), question.getHint())).toList(), asked, setup.coreValues());
+                            question.getContent(), question.getHint())).toList(), asked, personalityValues(setup));
         });
+    }
+
+    private List<CoreValue> personalityValues(Setup setup) {
+        var values = new ArrayList<CoreValue>();
+        setup.coreValues().forEach(name -> values.add(new CoreValue(null, name)));
+        for (var value : coreValues(setup.groupId())) {
+            if (values.stream().noneMatch(existing -> existing.name().equals(value.name()))) values.add(value);
+        }
+        return values;
+    }
+
+    /** 서류 그룹의 직무기술서에서 뽑은 핵심가치(#108). 그룹이 없으면 비어 있다 */
+    private List<CoreValue> coreValues(Long groupId) {
+        if (groupId == null) return List.of();
+        return em.createQuery("""
+                select c from DocumentCompetency c where c.document.documentGroup.id = :group
+                and c.document.deletedAt is null and c.kind = :kind order by c.document.id, c.sortOrder
+                """, DocumentCompetency.class).setParameter("group", groupId).setParameter("kind", CompetencyKind.CORE_VALUE)
+                .getResultList().stream().map(value -> new CoreValue(value.getId(), value.getName())).toList();
     }
 
     @Override
@@ -142,8 +212,11 @@ public class InterviewProgressPersistence implements InterviewStore {
             var session = start(memberId, setup, setup.groupId());
             short seq = 1;
             for (var planned : questions) {
-                var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
-                        planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
+                var question = planned.bankQuestionId() == null
+                        ? InterviewQuestion.createGenerated(session, InterviewType.PERSONALITY, seq++, planned.text(),
+                                planned.intent(), planned.hint(), null)
+                        : InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
+                                planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
                 question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
                 em.persist(question);
             }
@@ -172,7 +245,7 @@ public class InterviewProgressPersistence implements InterviewStore {
         // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다.
         usages.requireRemainingForUpdate(memberId);
         var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                .interviewDate(setup.deleteAfter()).coreValues(setup.coreValues()).build();
+                .interviewDate(setup.deleteAfter()).coreValues(setup.coreValues()).speechVoice(setup.voice()).speechRate(setup.rate()).build();
         em.persist(session);
         em.persist(Interview.builder().session(session).usersId(memberId).sectionOrder((short) 1)
                 .interviewType(setup.type()).questionCount((short) setup.count()).documentGroupId(groupId).build());
@@ -210,7 +283,9 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK);
+            var session = question.getSession();
+            return new QuestionText(question.getQuestionText(), question.getSource() == InterviewQuestionSource.BANK,
+                    session.getSpeechVoice(), session.getSpeechRate());
         });
     }
 
@@ -218,6 +293,12 @@ public class InterviewProgressPersistence implements InterviewStore {
     public Optional<byte[]> speech(String speechKey) {
         return transaction.execute(status -> Optional.ofNullable(em.find(QuestionSpeech.class, speechKey))
                 .map(QuestionSpeech::getAudio));
+    }
+
+    @Override
+    public int deleteSpeechesBefore(Instant cutoff) {
+        return transaction.execute(status -> em.createQuery("delete from QuestionSpeech s where s.createdAt < :cutoff")
+                .setParameter("cutoff", cutoff).executeUpdate());
     }
 
     @Override
@@ -232,7 +313,7 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId) {
+    public Optional<UnansweredVideo> unansweredVideo(long memberId, long sessionId, long questionId) {
         return transaction.execute(status -> {
             if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
             var question = em.find(InterviewQuestion.class, questionId);
@@ -240,7 +321,24 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
+            if (question.getAnsweredAt() != null) return Optional.<UnansweredVideo>empty();
+            // 따로 녹음한 음성이 영상보다 작고 STT가 바로 읽는 형식이다.
+            String key = question.getAudioKey() != null ? question.getAudioKey() : question.getVideoKey();
+            if (key == null) return Optional.<UnansweredVideo>empty();
+            var main = question.isMain() ? question : question.getMainQuestion();
+            List<String> hints = main.getInterviewType() == InterviewType.CS && main.getBankQuestionId() != null
+                    ? em.createQuery("select k.keyword from QuestionKeyword k where k.question.id = :id order by k.sortOrder",
+                            String.class).setParameter("id", main.getBankQuestionId()).getResultList()
+                    : List.of();
+            return Optional.of(new UnansweredVideo(key, hints));
+        });
+    }
+
+    @Override
+    public void clearAudio(long questionId, String audioKey) {
+        transaction.executeWithoutResult(status -> {
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question != null) question.clearAudio(audioKey);
         });
     }
 
@@ -258,11 +356,13 @@ public class InterviewProgressPersistence implements InterviewStore {
             if (question.getAnsweredAt() != null) {
                 // 같은 답을 다시 보내면 처음 만든 꼬리질문을 돌려준다.
                 QuestionView existing = question.isMain() && !followUps.isEmpty() ? view(followUps.getFirst()) : null;
-                return new AnswerRecord(true, existing, null);
+                return new AnswerRecord(true, existing, null, null);
             }
             // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
-            question.recordAnswer(transcript, null, null, seconds, null);
-            if (transcript == null) return new AnswerRecord(false, null, null);
+            // 음성 키는 파일을 지운 뒤 clearAudio로 지운다. 먼저 지우면 삭제에 실패한 파일을 다시 찾지 못한다.
+            String audioKey = question.getAudioKey();
+            question.recordAnswer(transcript, audioKey, null, seconds, null);
+            if (transcript == null) return new AnswerRecord(false, null, null, audioKey);
             List<Turn> previous = new ArrayList<>();
             if (!question.isMain() && main.getAnswerText() != null) previous.add(turn(main));
             followUps.stream().filter(q -> q != question && q.getAnswerText() != null && q.getSeq() < question.getSeq())
@@ -270,7 +370,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             Bank bank = main.getInterviewType() == InterviewType.CS ? bank(main.getBankQuestionId()) : null;
             var input = new TurnInput(UUID.randomUUID().toString(), main.getInterviewType(), session.getCompanyType(),
                     turn(main), meta(main), bank, turn(question), previous, followUps.stream().map(this::meta).toList());
-            return new AnswerRecord(false, null, input);
+            return new AnswerRecord(false, null, input, audioKey);
         });
     }
 
@@ -351,10 +451,55 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private Bank bank(Long questionId) {
         var question = questionId == null ? null : em.find(Question.class, questionId);
-        if (question == null) return new Bank("", "", List.of());
-        return new Bank(question.getCategory() == null ? "" : question.getCategory().getName(),
-                question.getModelAnswer() == null ? "" : question.getModelAnswer(),
-                question.getKeywords().stream().map(QuestionKeyword::getKeyword).toList());
+        if (question == null) return new Bank("", "", List.of(), null);
+        String answer = question.getModelAnswer() == null ? "" : question.getModelAnswer();
+        var stored = em.find(QuestionEmbedding.class, question.getId());
+        // 임베딩한 뒤 모범답안이 바뀌었으면 보내지 않는다. AI 서버가 지금 모범답안으로 다시 만든다.
+        var embedding = stored != null && stored.getContentHash().equals(sha256(answer))
+                ? new Embedding(stored.getEmbeddingModel(), stored.getEmbedding()) : null;
+        return new Bank(question.getCategory() == null ? "" : question.getCategory().getName(), answer,
+                question.getKeywords().stream().map(QuestionKeyword::getKeyword).toList(), embedding);
+    }
+
+    @Override
+    public List<ModelAnswer> staleModelAnswers(int limit) {
+        return transaction.execute(status -> {
+            var rows = em.createQuery("""
+                    select q.id, q.modelAnswer, e.contentHash from Question q left join QuestionEmbedding e
+                    on e.questionId = q.id where q.major = :major and q.status = :approved and q.deletedAt is null
+                    and q.modelAnswer is not null and q.modelAnswer <> '' order by q.id
+                    """, Object[].class).setParameter("major", QuestionMajor.CS)
+                    .setParameter("approved", QuestionStatus.APPROVED).getResultList();
+            // shortcut: 해시를 자바에서 비교해 승인 CS 질문을 모두 읽는다. 수천 건을 넘으면 해시를 questions에 둔다.
+            return rows.stream().filter(row -> !sha256((String) row[1]).equals(row[2]))
+                    .limit(limit).map(row -> new ModelAnswer((Long) row[0], (String) row[1])).toList();
+        });
+    }
+
+    @Override
+    public void saveModelAnswerEmbeddings(List<ModelAnswer> answers, Embeddings embeddings) {
+        if (embeddings.vectors().size() != answers.size()) throw new IllegalArgumentException("임베딩 개수가 다릅니다.");
+        transaction.executeWithoutResult(status -> {
+            for (int index = 0; index < answers.size(); index++) {
+                var answer = answers.get(index);
+                float[] vector = embeddings.vectors().get(index);
+                var stored = em.find(QuestionEmbedding.class, answer.questionId());
+                if (stored == null) {
+                    em.persist(new QuestionEmbedding(answer.questionId(), embeddings.model(), vector, sha256(answer.text())));
+                } else {
+                    stored.replace(embeddings.model(), vector, sha256(answer.text()));
+                }
+            }
+        });
+    }
+
+    private static String sha256(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     /** 입력 오류가 아니라 상태 충돌이다. 프론트가 결과 화면으로 보낼 수 있게 구분한다. */

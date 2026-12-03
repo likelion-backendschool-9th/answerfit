@@ -53,3 +53,12 @@ it("서버 정리에 실패하면 로컬 원본도 지우지 않는다", async (
   expect(recordingUrl("discard", "q")).not.toBeNull();
   await discardRecordings("discard"); expect(recordingUrl("discard", "q")).toBeNull();
 });
+it("따로 담은 음성은 영상과 같이 올리고, 올린 뒤에는 다시 보내지 않는다", async () => {
+  saveRecording("audio", "q", new Blob(["video"], { type: "video/webm" }), new Blob(["wav"], { type: "audio/wav" }));
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await expect(uploadRecording("audio", "q")).rejects.toThrow();
+  await uploadRecording("audio", "q");
+  const body = fetcher.mock.calls[1][1]?.body as FormData;
+  expect((body.get("audio") as File).name).toBe("answer.wav");
+  expect(body.get("video")).not.toBeNull();
+});
