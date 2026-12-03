@@ -18,7 +18,9 @@ public interface InterviewProgressUseCase {
     InterviewView get(long memberId, long sessionId);
 
     /** 꼬리질문이 있으면 돌려준다. transcript가 비면 꼬리질문을 만들지 않는다. */
-    QuestionView answer(long memberId, long sessionId, long questionId, int seconds, String transcript);
+    /** gazeScore는 0~100이거나 null(측정 없음)이다 */
+    QuestionView answer(long memberId, long sessionId, long questionId, int seconds, String transcript,
+            Integer gazeScore);
 
     void finish(long memberId, long sessionId);
 

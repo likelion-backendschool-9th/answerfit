@@ -351,7 +351,8 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript) {
+    public AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript,
+            Short gazeScore) {
         return transaction.execute(status -> {
             var session = lockOwned(memberId, sessionId);
             if (session.getStatus() != SessionStatus.IN_PROGRESS) throw finished();
@@ -369,7 +370,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
             // 음성 키는 파일을 지운 뒤 clearAudio로 지운다. 먼저 지우면 삭제에 실패한 파일을 다시 찾지 못한다.
             String audioKey = question.getAudioKey();
-            question.recordAnswer(transcript, audioKey, null, seconds, null);
+            question.recordAnswer(transcript, audioKey, null, seconds, gazeScore);
             if (transcript == null) return new AnswerRecord(false, null, null, audioKey);
             List<Turn> previous = new ArrayList<>();
             if (!question.isMain() && main.getAnswerText() != null) previous.add(turn(main));
