@@ -54,7 +54,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final MemberUseCase members;
     private final UsageUseCase usages;
     private final BlobStoragePort files;
-    /** 목소리마다 AI 서버(Azure)의 음성 이름 */
+    /** 목소리마다 AI 서버(Edge TTS)의 음성 이름 */
     private final Map<SpeechVoice, String> voices;
     private final Clock clock;
 

@@ -48,11 +48,8 @@ class Settings(BaseSettings):
     # 비우면 서버는 뜨고 STT만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
     groq_api_key: SecretStr = SecretStr("")
     groq_stt_model: str = "whisper-large-v3"
-    # 비우면 서버는 뜨고 TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
-    azure_speech_key: SecretStr = SecretStr("")
-    azure_speech_region: str = Field(default="", pattern=r"^[a-z0-9]*$")
-    # 목록은 쉼표로 구분한다.
-    azure_tts_voices: str = ""
+    # TTS(Edge)에 쓸 수 있는 음성 이름. 목록은 쉼표로 구분한다. Spring의 tts-voice 설정과 맞춘다.
+    tts_voices: str = "ko-KR-SunHiNeural,ko-KR-InJoonNeural"
     stt_content_types: str = "audio/webm,video/webm,audio/ogg,audio/wav,audio/mpeg,audio/flac"
     audio_max_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
     audio_fetch_timeout_s: float = Field(default=5, gt=0)
@@ -63,7 +60,7 @@ class Settings(BaseSettings):
 
     @property
     def tts_voice_names(self) -> frozenset[str]:
-        return _split(self.azure_tts_voices)
+        return _split(self.tts_voices)
 
     @property
     def stt_content_type_names(self) -> frozenset[str]:

@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Collection
 
-from app.clients.azure_speech import AzureSpeechClient
+from app.clients.edge_speech import EdgeSpeechClient
 from app.core.errors import AppError, ErrorCode
 from app.schemas.speech import SpeechSynthesisRequest
 
@@ -16,18 +16,17 @@ _RATES: dict[str, str | None] = {"slow": "-15%", "normal": None, "fast": "+15%"}
 
 
 class TtsService:
-    def __init__(self, azure: AzureSpeechClient, voices: Collection[str], timeout_s: float) -> None:
-        self._azure = azure
+    def __init__(self, client: EdgeSpeechClient, voices: Collection[str], timeout_s: float) -> None:
+        self._client = client
         self._voices = voices
         self._timeout_s = timeout_s
 
     async def synthesize(self, request: SpeechSynthesisRequest) -> bytes:
-        self._azure.require_configured()
         if request.voice not in self._voices:
             raise AppError(ErrorCode.INVALID_INPUT, "허용하지 않은 음성이다")
         try:
             async with asyncio.timeout(self._timeout_s):
-                audio = await self._azure.synthesize(request.text, request.voice, _RATES[request.rate])
+                audio = await self._client.synthesize(request.text, request.voice, _RATES[request.rate])
         except TimeoutError as exc:
             raise AppError(ErrorCode.TTS_FAILED, "TTS 시간이 초과되었다") from exc
         logger.info("tts_done requestId=%s bytes=%d", request.request_id, len(audio))
