@@ -30,8 +30,12 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
     window.scrollTo(0, 0);
   }, [step]);
 
-  // 서류는 경험·인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
-  const effective: Setup = needsDocuments(setup.type) ? setup : { ...setup, groupId: null };
+  // 서류는 경험·인성 면접에서만, 핵심가치는 인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
+  const effective: Setup = {
+    ...setup,
+    groupId: needsDocuments(setup.type) ? setup.groupId : null,
+    coreValues: setup.type === "personality" ? setup.coreValues : [],
+  };
 
   function goNext() {
     const problem = setupError(effective, groups, today);

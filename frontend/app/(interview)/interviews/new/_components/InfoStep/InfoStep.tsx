@@ -4,6 +4,7 @@ import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import type { IconName } from "@/components/ui/Icon/Icon";
 import { COMPANY_LABEL, COUNTS, KEEP_MAX_DAYS, needsDocuments, TYPE_LABEL } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup, InterviewType } from "@/features/interview/types";
+import { CoreValueField } from "../CoreValueField/CoreValueField";
 import { DocumentSection } from "../DocumentSection/DocumentSection";
 import { KeepDateField } from "../KeepDateField/KeepDateField";
 import { Section } from "../Section/Section";
@@ -55,6 +56,11 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
         <KeepDateField value={setup.deleteAfter} today={today} onChange={(deleteAfter) => set({ deleteAfter })} />
       </Section>
       {needsDocuments(setup.type) && <DocumentSection setup={setup} groups={groups} today={today} onChange={set} />}
+      {setup.type === "personality" && (
+        <Section title="회사 핵심가치 (선택)" description="지원하는 회사의 인재상이나 핵심가치를 적으면 가치 질문이 나오고, 컬처핏도 평가해요. 비워 두면 컬처핏은 평가하지 않아요.">
+          <CoreValueField values={setup.coreValues} onChange={(coreValues) => set({ coreValues })} />
+        </Section>
+      )}
     </>
   );
 }

@@ -34,6 +34,8 @@ export type InterviewSetup = {
   groupId: string | null;
   /** 이 날짜가 지나면 영상을 지운다(YYYY-MM-DD). 비우면 30일 뒤 */
   deleteAfter: string | null;
+  /** 인성 면접에서 직접 입력한 회사 핵심가치. 다른 유형은 빈 배열 */
+  coreValues: string[];
 };
 
 export type Question = { id: string; category: string; text: string; hint: string };
