@@ -96,6 +96,7 @@ sequenceDiagram
 | `POST /personality/question-sets` | 은행 질문 선택 + 가치 질문 구성 | 인성 | | P1 |
 | `POST /personality/turn-checks` | STAR 점검 + 꼬리질문 선택 | 인성 | ✅ | P1 |
 | `POST /personality/thread-evaluations` | 최종 판정·점수·피드백 | 인성 | ✅ | P1 |
+| `POST /error-logs` | 최근 경고·오류 로그(메모리 500건, 예외 메시지 제외). Spring이 1분마다 읽어 관리자 오류 로그에 저장 | 공통 | | 운영 |
 | `GET /health` | 헬스 체크 (설정 로딩 성공 여부 포함) | | | P0 |
 
 모든 응답(LLM을 부른 경우)에 `llm` 메타를 싣는다: `{provider, model, promptId, promptVersion, promptHash, rubricVersion, inputTokens, outputTokens, latencyMs}`. Spring은 `answer_evaluations.llm_model`, `prompt_version`, `rubric_version`과 사용량 기록에 쓴다.
