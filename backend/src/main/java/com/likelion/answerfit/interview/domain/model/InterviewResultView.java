@@ -17,7 +17,12 @@ public record InterviewResultView(String state, Result result) {
             String groupName,
             Instant startedAt,
             String deleteAfter,
+            Integer score,
+            List<Section> sections,
             List<Item> items) {}
+
+    /** 묶은 면접의 섹션. 진행 순서대로이며 score는 섹션 점수다(없으면 null). */
+    public record Section(String type, int count, Integer score) {}
 
     public record KeywordCheck(String keyword, boolean said) {}
 
@@ -39,5 +44,6 @@ public record InterviewResultView(String state, Result result) {
             List<String> keywords,
             String tip,
             String transcript,
-            boolean videoAvailable) {}
+            boolean videoAvailable,
+            String type) {}
 }

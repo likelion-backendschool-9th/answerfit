@@ -168,10 +168,14 @@ class InterviewProgressIntegrationTest {
         bank(4);
         personalityBank(4);
         long group = documents(member);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"groupId\":\"" + group + "\",\"sections\":["
-                + "{\"type\":\"experience\",\"count\":3},{\"type\":\"cs\",\"count\":4},{\"type\":\"personality\",\"count\":3}],"
-                + "\"deleteAfter\":\"" + KEEP + "\"}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\",\"voice\":\"female\",\"speed\":\"fast\",\"coreValues\":[\"도전\"],\"sections\":["
+                + "{\"type\":\"experience\",\"count\":3},{\"type\":\"cs\",\"count\":4},{\"type\":\"personality\",\"count\":3}]}");
 
+        var storedSession = tx.execute(status -> em.find(InterviewSession.class, Long.parseLong(id)));
+        assertThat(storedSession.getCoreValues()).containsExactly("도전");
+        assertThat(storedSession.getSpeechVoice().name()).isEqualTo("FEMALE");
+        assertThat(storedSession.getSpeechRate().name()).isEqualTo("FAST");
+        assertThat(CALLS.getLast().body().at("/coreValues/0/name").asString()).isEqualTo("도전");
         assertThat(CALLS).extracting(Call::path).containsExactly("/internal/v1/experience/question-sets",
                 "/internal/v1/personality/question-sets");
         call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())

@@ -52,7 +52,8 @@ public interface InterviewProgressUseCase {
 
         /** 섹션 하나만 담은 설정. 섹션마다 질문을 만들 때 쓴다. */
         public Setup only(Section section) {
-            return new Setup(company, mode, List.of(section), groupId, deleteAfter, voice, rate, coreValues);
+            return new Setup(company, mode, List.of(section), groupId, deleteAfter, voice, rate,
+                    section.type() == InterviewType.PERSONALITY ? coreValues : List.of());
         }
     }
 

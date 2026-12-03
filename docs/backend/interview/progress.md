@@ -18,7 +18,7 @@
 
 | 요청 | 본문 | 응답 |
 | --- | --- | --- |
-| `POST /api/v1/interviews` | `company`, `mode`, `sections: [{type, count}]`(진행 순서), `groupId`, `deleteAfter`. `sections`가 없으면 `type`, `count` 하나로 만든다 | 201 `{id}` |
+| `POST /api/v1/interviews` | `company`, `mode`, `sections: [{type, count}]`(진행 순서), `groupId`, `deleteAfter`, `voice`, `speed`, `coreValues`. `sections`가 없으면 `type`, `count` 하나로 만든다 | 201 `{id}` |
 | `GET /api/v1/interviews/{id}` | | `{id, mode, type, sections: [{type, count}], questions: [{id, type, category, text, hint}]}` 진행 중일 때만. `type`은 첫 섹션 |
 | `POST /api/v1/interviews/{id}/questions/{questionId}/answer` | `seconds`, `transcript`(선택) | `{followUp}` |
 | `POST /api/v1/interviews/{id}/finish` | | 200 |
@@ -29,6 +29,7 @@
 - 섹션마다 질문을 차례로 만든 뒤(AI는 섹션 순서대로 부른다), 회차·섹션(`interview`)·질문을 한 트랜잭션에 저장한다. 질문 `seq`는 섹션을 이어서 매긴다.
 - 한 섹션이라도 만들지 못하면 회차를 만들지 않는다. 이용 한도는 묶어도 1회로 센다.
 - 서류 그룹은 경험·인성 섹션에만 저장하고 CS 섹션은 비운다.
+- 결과(`GET /api/v1/interviews/{id}/result`)는 저장된 회차 점수를 한 번 반올림한 `score`(평가 불가면 null), `sections: [{type, count, score}]`(진행 순서)와 문항마다 `type`을 준다. 문항 번호는 섹션마다 Q1부터 다시 센다. 섹션 점수는 그 섹션 평가의 `totalScore`를 반올림한 값이고, 평가 전이면 null이다.
 
 ## 범위 밖
 

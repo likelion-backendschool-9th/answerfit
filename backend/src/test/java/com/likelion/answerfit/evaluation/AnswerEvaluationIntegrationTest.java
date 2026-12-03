@@ -37,6 +37,8 @@ import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
+import com.likelion.answerfit.interview.application.port.out.InterviewResultPort;
+import com.likelion.answerfit.interview.domain.model.InterviewResultView;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
 import com.likelion.answerfit.interview.entity.SessionStatus;
@@ -65,6 +67,7 @@ class AnswerEvaluationIntegrationTest {
 
     @Autowired private AnswerEvaluationUseCase evaluations;
     @Autowired private EntityManager em;
+    @Autowired private InterviewResultPort results;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mvc;
@@ -132,6 +135,43 @@ class AnswerEvaluationIntegrationTest {
         assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
         assertThat(session(ids.session()).getTotalScore()).isEqualByComparingTo("75.25");
         assertThat(sectionOf(ids.session()).getAvgAnswerSeconds()).isEqualByComparingTo("75.0");
+    }
+
+    @Test
+    void 묶은_면접은_섹션마다_점수를_내고_결과에_섹션과_섹션별_질문_번호를_보인다() {
+        long sessionId = tx.execute(s -> {
+            var session = InterviewSession.builder().runMode(RunMode.REAL).companyType(CompanyType.PRIVATE).build();
+            em.persist(session);
+            short seq = 1;
+            short order = 1;
+            for (var type : List.of(InterviewType.EXPERIENCE, InterviewType.PERSONALITY)) {
+                em.persist(Interview.builder().session(session).usersId(member).sectionOrder(order++)
+                        .interviewType(type).questionCount((short) 3).documentGroupId(999L).build());
+                var main = InterviewQuestion.createGenerated(session, type, seq++, type + " 질문", "의도", null, null);
+                main.recordAnswer(type + " 답변", null, null, (short) 60, null);
+                main.recordAiMeta("VALID", "{\"rubricMeta\":{\"targetUnitIds\":[\"U2\"],\"targetCriteriaIds\":[\"U2-C1\"]}}");
+                em.persist(main);
+            }
+            session.startAnalyzing();
+            return session.getId();
+        });
+
+        drain();
+
+        assertThat(CALLS).extracting(Call::path).contains("/internal/v1/experience/thread-evaluations",
+                "/internal/v1/personality/thread-evaluations");
+        assertThat(CALLS.stream().filter(call -> call.path().endsWith("/section-scores")).count()).isEqualTo(2);
+        var result = tx.execute(s -> results.get(member, sessionId)).orElseThrow().result();
+        assertThat(result.sections()).extracting(InterviewResultView.Section::type).containsExactly("experience", "personality");
+        assertThat(result.sections()).extracting(InterviewResultView.Section::score).containsExactly(75, 75);
+        assertThat(result.items()).extracting(InterviewResultView.Item::label).containsExactly("Q1", "Q1");
+        assertThat(result.items()).extracting(InterviewResultView.Item::type).containsExactly("experience", "personality");
+        jdbc.update("update interview set total_score = case when interview_type = 'EXPERIENCE' then 79.10 else 79.60 end where session_id = ?", sessionId);
+        jdbc.update("update interview_sessions set total_score = 79.35 where id = ?", sessionId);
+        var fractional = tx.execute(s -> results.get(member, sessionId)).orElseThrow().result();
+        assertThat(fractional.sections()).extracting(InterviewResultView.Section::score).containsExactly(79, 80);
+        assertThat(fractional.score()).isEqualTo(79);
+
     }
 
     @Test
