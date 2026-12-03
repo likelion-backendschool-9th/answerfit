@@ -12,6 +12,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
@@ -27,6 +28,8 @@ public final class HttpInterviewAi implements InterviewAi {
 
     // AI 서버 personality/probe_policy.py의 가정형 꼬리질문 ID
     private static final String SITUATIONAL_PROBE = "SITUATIONAL";
+    private static final int MAX_HINTS = 100;
+    private static final int MAX_HINT_LENGTH = 50;
 
     private final String base;
     private final JsonMapper json;
@@ -184,10 +187,19 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure {
-        URI uri = URI.create(base + "/internal/v1/transcriptions/upload?locale=ko-KR&requestId=" + requestId);
+    public String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure {
+        var uri = UriComponentsBuilder.fromUriString(base + "/internal/v1/transcriptions/upload")
+                .queryParam("locale", "ko-KR").queryParam("requestId", requestId);
+        // AI 서버는 50자 이하 힌트를 100개까지 받는다. 값은 변수로 넣어야 B+Tree의 +까지 인코딩된다.
+        Map<String, String> hints = new HashMap<>();
+        phraseHints.stream().map(String::strip).filter(hint -> !hint.isEmpty() && hint.length() <= MAX_HINT_LENGTH)
+                .distinct().limit(MAX_HINTS).forEach(hint -> {
+                    String name = "h" + hints.size();
+                    hints.put(name, hint);
+                    uri.queryParam("phraseHints", "{" + name + "}");
+                });
         try {
-            String response = speech.post().uri(uri).contentType(MediaType.parseMediaType(mediaType)).body(audio)
+            String response = speech.post().uri(uri.encode().buildAndExpand(hints).toUri()).contentType(MediaType.parseMediaType(mediaType)).body(audio)
                     .retrieve().body(String.class);
             return json.readTree(response).path("text").asString("");
         } catch (RestClientResponseException failure) {

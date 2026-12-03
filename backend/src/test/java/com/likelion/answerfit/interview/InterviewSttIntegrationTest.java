@@ -119,7 +119,7 @@ class InterviewSttIntegrationTest {
 
         Call stt = CALLS.getFirst();
         assertThat(stt.path()).isEqualTo("/internal/v1/transcriptions/upload");
-        assertThat(stt.query()).contains("locale=ko-KR").contains("requestId=");
+        assertThat(stt.query()).contains("locale=ko-KR").contains("requestId=").contains("phraseHints=B%2BTree");
         assertThat(stt.contentType()).startsWith("video/webm");
         assertThat(stt.body()).isEqualTo(WEBM);
         assertThat(CALLS.get(1).path()).isEqualTo("/internal/v1/cs/turn-evaluations");
@@ -260,7 +260,7 @@ class InterviewSttIntegrationTest {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
-                var call = new Call(exchange.getRequestURI().getPath(), exchange.getRequestURI().getQuery(),
+                var call = new Call(exchange.getRequestURI().getPath(), exchange.getRequestURI().getRawQuery(),
                         exchange.getRequestHeaders().getFirst("Content-Type"), exchange.getRequestBody().readAllBytes());
                 CALLS.add(call);
                 Reply reply = REPLY.get().apply(call);

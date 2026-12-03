@@ -49,8 +49,11 @@ public interface InterviewStore {
     /** cutoff 전에 만든 질문 음성을 지우고 지운 개수를 돌려준다. */
     int deleteSpeechesBefore(Instant cutoff);
 
-    /** 아직 답하지 않은 본인 문항에 저장된 녹화 키. 답했거나 녹화가 없으면 비어 있다. */
-    Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId);
+    /** 아직 답하지 않은 본인 문항에 저장된 녹화. 답했거나 녹화가 없으면 비어 있다. */
+    Optional<UnansweredVideo> unansweredVideo(long memberId, long sessionId, long questionId);
+
+    /** sttHints는 CS 질문(꼬리질문은 메인 질문)의 문제은행 키워드다. 다른 유형이면 비어 있다. */
+    record UnansweredVideo(String key, List<String> sttHints) {}
 
     /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
     AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript);
