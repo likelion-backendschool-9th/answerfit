@@ -413,3 +413,11 @@ html:active-view-transition-type(result-next, result-previous)::view-transition-
     --page-gutter: var(--space-5);
   }
 }
+
+/* 야간 모드에서 인쇄해도 종이는 흰 바탕으로 뽑는다(면접 결과 보고서 PrintReport) */
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+}
