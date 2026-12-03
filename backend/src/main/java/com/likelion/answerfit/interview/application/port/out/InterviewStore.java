@@ -45,6 +45,14 @@ public interface InterviewStore {
     /** 다른 요청이 같은 음성을 먼저 저장했으면 그대로 둔다. */
     void saveSpeech(String speechKey, String voice, byte[] audio);
 
+    /** 임베딩이 없거나 임베딩한 뒤 모범답안이 바뀐 승인 CS 질문. 최대 limit개 */
+    List<ModelAnswer> staleModelAnswers(int limit);
+
+    /** embeddings.vectors()는 answers와 순서가 같다. */
+    void saveModelAnswerEmbeddings(List<ModelAnswer> answers, InterviewAi.Embeddings embeddings);
+
+    record ModelAnswer(long questionId, String text) {}
+
     /** 아직 답하지 않은 본인 문항에 저장된 녹화 키. 답했거나 녹화가 없으면 비어 있다. */
     Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId);
 

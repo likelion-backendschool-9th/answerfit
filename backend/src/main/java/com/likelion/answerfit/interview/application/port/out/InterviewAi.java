@@ -16,6 +16,9 @@ public interface InterviewAi {
 
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
+    /** 모범답안을 임베딩한다. CS 답변 유사도에 다시 쓴다. */
+    Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure;
+
     /** 무음이면 빈 문자열이다. */
     String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
 
@@ -44,7 +47,13 @@ public interface InterviewAi {
     record Turn(long questionId, boolean main, String text, String answerText) {}
 
     /** CS 메인 질문의 문제은행 값 */
-    record Bank(String category, String modelAnswer, List<String> keywords) {}
+    /** embedding은 저장해 둔 모범답안 임베딩이다. 없거나 모범답안이 바뀌었으면 null이다. */
+    record Bank(String category, String modelAnswer, List<String> keywords, Embedding embedding) {}
+
+    record Embedding(String model, float[] vector) {}
+
+    /** vectors는 보낸 문장과 순서가 같다. */
+    record Embeddings(String model, List<float[]> vectors) {}
 
     /** mainMeta는 메인 질문의 rubric_meta, followUpMetas는 이미 낸 꼬리질문들의 rubric_meta다. */
     record TurnInput(String requestId, InterviewType type, CompanyType companyType, Turn main, JsonNode mainMeta,

@@ -24,6 +24,8 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.BankCan
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PersonalitySetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PlannedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.Embedding;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.Embeddings;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
@@ -39,6 +41,7 @@ import com.likelion.answerfit.interview.entity.QuestionSpeech;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.SessionStatus;
 import com.likelion.answerfit.question.entity.Question;
+import com.likelion.answerfit.question.entity.QuestionEmbedding;
 import com.likelion.answerfit.question.entity.QuestionKeyword;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.entity.QuestionStatus;
@@ -345,10 +348,55 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private Bank bank(Long questionId) {
         var question = questionId == null ? null : em.find(Question.class, questionId);
-        if (question == null) return new Bank("", "", List.of());
-        return new Bank(question.getCategory() == null ? "" : question.getCategory().getName(),
-                question.getModelAnswer() == null ? "" : question.getModelAnswer(),
-                question.getKeywords().stream().map(QuestionKeyword::getKeyword).toList());
+        if (question == null) return new Bank("", "", List.of(), null);
+        String answer = question.getModelAnswer() == null ? "" : question.getModelAnswer();
+        var stored = em.find(QuestionEmbedding.class, question.getId());
+        // 임베딩한 뒤 모범답안이 바뀌었으면 보내지 않는다. AI 서버가 지금 모범답안으로 다시 만든다.
+        var embedding = stored != null && stored.getContentHash().equals(sha256(answer))
+                ? new Embedding(stored.getEmbeddingModel(), stored.getEmbedding()) : null;
+        return new Bank(question.getCategory() == null ? "" : question.getCategory().getName(), answer,
+                question.getKeywords().stream().map(QuestionKeyword::getKeyword).toList(), embedding);
+    }
+
+    @Override
+    public List<ModelAnswer> staleModelAnswers(int limit) {
+        return transaction.execute(status -> {
+            var rows = em.createQuery("""
+                    select q.id, q.modelAnswer, e.contentHash from Question q left join QuestionEmbedding e
+                    on e.questionId = q.id where q.major = :major and q.status = :approved and q.deletedAt is null
+                    and q.modelAnswer is not null and q.modelAnswer <> '' order by q.id
+                    """, Object[].class).setParameter("major", QuestionMajor.CS)
+                    .setParameter("approved", QuestionStatus.APPROVED).getResultList();
+            // shortcut: 해시를 자바에서 비교해 승인 CS 질문을 모두 읽는다. 수천 건을 넘으면 해시를 questions에 둔다.
+            return rows.stream().filter(row -> !sha256((String) row[1]).equals(row[2]))
+                    .limit(limit).map(row -> new ModelAnswer((Long) row[0], (String) row[1])).toList();
+        });
+    }
+
+    @Override
+    public void saveModelAnswerEmbeddings(List<ModelAnswer> answers, Embeddings embeddings) {
+        if (embeddings.vectors().size() != answers.size()) throw new IllegalArgumentException("임베딩 개수가 다릅니다.");
+        transaction.executeWithoutResult(status -> {
+            for (int index = 0; index < answers.size(); index++) {
+                var answer = answers.get(index);
+                float[] vector = embeddings.vectors().get(index);
+                var stored = em.find(QuestionEmbedding.class, answer.questionId());
+                if (stored == null) {
+                    em.persist(new QuestionEmbedding(answer.questionId(), embeddings.model(), vector, sha256(answer.text())));
+                } else {
+                    stored.replace(embeddings.model(), vector, sha256(answer.text()));
+                }
+            }
+        });
+    }
+
+    private static String sha256(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     /** 입력 오류가 아니라 상태 충돌이다. 프론트가 결과 화면으로 보낼 수 있게 구분한다. */

@@ -127,6 +127,11 @@ public final class HttpInterviewAi implements InterviewAi {
             main.put("text", input.main().text()).put("category", input.bank().category())
                     .put("modelAnswer", input.bank().modelAnswer());
             input.bank().keywords().forEach(main.putArray("keywords")::add);
+            var embedding = input.bank().embedding();
+            if (embedding != null) {
+                ArrayNode vector = main.putObject("modelAnswerEmbedding").put("model", embedding.model()).putArray("vector");
+                for (float value : embedding.vector()) vector.add(value);
+            }
             body.put("supplementUsed", input.followUpMetas().stream()
                     .anyMatch(meta -> "SUPPLEMENT".equals(meta.path("followUpType").asString(null))));
         } else {
@@ -161,6 +166,24 @@ public final class HttpInterviewAi implements InterviewAi {
             next = new FollowUp(followUp.path("text").asString(), followUp.path("intent").asString(null), meta);
         }
         return new TurnOutcome(response.path("precheck").asString(null), currentMeta, next);
+    }
+
+    @Override
+    public Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("purpose", "MODEL_ANSWER");
+        texts.forEach(body.putArray("texts")::add);
+        JsonNode response = post(turns, "/embeddings", body, "모범답안을 임베딩하지 못했어요.");
+        List<float[]> vectors = new ArrayList<>();
+        for (JsonNode node : response.path("vectors")) {
+            float[] vector = new float[node.size()];
+            for (int index = 0; index < vector.length; index++) vector[index] = node.get(index).floatValue();
+            vectors.add(vector);
+        }
+        String model = response.path("model").asString("");
+        if (model.isBlank() || vectors.size() != texts.size() || vectors.stream().anyMatch(vector -> vector.length == 0)) {
+            throw new AiFailure("모범답안 임베딩 응답이 올바르지 않아요.");
+        }
+        return new Embeddings(model, vectors);
     }
 
     @Override
