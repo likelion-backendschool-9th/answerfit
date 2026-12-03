@@ -190,6 +190,11 @@ public class InterviewQuestion {
         this.audioKey = key;
     }
 
+    // 글자로 바꾼 음성 파일을 지운 뒤 호출한다. 그사이 다른 음성이 올라왔으면 그대로 둔다.
+    public void clearAudio(String key) {
+        if (key.equals(audioKey)) this.audioKey = null;
+    }
+
     // 영상 삭제 배치가 호출한다. 같이 저장한 음성도 지운다.
     public void clearVideo() {
         this.videoKey = null;

@@ -105,7 +105,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
-        if (record.audioKey() != null) discardAudio(record.audioKey());
+        if (record.audioKey() != null) discardAudio(questionId, record.audioKey());
         if (record.replay()) return record.existingFollowUp();
         InterviewAi client = ai.get();
         if (record.input() == null || client == null) return null;
@@ -117,13 +117,17 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
-    private void discardAudio(String key) {
+    /** 지우지 못하면 키를 남긴다. 나가기나 영상 보관 만료가 영상과 같이 다시 지운다. */
+    private void discardAudio(long questionId, String key) {
         try {
             files.delete(key);
         } catch (IOException failure) {
-            // 답은 이미 기록했다. 남은 파일은 영상 보관 기간이 끝나도 지워지지 않으므로 찾을 수 있게 남긴다.
-            log.warn("글자로 바꾼 답변 음성을 지우지 못함: key={}", key, failure);
+            // 녹음 키는 로그에 남기지 않는다(stt.md 시나리오 8).
+            log.warn("글자로 바꾼 답변 음성을 지우지 못함: questionId={}, error={}", questionId,
+                    failure.getClass().getSimpleName());
+            return;
         }
+        store.clearAudio(questionId, key);
     }
 
     /** 저장된 녹화를 글자로 바꾼다. 녹화가 없거나 바꿀 수 없는 녹화면 null, 무음이면 빈 문자열이다. */

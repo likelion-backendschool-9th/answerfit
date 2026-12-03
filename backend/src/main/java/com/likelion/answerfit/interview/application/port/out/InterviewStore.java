@@ -57,7 +57,10 @@ public interface InterviewStore {
     /** 묻지 않은 꼬리질문을 지우고 분석을 시작한다. 이미 분석 중이면 그대로 둔다. */
     void finish(long memberId, long sessionId);
 
+    /** 음성 파일을 지운 뒤 문항의 음성 키를 지운다. 키가 그사이 바뀌었으면 그대로 둔다. */
+    void clearAudio(long questionId, String audioKey);
+
     /** input이 null이면 AI를 부르지 않는다(답변 텍스트 없음, 재전송). */
-    /** audioKey는 답을 기록하면서 떼어 낸 글자 변환용 음성이다. 호출한 쪽이 파일을 지운다. */
+    /** audioKey는 다 쓴 글자 변환용 음성이다. 호출한 쪽이 파일을 지운 뒤 clearAudio를 부른다. */
     record AnswerRecord(boolean replay, QuestionView existingFollowUp, TurnInput input, String audioKey) {}
 }
