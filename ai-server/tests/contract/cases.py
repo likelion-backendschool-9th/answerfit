@@ -116,6 +116,10 @@ def embeddings(_: Responses) -> Case:
     )
 
 
+def llm_status(_: Responses) -> Case:
+    return Case("llm-status/ok", "llm-status", {"requestId": REQUEST_ID, "activeProvider": "openai"})
+
+
 def question_answer(_: Responses) -> Case:
     request = {
         "generationId": "5f0c7b52-8a1e-4a52-9a0c-2f5f7c3a1b11",
@@ -667,7 +671,7 @@ def section_cs(responses: Responses) -> Case:
 
 
 def error_track(responses: Responses) -> Case:
-    request = {**section_cs(responses).request, "companyType": "PUBLIC"}
+    request = {**section_cs(responses).request, "companyType": "PUBLIC", "interviewType": "PT"}
     return Case("errors/track-not-supported", "section-scores", request, status=422)
 
 
@@ -692,6 +696,7 @@ CASES = (
     uploaded_transcription,
     speech_synthesis,
     embeddings,
+    llm_status,
     question_answer,
     question_set,
     exp_turn_follow_up,

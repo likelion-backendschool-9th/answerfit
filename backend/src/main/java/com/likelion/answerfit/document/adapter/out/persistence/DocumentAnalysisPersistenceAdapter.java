@@ -2,6 +2,7 @@ package com.likelion.answerfit.document.adapter.out.persistence;
 
 import com.likelion.answerfit.document.application.port.out.DocumentAnalysisPort;
 import com.likelion.answerfit.document.entity.Document;
+import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
 import com.likelion.answerfit.document.entity.DocumentGroup;
 import com.likelion.answerfit.global.exception.CustomException;
@@ -94,18 +95,24 @@ public class DocumentAnalysisPersistenceAdapter implements DocumentAnalysisPort 
                 .setParameter("id", input.id())
                 .executeUpdate();
         if (input.type().equals("JOB_DESCRIPTION")) {
-            int index = 0;
-            for (var competency : result.competencies())
-                em.persist(
-                        DocumentCompetency.builder()
-                                .document(document)
-                                .name(competency.name())
-                                .description(competency.description())
-                                .evidence(competency.evidence())
-                                .sortOrder(index++)
-                                .build());
+            persist(document, result.competencies(), CompetencyKind.JOB_SKILL);
+            persist(document, result.coreValues(), CompetencyKind.CORE_VALUE);
         }
         document.finishAnalysis(result.text());
+    }
+
+    private void persist(Document document, List<Competency> items, CompetencyKind kind) {
+        int index = 0;
+        for (var competency : items)
+            em.persist(
+                    DocumentCompetency.builder()
+                            .document(document)
+                            .name(competency.name())
+                            .description(competency.description())
+                            .evidence(competency.evidence())
+                            .sortOrder(index++)
+                            .kind(kind)
+                            .build());
     }
 
     public void fail(Input input, String message) {

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
 import com.likelion.answerfit.experience.domain.model.Experience;
@@ -28,6 +29,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.Planned
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Competency;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.ExperienceDetail;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.CoreValue;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
@@ -46,6 +48,7 @@ import com.likelion.answerfit.question.entity.Question;
 import com.likelion.answerfit.question.entity.QuestionKeyword;
 import com.likelion.answerfit.question.entity.QuestionMajor;
 import com.likelion.answerfit.question.entity.QuestionStatus;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -65,13 +68,15 @@ public class InterviewProgressPersistence implements InterviewStore {
     private final TransactionTemplate transaction;
     private final JsonMapper json;
     private final ExperiencePort experiences;
+    private final UsageUseCase usages;
 
     public InterviewProgressPersistence(EntityManager em, PlatformTransactionManager transactions, JsonMapper json,
-                                        ExperiencePort experiences) {
+            ExperiencePort experiences, UsageUseCase usages) {
         this.em = em;
         this.experiences = experiences;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
+        this.usages = usages;
     }
 
     @Override
@@ -172,8 +177,18 @@ public class InterviewProgressPersistence implements InterviewStore {
                     .getResultList();
             return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
                     candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
-                            question.getContent(), question.getHint())).toList(), asked);
+                            question.getContent(), question.getHint())).toList(), asked, coreValues(setup.groupId()));
         });
+    }
+
+    /** 서류 그룹의 직무기술서에서 뽑은 핵심가치(#108). 그룹이 없으면 비어 있다 */
+    private List<CoreValue> coreValues(Long groupId) {
+        if (groupId == null) return List.of();
+        return em.createQuery("""
+                select c from DocumentCompetency c where c.document.documentGroup.id = :group
+                and c.document.deletedAt is null and c.kind = :kind order by c.document.id, c.sortOrder
+                """, DocumentCompetency.class).setParameter("group", groupId).setParameter("kind", CompetencyKind.CORE_VALUE)
+                .getResultList().stream().map(value -> new CoreValue(value.getId(), value.getName())).toList();
     }
 
     @Override
@@ -183,8 +198,11 @@ public class InterviewProgressPersistence implements InterviewStore {
             var session = start(memberId, setup, setup.groupId());
             short seq = 1;
             for (var planned : questions) {
-                var question = InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
-                        planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
+                var question = planned.bankQuestionId() == null
+                        ? InterviewQuestion.createGenerated(session, InterviewType.PERSONALITY, seq++, planned.text(),
+                                planned.intent(), planned.hint(), null)
+                        : InterviewQuestion.createFromBank(session, InterviewType.PERSONALITY, seq++,
+                                planned.bankQuestionId(), planned.text(), planned.hint(), planned.intent());
                 question.recordAiMeta(null, json.writeValueAsString(planned.meta()));
                 em.persist(question);
             }
@@ -210,6 +228,8 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     private InterviewSession start(long memberId, Setup setup, Long groupId) {
+        // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다.
+        usages.requireRemainingForUpdate(memberId);
         var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
                 .interviewDate(setup.deleteAfter()).build();
         em.persist(session);

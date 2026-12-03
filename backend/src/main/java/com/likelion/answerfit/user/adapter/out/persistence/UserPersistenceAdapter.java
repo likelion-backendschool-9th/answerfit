@@ -47,13 +47,14 @@ public class UserPersistenceAdapter implements UserPort {
     }
 
     @Override
-    public void changeDailyInterviewLimit(Long userId, Integer limit) {
-        repository.updateDailyInterviewLimit(userId, limit);
+    public void changeInterviewLimit(Long userId, Integer limit, boolean unlimited) {
+        repository.updateInterviewLimit(userId, unlimited ? null : limit, unlimited);
     }
 
     @Override
-    public Optional<DailyLimitSetting> findActiveDailyLimit(Long userId) {
-        return repository.findActiveById(userId).map(user -> new DailyLimitSetting(user.getDailyInterviewLimit()));
+    public Optional<InterviewLimitSetting> findActiveInterviewLimit(Long userId) {
+        return repository.findActiveInterviewLimit(userId)
+                .map(row -> new InterviewLimitSetting(row.getCustom(), row.isUnlimited()));
     }
 
     @Override

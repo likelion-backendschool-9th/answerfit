@@ -13,6 +13,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -62,6 +66,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"answerfit.question.seed-enabled=false", "answerfit.interview.ai.enabled=true",
+        "answerfit.ai-token.alert-enabled=false", "answerfit.ai-token.poll-enabled=false",
         "answerfit.interview.ai.token=test-token"})
 @AutoConfigureMockMvc
 class InterviewProgressIntegrationTest {
@@ -118,10 +123,20 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 공기업_CS_면접도_만든다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+
+        call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("cs"))
+                .andExpect(jsonPath("$.data.questions.length()").value(3));
+    }
+
+    @Test
     void 지원하지_않는_설정은_만들지_않는다() throws Exception {
         bank(3);
         for (String body : List.of(
-                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
+                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9}",
                 "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
@@ -335,6 +350,82 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 계정당_한도를_다_쓰면_면접을_만들지_않는다() throws Exception {
+        bank(3);
+        jdbc.update("update users set interview_limit = 1 where id = ?", member);
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        create(member, body);
+
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
+    }
+
+    @Test
+    void 무제한이면_기본_한도를_넘어도_면접을_만든다() throws Exception {
+        bank(3);
+        jdbc.update("update users set interview_limit = 1, interview_unlimited = true where id = ?", member);
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        for (int round = 0; round < 4; round++) create(member, body);
+    }
+
+    @Test
+    void 한도가_0이면_AI로_질문을_만들기_전에_막는다() throws Exception {
+        long group = documents(member);
+        jdbc.update("update users set interview_limit = 0 where id = ?", member);
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}"),
+                member).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
+        assertThat(CALLS).isEmpty();
+    }
+
+    @Test
+    void AI_생성_도중_한도가_소진되면_경험과_인성_면접을_저장하지_않는다() throws Exception {
+        long group = documents(member);
+        personalityBank(4);
+        for (String type : List.of("experience", "personality")) {
+            jdbc.update("update users set interview_limit = 1 where id = ?", member);
+            CALLS.clear();
+            REPLY.set(call -> {
+                jdbc.update("update users set interview_limit = 0 where id = ?", member);
+                return reply(call);
+            });
+            String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"" + type
+                    + "\",\"count\":3,\"groupId\":\"" + group + "\"}";
+            call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
+            assertThat(CALLS).hasSize(1);
+            assertThat(jdbc.queryForObject("select count(*) from interview where users_id = ?", Long.class, member)).isZero();
+        }
+    }
+
+    @Test
+    void 마지막_한_회를_동시에_요청하면_하나만_저장한다() throws Exception {
+        bank(3);
+        jdbc.update("update users set interview_limit = 1 where id = ?", member);
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var tasks = IntStream.range(0, 2).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
+                        .andReturn().getResponse();
+            })).toList();
+            start.countDown();
+            var results = new ArrayList<Integer>();
+            for (var task : tasks) {
+                var response = task.get(10, TimeUnit.SECONDS);
+                results.add(response.getStatus());
+                if (response.getStatus() == 409) assertThat(response.getContentAsString()).contains("BACKEND-BUSINESS-602");
+            }
+            assertThat(results).containsExactlyInAnyOrder(201, 409);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from interview where users_id = ?", Long.class, member)).isEqualTo(1);
+    }
+
+    @Test
     void 인성_면접은_능력단위가_있는_질문을_보내고_전에_받은_질문을_알린다() throws Exception {
         var bank = personalityBank(4);
         String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";
@@ -389,6 +480,36 @@ class InterviewProgressIntegrationTest {
         String key = field.substring(0, field.indexOf(':') + 1);
         return new Reply(reply.status(), reply.body().replaceFirst(java.util.regex.Pattern.quote(key) + "(\"[^\"]*\"|\\d+)",
                 java.util.regex.Matcher.quoteReplacement(field)));
+    }
+
+    @Test
+    void 인성_면접은_서류_그룹의_핵심가치를_보내고_가치_질문을_저장한다() throws Exception {
+        personalityBank(4);
+        long group = documents(member);
+        tx.executeWithoutResult(s -> {
+            var jd = em.createQuery("select d from Document d where d.documentGroup.id = :group and d.docType = :type",
+                    Document.class).setParameter("group", group).setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult();
+            em.persist(DocumentCompetency.builder().document(jd).name("고객 중심").description("고객에서 출발")
+                    .evidence("대용량 트래픽을 처리합니다").sortOrder(0)
+                    .kind(com.likelion.answerfit.document.entity.CompetencyKind.CORE_VALUE).build());
+        });
+
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,"
+                + "\"groupId\":\"" + group + "\"}");
+
+        JsonNode plan = CALLS.getFirst().body();
+        assertThat(plan.at("/coreValues").size()).isEqualTo(1);
+        assertThat(plan.at("/coreValues/0/name").asString()).isEqualTo("고객 중심");
+        var value = question(firstQuestion(id));
+        assertThat(value.getBankQuestionId()).isNull();
+        assertThat(value.getQuestionText()).contains("고객 중심");
+        call(get(INTERVIEWS + "/" + id), member).andExpect(jsonPath("$.data.questions.length()").value(3));
+
+        // 보내지 않은 가치의 질문은 받지 않는다. 그래서 개수가 모자라 실패한다.
+        REPLY.set(call -> rewrite(reply(call), "\"coreValueId\":999999"));
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"groupId\":\""
+                        + group + "\"}"), member).andExpect(status().isBadGateway());
     }
 
     @Test
@@ -587,7 +708,18 @@ class InterviewProgressIntegrationTest {
         if (call.path().endsWith("/personality/question-sets")) {
             var candidates = call.body().path("bankCandidates");
             StringBuilder questions = new StringBuilder();
-            for (int index = 0; index < call.body().path("questionCount").asInt(); index++) {
+            // 핵심가치를 보내면 AI 서버처럼 첫 질문을 정해 둔 틀의 가치 질문으로 만든다.
+            var value = call.body().path("coreValues").path(0);
+            int first = 0;
+            if (!value.isMissingNode()) {
+                questions.append("""
+                        {"order":1,"source":"GENERATED","bankQuestionId":null,"coreValueId":%d,
+                         "text":"우리 회사의 핵심가치인 '%s'를 실천한 경험을 말씀해 주세요.","hint":null,
+                         "targetUnitIds":["U4"],"targetCriteriaIds":["U4-C1"],"intent":"가치 정합"}"""
+                        .formatted(value.path("coreValueId").asLong(), value.path("name").asString()));
+                first = 1;
+            }
+            for (int index = first; index < call.body().path("questionCount").asInt(); index++) {
                 var candidate = candidates.get(candidates.size() - 1 - index);
                 if (index > 0) questions.append(',');
                 questions.append("""

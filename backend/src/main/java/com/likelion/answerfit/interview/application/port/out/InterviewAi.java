@@ -41,12 +41,18 @@ public interface InterviewAi {
 
     record BankCandidate(long bankQuestionId, String unitId, String text, String hint) {}
 
-    /** excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다. */
-    record PersonalitySetInput(String requestId, CompanyType companyType, int questionCount, List<BankCandidate> candidates,
-                               List<Long> excludedBankQuestionIds) {}
+    /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치. id는 document_competencies의 ID다(#132). */
+    record CoreValue(long id, String name) {}
 
-    /** meta는 interview_questions.rubric_meta에 그대로 저장한다. */
-    record PlannedQuestion(long bankQuestionId, String text, String hint, String intent, JsonNode meta) {}
+    /**
+     * excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다.
+     * coreValues가 있으면 AI가 가치 질문을 섞는다.
+     */
+    record PersonalitySetInput(String requestId, CompanyType companyType, int questionCount, List<BankCandidate> candidates,
+                               List<Long> excludedBankQuestionIds, List<CoreValue> coreValues) {}
+
+    /** bankQuestionId가 null이면 핵심가치 질문이다. meta는 interview_questions.rubric_meta에 그대로 저장한다. */
+    record PlannedQuestion(Long bankQuestionId, String text, String hint, String intent, JsonNode meta) {}
 
     record Turn(long questionId, boolean main, String text, String answerText) {}
 

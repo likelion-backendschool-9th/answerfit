@@ -17,7 +17,7 @@ from app.prompts.cs import feedback_schema
 from app.schemas.cs import CsJudgment
 from app.services.cs.thread_feedback import CsThreadFeedback
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 KEYWORDS = ["B+Tree", "정렬", "카디널리티"]
@@ -99,7 +99,7 @@ def post(
     thread: dict[str, Any] | None = None,
     **change: Any,
 ) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
     app.state.cs_thread_feedback = CsThreadFeedback(runner, app.state.rubrics, timeout_s)
     body = {
@@ -290,7 +290,7 @@ def test_excellent_answer_asks_for_advanced_topic() -> None:
 
 def test_scores_can_be_sent_to_section_scores() -> None:
     body = ok(post(make_llm()))
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     section = TestClient(app).post(
         "/internal/v1/section-scores",
         json={
@@ -349,8 +349,9 @@ def test_invalid_request(change: dict[str, Any]) -> None:
     assert llm.calls == 0
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_public_track_uses_private_rubric() -> None:
+    """공기업 CS 기준이 없어 사기업 기준으로 진행·평가한다."""
+    assert post(make_llm(), companyType="PUBLIC").status_code == 200
 
 
 def test_needs_internal_token() -> None:

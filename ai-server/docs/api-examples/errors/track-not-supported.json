@@ -4,7 +4,7 @@
   "request": {
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
     "companyType": "PUBLIC",
-    "interviewType": "CS",
+    "interviewType": "PT",
     "rubricVersion": "private-v4-2026-12-01/private-cs-v4-2026-12-01",
     "threads": [
       {
@@ -62,7 +62,7 @@
   "status": 422,
   "response": {
     "code": "TRACK_NOT_SUPPORTED",
-    "message": "지원하지 않는 면접이다: CS/PUBLIC",
+    "message": "지원하지 않는 면접이다: PT/PUBLIC",
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
   }
 }
