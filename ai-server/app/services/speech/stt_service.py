@@ -61,7 +61,13 @@ class SttService:
         self, request_id: UUID, audio: bytes, content_type: str, locale: str, phrase_hints: Sequence[str]
     ) -> TranscriptionResponse:
         result = await self._stt.transcribe(audio, content_type, locale, phrase_hints)
-        logger.info("stt_done requestId=%s bytes=%d durationSec=%.1f", request_id, len(audio), result.duration_sec)
+        logger.info(
+            "stt_done requestId=%s bytes=%d durationSec=%.1f dropped=%d",
+            request_id,
+            len(audio),
+            result.duration_sec,
+            result.dropped,
+        )
         return TranscriptionResponse(
             request_id=request_id,
             text=result.text,

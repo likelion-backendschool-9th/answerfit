@@ -37,7 +37,7 @@ public final class HttpInterviewAi implements InterviewAi {
 
     private final String base;
     private final JsonMapper json;
-    /** AI 서버에 Azure Speech 키·리전이 없을 때의 오류 코드 */
+    /** AI 서버에 STT 제공자 키가 없거나 키가 거절됐을 때의 오류 코드 */
     private static final String NOT_CONFIGURED = "SPEECH_NOT_CONFIGURED";
     // AI 서버는 질문 생성을 60초, 턴 점검을 8초 안에 끝낸다.
     private final RestClient generation;
@@ -240,9 +240,12 @@ public final class HttpInterviewAi implements InterviewAi {
         } catch (RestClientResponseException failure) {
             int status = failure.getStatusCode().value();
             String code = errorCode(failure);
-            // Azure 설정이 없으면 다시 보내도 같다. 다시 시도하게 하면 면접이 그 질문에서 멈춘다.
-            boolean retryable = (status == 408 || status == 429 || status >= 500) && !NOT_CONFIGURED.equals(code);
-            log.warn("답변 음성 STT 실패: status={}, code={}, retryable={}", status, code, retryable);
+            // STT 키가 없거나 거절되면 다시 보내도 같다. 다시 시도하게 하면 면접이 그 질문에서 멈춘다.
+            boolean notConfigured = NOT_CONFIGURED.equals(code);
+            boolean retryable = (status == 408 || status == 429 || status >= 500) && !notConfigured;
+            // 키 문제는 모든 답이 글자 없이 기록되므로 오류 로그 화면 기본(오류만)에 보이게 ERROR로 남긴다.
+            if (notConfigured) log.error("답변 음성 STT 설정 오류로 글자 없이 기록: status={}, code={}", status, code);
+            else log.warn("답변 음성 STT 실패: status={}, code={}, retryable={}", status, code, retryable);
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", retryable);
         } catch (RestClientException failure) {
             log.warn("답변 음성 STT를 위해 AI 서버에 연결하지 못함: {}", failure.getClass().getSimpleName());

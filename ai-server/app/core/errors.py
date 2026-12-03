@@ -31,7 +31,7 @@ class ErrorCode(StrEnum):
     LLM_QUOTA_EXCEEDED = ("LLM_QUOTA_EXCEEDED", 503)
     AUDIO_FETCH_FAILED = ("AUDIO_FETCH_FAILED", 502)
     STT_FAILED = ("STT_FAILED", 502)
-    # Azure가 요청을 거절했다(키·리전 오류, 읽을 수 없는 녹음). 다시 보내도 같다.
+    # STT 제공자가 녹음을 거절했다(읽을 수 없는 녹음 등). 다시 보내도 같다. 키 문제는 SPEECH_NOT_CONFIGURED다.
     STT_REJECTED = ("STT_REJECTED", 422)
     TTS_FAILED = ("TTS_FAILED", 502)
     EMBEDDING_FAILED = ("EMBEDDING_FAILED", 502)
