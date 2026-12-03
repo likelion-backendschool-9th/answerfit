@@ -83,6 +83,22 @@ async def test_connection_error() -> None:
     assert caught.value.code is ErrorCode.STT_FAILED
 
 
+async def test_synthesize_sets_rate() -> None:
+    sent: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(200, content=b"MP3")
+
+    await azure(handler).synthesize("질문 <1>", "ko-KR-SunHiNeural", "+15%")
+    prosody = ET.fromstring(sent[0].content)[0][0]
+    assert (prosody.tag, prosody.attrib["rate"], prosody.text) == (
+        "{http://www.w3.org/2001/10/synthesis}prosody",
+        "+15%",
+        "질문 <1>",
+    )
+
+
 async def test_synthesize_escapes_text() -> None:
     sent: list[httpx2.Request] = []
 

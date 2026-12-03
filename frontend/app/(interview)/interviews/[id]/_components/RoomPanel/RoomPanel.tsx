@@ -1,7 +1,8 @@
 import type { Dispatch } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { clock, type RoomEvent, type RoomState } from "@/features/interview/room";
+import { clock, sectionOf, type RoomEvent, type RoomState } from "@/features/interview/room";
+import { TYPE_LABEL } from "@/features/interview/setup";
 import { cn } from "@/lib/cn";
 import { AnswerMeter } from "../AnswerMeter/AnswerMeter";
 import styles from "./RoomPanel.module.css";
@@ -11,13 +12,24 @@ type Props = { state: RoomState; levels: number[]; dispatch: Dispatch<RoomEvent>
 export function RoomPanel({ state, levels, dispatch }: Props) {
   const { phase, question, questions, index } = state;
   const last = index + 1 === questions.length;
+  // 묶은 면접은 진행 표시를 섹션 단위로 한다
+  const section = sectionOf(state);
+  const bundled = section.total > 1;
+  const number = index - section.start + 1;
+  // 새 섹션의 첫 질문 동안 바뀐 유형을 알린다
+  const starting = bundled && section.number > 1 && index === section.start && !state.isFollowUp;
   const choosing = phase === "choosing";
 
   return (
     <section className={styles.panel} aria-label="면접 질문과 답변">
       <div className={styles.top}>
         <p className={styles.count}>
-          질문 {index + 1} <span className={styles.total}>/ {questions.length}</span>
+          {bundled && (
+            <span className={styles.section}>
+              섹션 {section.number}/{section.total} · {TYPE_LABEL[section.type]}
+            </span>
+          )}
+          질문 {number} <span className={styles.total}>/ {section.size}</span>
         </p>
         <p className={styles.elapsed} aria-label="지금까지 걸린 시간">
           {clock(state.totalSeconds)}
@@ -27,12 +39,17 @@ export function RoomPanel({ state, levels, dispatch }: Props) {
         </button>
       </div>
       <div className={styles.progress} aria-hidden="true">
-        {questions.map(({ id }, i) => (
-          <span key={id} className={cn(styles.segment, i <= index && styles.reached)} />
+        {questions.slice(section.start, section.start + section.size).map(({ id }, i) => (
+          <span key={id} className={cn(styles.segment, section.start + i <= index && styles.reached)} />
         ))}
       </div>
+      {starting && (
+        <p className={styles.notice} role="status">
+          <Icon name="info" size={20} /> {section.number}번째 섹션 · {TYPE_LABEL[section.type]}을 시작해요
+        </p>
+      )}
       <p className={styles.category}>
-        <span className={styles.badge}>{state.isFollowUp ? "꼬리" : `Q${index + 1}`}</span> {question.category}
+        <span className={styles.badge}>{state.isFollowUp ? "꼬리" : `Q${number}`}</span> {question.category}
       </p>
       <h1 className={cn(styles.question, (choosing || phase === "analyzing") && styles.faded)}>{question.text}</h1>
       {phase === "listening" && (

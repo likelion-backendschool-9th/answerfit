@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/Modal/Modal";
 import { DocumentGroupForm } from "@/features/document/components/DocumentGroupForm/DocumentGroupForm";
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { keepDateOf, TYPE_LABEL } from "@/features/interview/setup";
+import { keepDateOf, needsDocuments, TYPE_LABEL } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup } from "@/features/interview/types";
 import { Section } from "../Section/Section";
 import styles from "./DocumentSection.module.css";
@@ -17,10 +17,15 @@ type Props = { setup: InterviewSetup; groups: DocumentGroup[]; today: string; on
 export function DocumentSection({ setup, groups, today, onChange }: Props) {
   useAnalysisRefresh(groups);
   const [creating, setCreating] = useState(false);
+  // 경험 면접이 없으면(인성만) 서류 없이도 볼 수 있다
+  const optional = setup.sections.every(({ type }) => type !== "experience");
   return (
     <div className={styles.panel}>
       <p className={styles.reason}>
-        <Icon name="file" size={20} /> {TYPE_LABEL[setup.type]}을 골라서 아래 서류 정보가 필요해요.
+        <Icon name="file" size={20} />{" "}
+        {optional
+          ? "인성 면접은 서류가 없어도 볼 수 있어요. 서류를 고르면 서류에 맞춘 질문이 나와요."
+          : `${setup.sections.filter(({ type }) => needsDocuments(type)).map(({ type }) => TYPE_LABEL[type]).join(", ")}을 골라서 아래 서류 정보가 필요해요.`}
       </p>
       <Section
         title="서류 그룹"
@@ -32,6 +37,17 @@ export function DocumentSection({ setup, groups, today, onChange }: Props) {
         }
       >
         <div className={styles.groups} role="radiogroup" aria-label="서류 그룹">
+          {optional && (
+            <ChoiceCard
+              compact
+              name="group"
+              icon="users"
+              title="서류 없이 보기"
+              description="공통 인성 질문과 직접 입력한 핵심가치로 진행"
+              checked={setup.groupId === null}
+              onSelect={() => onChange({ groupId: null })}
+            />
+          )}
           {groups.map(({ id, name, description, interviewDate, error }) => (
             <ChoiceCard
               compact

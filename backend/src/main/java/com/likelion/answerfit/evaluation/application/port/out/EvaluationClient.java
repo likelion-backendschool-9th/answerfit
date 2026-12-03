@@ -17,6 +17,11 @@ public interface EvaluationClient {
 
     /** 경험 적합도(#140). input.experiences()가 비어 있지 않을 때만 부른다. */
     JsonNode judgeExperienceFit(ThreadInput input) throws EvaluationFailure;
+    /** turns의 마지막 턴을 CS 턴 판정으로 다시 판정한다. 앞의 턴은 같은 스레드의 이전 턴이다. */
+    CsJudgment judgeCsTurn(String requestId, CompanyType companyType, Bank bank, List<Turn> turns) throws EvaluationFailure;
+
+    /** judgment는 사전 검사에 걸리면 null이다. similarity는 턴 점검이 저장하는 값과 같은 숫자다. */
+    record CsJudgment(String precheck, JsonNode judgment, JsonNode similarity) {}
 
     /** meta는 interview_questions.rubric_meta다. 없으면 빈 객체다. */
     record Turn(long questionId, boolean main, String text, String answerText, String precheck, JsonNode meta) {}

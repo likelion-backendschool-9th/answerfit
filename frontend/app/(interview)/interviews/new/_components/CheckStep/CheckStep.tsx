@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
-import { SAMPLE_SPEECH_URL, speak } from "@/features/interview/speech";
+import { sampleSpeechUrl, speak } from "@/features/interview/speech";
+import type { SpeechSpeed, SpeechVoice } from "@/features/interview/types";
 import { useCamera, type CameraStatus } from "@/features/interview/useCamera";
 import { useMicLevels } from "@/features/interview/useMicLevels";
 import { cn } from "@/lib/cn";
@@ -28,9 +29,9 @@ const NO_CAMERA: Record<CameraStatus, string> = {
 type Tone = "ok" | "warn" | "pending" | "bad";
 type Check = { name: string; description: string; tone: Tone };
 
-type Props = { gazeReady: boolean; onReadyChange: (ready: boolean) => void };
+type Props = { gazeReady: boolean; voice: SpeechVoice; speed: SpeechSpeed; onReadyChange: (ready: boolean) => void };
 
-export function CheckStep({ gazeReady, onReadyChange }: Props) {
+export function CheckStep({ gazeReady, voice, speed, onReadyChange }: Props) {
   const { status, stream, cameraName, micName, retry } = useCamera();
   const levels = useMicLevels(stream, 3);
   const [heard, setHeard] = useState(false);
@@ -52,7 +53,7 @@ export function CheckStep({ gazeReady, onReadyChange }: Props) {
   function listen() {
     stopSpeaking.current?.();
     setSpeaking(true);
-    stopSpeaking.current = speak(SAMPLE, () => setSpeaking(false), SAMPLE_SPEECH_URL);
+    stopSpeaking.current = speak(SAMPLE, () => setSpeaking(false), sampleSpeechUrl(voice, speed));
   }
 
   const blocked = status === "denied" || status === "missing";

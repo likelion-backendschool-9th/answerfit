@@ -17,7 +17,12 @@ public record InterviewResultView(String state, Result result) {
             String groupName,
             Instant startedAt,
             String deleteAfter,
+            Integer score,
+            List<Section> sections,
             List<Item> items) {}
+
+    /** 묶은 면접의 섹션. 진행 순서대로이며 score는 섹션 점수다(없으면 null). */
+    public record Section(String type, int count, Integer score) {}
 
     public record KeywordCheck(String keyword, boolean said) {}
 
@@ -40,7 +45,7 @@ public record InterviewResultView(String state, Result result) {
             String tip,
             String transcript,
             boolean videoAvailable,
-            ExperienceFit experienceFit) {}
+            String type, ExperienceFit experienceFit) {}
 
     /**
      * 경험 면접 메인 질문의 경험 적합도(#140). 판정하지 않았으면 Item.experienceFit이 null이다.

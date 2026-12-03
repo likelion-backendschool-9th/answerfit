@@ -141,7 +141,7 @@ def test_speech_synthesis() -> None:
     assert response.headers["x-request-id"] == REQUEST_ID
 
 
-@pytest.mark.parametrize("change", [{"voice": "en-US-JennyNeural"}, {"text": ""}])
+@pytest.mark.parametrize("change", [{"voice": "en-US-JennyNeural"}, {"text": ""}, {"rate": "turbo"}])
 def test_invalid_synthesis_request(change: dict[str, Any]) -> None:
     response = post(make_client(), "speech-syntheses", {**TTS, **change})
     assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
@@ -195,6 +195,20 @@ def test_transcription_from_uploaded_audio(caplog: pytest.LogCaptureFixture) -> 
     assert "답변 원문" not in caplog.text
 
 
+def test_uploaded_audio_sends_phrase_hints() -> None:
+    seen: list[str] = []
+
+    def capture(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.content.decode())
+        return handle(request)
+
+    response = upload(
+        make_client(capture), b"AUDIO", path=f"{UPLOAD}&phraseHints=B%2BTree&phraseHints=%EC%B9%B4%EB%94%94"
+    )
+    assert response.json()["phraseHintsApplied"] is True
+    assert '"phraseList": {"phrases": ["B+Tree", "카디"]}' in seen[0]
+
+
 def test_uploaded_audio_limits() -> None:
     client = make_client()
     client.app.state.settings = client.app.state.settings.model_copy(update={"audio_max_bytes": 4})  # pyright: ignore[reportAttributeAccessIssue]
@@ -205,6 +219,9 @@ def test_uploaded_audio_limits() -> None:
         upload(make_client(), b"AUDIO", "text/html"),
         upload(make_client(), b""),
         upload(make_client(), b"AUDIO", path="transcriptions/upload?locale=ko-KR"),
+        upload(make_client(), b"AUDIO", path=f"{UPLOAD}&phraseHints="),
+        upload(make_client(), b"AUDIO", path=f"{UPLOAD}&phraseHints={'가' * 51}"),
+        upload(make_client(), b"AUDIO", path=UPLOAD + "&phraseHints=a" * 101),
     ):
         assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
 

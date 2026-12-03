@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { finishInterviewAction, submitAnswerAction } from "@/features/interview/actions";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
 import { discardRecordings, recordingUrl, uploadAnswerRecording, uploadRecordings } from "@/features/interview/recordings";
-import { initRoom, roomReducer, type Phase } from "@/features/interview/room";
+import { initRoom, roomReducer, sectionOf, type Phase } from "@/features/interview/room";
 import { MODE_LABEL, TYPE_LABEL } from "@/features/interview/setup";
 import { questionSpeechUrl, speak } from "@/features/interview/speech";
 import type { Interview } from "@/features/interview/types";
@@ -106,7 +106,7 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
           <span className={cn(styles.dot, dotStyle)} /> {statusLabel}
         </p>
         <p className={styles.chip}>
-          {TYPE_LABEL[interview.type]} · {MODE_LABEL[interview.mode]}
+          {TYPE_LABEL[sectionOf(state).type]} · {MODE_LABEL[interview.mode]}
         </p>
       </div>
       <DeviceChips status={status} gazeReady={gazeReady} />

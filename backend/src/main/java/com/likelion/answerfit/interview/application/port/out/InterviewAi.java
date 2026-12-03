@@ -2,6 +2,7 @@ package com.likelion.answerfit.interview.application.port.out;
 
 import java.util.List;
 
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 
@@ -16,11 +17,15 @@ public interface InterviewAi {
 
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
+    /** 모범답안을 임베딩한다. CS 답변 유사도에 다시 쓴다. */
+    Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure;
+
     /** 무음이면 빈 문자열이다. */
-    String transcribe(String requestId, byte[] audio, String mediaType) throws AiFailure;
+    /** phraseHints는 인식을 돕는 용어(Azure phrase list)다. */
+    String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure;
 
     /** 문장을 읽은 MP3 */
-    byte[] synthesize(String requestId, String text, String voice) throws AiFailure;
+    byte[] synthesize(String requestId, String text, String voice, SpeechRate rate) throws AiFailure;
 
     record SourceDocument(long documentId, String docType, String text) {}
 
@@ -42,7 +47,7 @@ public interface InterviewAi {
     record BankCandidate(long bankQuestionId, String unitId, String text, String hint) {}
 
     /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치. id는 document_competencies의 ID다(#132). */
-    record CoreValue(long id, String name) {}
+    record CoreValue(Long id, String name) {}
 
     /**
      * excludedBankQuestionIds는 이 회원이 전에 받은 질문이다. 다른 질문이 모자랄 때만 다시 나온다.
@@ -57,7 +62,13 @@ public interface InterviewAi {
     record Turn(long questionId, boolean main, String text, String answerText) {}
 
     /** CS 메인 질문의 문제은행 값 */
-    record Bank(String category, String modelAnswer, List<String> keywords) {}
+    /** embedding은 저장해 둔 모범답안 임베딩이다. 없거나 모범답안이 바뀌었으면 null이다. */
+    record Bank(String category, String modelAnswer, List<String> keywords, Embedding embedding) {}
+
+    record Embedding(String model, float[] vector) {}
+
+    /** vectors는 보낸 문장과 순서가 같다. */
+    record Embeddings(String model, List<float[]> vectors) {}
 
     /** mainMeta는 메인 질문의 rubric_meta, followUpMetas는 이미 낸 꼬리질문들의 rubric_meta다. */
     record TurnInput(String requestId, InterviewType type, CompanyType companyType, Turn main, JsonNode mainMeta,

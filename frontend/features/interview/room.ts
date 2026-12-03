@@ -1,4 +1,4 @@
-import type { Interview, InterviewMode, Question } from "./types";
+import type { Interview, InterviewMode, InterviewType, Question } from "./types";
 
 /** 실전 모드의 답변 제한 시간(초) */
 export const REAL_LIMIT_SECONDS = 120;
@@ -7,6 +7,8 @@ export type Phase = "listening" | "answering" | "analyzing" | "choosing" | "fini
 
 export type RoomState = {
   mode: InterviewMode;
+  /** 질문에 유형이 없을 때 쓰는 면접의 유형 */
+  type: InterviewType;
   questions: Question[];
   index: number;
   question: Question;
@@ -35,9 +37,10 @@ export type RoomEvent =
   | { type: "resume" }
   | { type: "tick" };
 
-export function initRoom({ mode, questions }: Interview): RoomState {
+export function initRoom({ mode, type, questions }: Interview): RoomState {
   return {
     mode,
+    type,
     questions,
     index: 0,
     question: questions[0],
@@ -112,6 +115,17 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
       return over ? { ...ticked, phase: "analyzing", hintOpen: false } : ticked;
     }
   }
+}
+
+export type RoomSection = { number: number; total: number; type: InterviewType; start: number; size: number };
+
+/** 메인 질문을 유형이 바뀌는 곳에서 나눠, 지금 질문이 속한 섹션을 찾는다. 묶지 않은 면접은 섹션 하나다 */
+export function sectionOf({ questions, index, type }: Pick<RoomState, "questions" | "index" | "type">): RoomSection {
+  const typeOf = (question: Question) => question.type ?? type;
+  const starts = questions.flatMap((question, i) => (i === 0 || typeOf(question) !== typeOf(questions[i - 1]) ? [i] : []));
+  const number = starts.filter((start) => start <= index).length;
+  const start = starts[number - 1];
+  return { number, total: starts.length, type: typeOf(questions[index]), start, size: (starts[number] ?? questions.length) - start };
 }
 
 /** 75 → 01:15 */
