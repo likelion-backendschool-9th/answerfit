@@ -40,6 +40,7 @@ import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
 import com.likelion.answerfit.document.entity.DocumentGroup;
+import com.likelion.answerfit.interview.adapter.in.scheduling.ModelAnswerEmbeddingWorker;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
 import com.likelion.answerfit.interview.entity.SessionStatus;
@@ -73,6 +74,7 @@ class InterviewProgressIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
+    @Autowired private ModelAnswerEmbeddingWorker embeddings;
     private TransactionTemplate tx;
     private long member;
 
@@ -135,6 +137,43 @@ class InterviewProgressIntegrationTest {
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}"), member)
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void CS_모범답안_임베딩을_저장해_턴_판정에_보내고_모범답안이_바뀌면_다시_만든다() throws Exception {
+        jdbc.update("delete from question_embeddings");
+        bank(3);
+        // 한 번에 100개씩 채운다. 다른 테스트가 남긴 승인 질문까지 모두 채운다.
+        for (int round = 0; round < 5; round++) embeddings.fill();
+        assertThat(jdbc.queryForObject("""
+                select count(*) from questions q where q.major = 'CS' and q.status = 'APPROVED' and q.deleted_at is null
+                and q.model_answer is not null and not exists (select 1 from question_embeddings e where e.question_id = q.id)
+                """, Integer.class)).isZero();
+
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long main = firstQuestion(id);
+        answer(id, main, "{\"seconds\":42,\"transcript\":\"B+Tree로 정렬됩니다.\"}").andExpect(status().isOk());
+        JsonNode stored = CALLS.getLast().body().at("/mainQuestion/modelAnswerEmbedding");
+        assertThat(stored.path("model").asString()).isEqualTo("emb-test");
+        assertThat(stored.path("vector").get(1).asDouble()).isEqualTo(0.5);
+
+        // 모범답안이 바뀌면 옛 임베딩은 보내지 않고, 다음 실행에서 그 질문만 다시 만든다.
+        long bankId = question(main).getBankQuestionId();
+        jdbc.update("update questions set model_answer = '바뀐 모범답안' where id = ?", bankId);
+        // 두 번째 면접은 첫 면접의 질문만 출제해 바뀐 질문이 반드시 나오게 한다.
+        String asked = mainQuestions(id).stream().map(q -> String.valueOf(question(q).getBankQuestionId()))
+                .collect(java.util.stream.Collectors.joining(","));
+        jdbc.update("update questions set deleted_at = current_timestamp where major = 'CS' and id not in (" + asked + ")");
+        String second = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        long changed = mainQuestions(second).stream().filter(q -> question(q).getBankQuestionId() == bankId).findFirst().orElseThrow();
+        CALLS.clear();
+        answer(second, changed, "{\"seconds\":42,\"transcript\":\"B+Tree로 정렬됩니다.\"}").andExpect(status().isOk());
+        assertThat(CALLS.getLast().body().at("/mainQuestion").has("modelAnswerEmbedding")).isFalse();
+        CALLS.clear();
+        embeddings.fill();
+        assertThat(CALLS).hasSize(1);
+        assertThat(CALLS.getFirst().body().path("texts")).hasSize(1);
+        assertThat(CALLS.getFirst().body().path("purpose").asString()).isEqualTo("MODEL_ANSWER");
     }
 
     @Test
@@ -503,6 +542,11 @@ class InterviewProgressIntegrationTest {
     private static Reply reply(Call call) {
         String requestId = call.body().path("requestId").asString();
         if (call.path().endsWith("/speech-syntheses")) return new Reply(200, "ID3-" + call.body().path("text").asString());
+        if (call.path().endsWith("/embeddings")) {
+            String vectors = String.join(",", java.util.Collections.nCopies(call.body().path("texts").size(), "[0.25,0.5]"));
+            return new Reply(200, "{\"requestId\":\"%s\",\"model\":\"emb-test\",\"dimension\":2,\"vectors\":[%s]}"
+                    .formatted(requestId, vectors));
+        }
         if (call.path().endsWith("/experience/question-sets")) {
             String question = """
                     {"order":%d,"text":"주문 조회가 느려진 원인을 어떻게 찾으셨나요? %d","targetUnitIds":["U2"],
