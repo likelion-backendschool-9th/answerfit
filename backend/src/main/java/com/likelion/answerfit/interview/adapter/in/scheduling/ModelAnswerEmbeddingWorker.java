@@ -1,5 +1,7 @@
 package com.likelion.answerfit.interview.adapter.in.scheduling;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +25,8 @@ public class ModelAnswerEmbeddingWorker {
 
     // AI 서버 /embeddings가 한 번에 받는 문장 수 상한과 같다.
     static final int BATCH = 100;
+    // UTF-8 바이트 수를 토큰 수의 보수적 상한으로 써 합산 300,000토큰보다 작게 나눈다.
+    static final int BYTE_BUDGET = 240_000;
 
     private final InterviewStore store;
     private final InterviewAi ai;
@@ -36,13 +40,28 @@ public class ModelAnswerEmbeddingWorker {
     public void fill() {
         var stale = store.staleModelAnswers(BATCH);
         if (stale.isEmpty()) return;
+        int start = 0;
+        int bytes = 0;
+        for (int index = 0; index < stale.size(); index++) {
+            int size = stale.get(index).text().getBytes(StandardCharsets.UTF_8).length;
+            if (bytes + size > BYTE_BUDGET && index > start) {
+                embed(stale.subList(start, index));
+                start = index;
+                bytes = 0;
+            }
+            bytes += size;
+        }
+        embed(stale.subList(start, stale.size()));
+    }
+
+    private void embed(List<InterviewStore.ModelAnswer> answers) {
         try {
             var result = ai.embedModelAnswers(UUID.randomUUID().toString(),
-                    stale.stream().map(InterviewStore.ModelAnswer::text).toList());
-            store.saveModelAnswerEmbeddings(stale, result);
+                    answers.stream().map(InterviewStore.ModelAnswer::text).toList());
+            store.saveModelAnswerEmbeddings(answers, result);
         } catch (AiFailure failure) {
             // 유사도는 저장한 임베딩이 없어도 AI 서버가 다시 만들어 잴 수 있다. 다음 실행에서 다시 한다.
-            log.warn("모범답안 임베딩을 만들지 못함: {}개", stale.size());
+            log.warn("모범답안 임베딩을 만들지 못함: {}개", answers.size());
         }
     }
 }
