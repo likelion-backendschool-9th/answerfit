@@ -325,6 +325,96 @@ class AnswerEvaluationIntegrationTest {
         assertThat(evaluation(ids.main()).getStatus()).isEqualTo(EvaluationStatus.DONE);
     }
 
+    @Test
+    void 보충_판정_중_취소_삭제_소유권_변경이면_늦은_판정을_버린다() {
+        for (String change : List.of("cancel", "delete", "lease")) {
+            var ids = cs(false);
+            CALLS.clear();
+            String original = jdbc.queryForObject("select rubric_meta from interview_questions where id = ?", String.class, ids.followUp());
+            REPLY.set(call -> {
+                if (change.equals("cancel")) jdbc.update("update interview_sessions set status = 'CANCELLED' where id = ?", ids.session());
+                if (change.equals("delete")) jdbc.update("update interview_sessions set deleted_at = current_timestamp where id = ?", ids.session());
+                if (change.equals("lease")) {
+                    jdbc.update("update answer_evaluations set lease_token = 'new-owner' where question_id = ?", ids.main());
+                    jdbc.update("update interview_questions set rubric_meta = ? where id = ?", "{\"latest\":\"new-owner\"}", ids.followUp());
+                }
+                return judged(call);
+            });
+            assertThat(evaluations.runOnce()).isTrue();
+            assertThat(CALLS).hasSize(1);
+            String stored = jdbc.queryForObject("select rubric_meta from interview_questions where id = ?", String.class, ids.followUp());
+            assertThat(stored).isEqualTo(change.equals("lease") ? "{\"latest\":\"new-owner\"}" : original);
+        }
+    }
+
+    @Test
+    void 다른_질문_실패로_재분석하면_보충_실패로_완료한_질문도_다시_판정한다() throws Exception {
+        var ids = cs(false);
+        long second = tx.execute(status -> {
+            var session = em.find(InterviewSession.class, ids.session());
+            var first = em.find(InterviewQuestion.class, ids.main());
+            var question = InterviewQuestion.createFromBank(session, InterviewType.CS, (short) 3, first.getBankQuestionId(), "두 번째 질문", null);
+            question.recordAnswer("두 번째 답변", null, null, (short) 30, null);
+            question.recordAiMeta("VALID", "{" + JUDGMENT + "}");
+            em.persist(question);
+            return question.getId();
+        });
+        REPLY.set(call -> new Reply(400, "{}"));
+        assertThat(evaluations.runOnce()).isTrue();
+        assertThat(evaluation(ids.main()).getStatus()).isEqualTo(EvaluationStatus.DONE);
+        assertThat(evaluation(ids.main()).getErrorMessage()).isEqualTo(AnswerEvaluation.MISSING_CS_JUDGMENT);
+        assertThat(evaluations.runOnce()).isTrue();
+        assertThat(evaluation(second).getStatus()).isEqualTo(EvaluationStatus.FAILED);
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.ANALYSIS_FAILED);
+
+        mvc.perform(retry(ids.session(), member)).andExpect(status().isAccepted());
+        assertThat(evaluation(ids.main()).getStatus()).isEqualTo(EvaluationStatus.PENDING);
+        assertThat(evaluation(ids.followUp()).getStatus()).isEqualTo(EvaluationStatus.PENDING);
+        CALLS.clear();
+        REPLY.set(call -> call.path().endsWith("/turn-evaluations") ? judged(call)
+                : call.path().endsWith("/section-scores") ? new Reply(200, section(75.25)) : thread(call, 80.0, 82.0));
+        drain();
+        assertThat(CALLS.stream().filter(call -> call.path().endsWith("/turn-evaluations")).count()).isEqualTo(1);
+        assertThat(evaluation(ids.main()).getTotalScore()).isEqualTo((short) 80);
+        assertThat(evaluation(ids.main()).getErrorMessage()).isNull();
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
+    }
+
+    @Test
+    void 섹션_집계_후_다른_섹션이_실패해도_미평가_섹션을_다시_집계한다() throws Exception {
+        var ids = cs(false);
+        jdbc.update("update interview_sessions set run_mode = 'REAL' where id = ?", ids.session());
+        tx.executeWithoutResult(status -> {
+            var session = em.find(InterviewSession.class, ids.session());
+            em.persist(Interview.builder().session(session).usersId(member).sectionOrder((short) 2)
+                    .interviewType(InterviewType.EXPERIENCE).questionCount((short) 3).documentGroupId(999L).build());
+            var question = InterviewQuestion.createGenerated(session, InterviewType.EXPERIENCE, (short) 3, "경험 질문", "경험 의도", null, null);
+            question.recordAnswer("경험 답변입니다", null, null, (short) 30, null);
+            question.recordAiMeta("VALID", "{\"rubricMeta\":{\"targetUnitIds\":[\"U2\"],\"targetCriteriaIds\":[\"U2-C1\"]}}");
+            em.persist(question);
+        });
+        REPLY.set(call -> call.path().endsWith("/thread-evaluations") ? thread(call, 80.0, 82.0) : new Reply(400, "{}"));
+        drain();
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.ANALYSIS_FAILED);
+        java.sql.Timestamp before = jdbc.queryForObject("select analyzed_at from interview where session_id = ? and interview_type = 'CS'", java.sql.Timestamp.class, ids.session());
+        assertThat(before).isNotNull();
+        mvc.perform(retry(ids.session(), member)).andExpect(status().isAccepted());
+        java.sql.Timestamp cleared = jdbc.queryForObject("select analyzed_at from interview where session_id = ? and interview_type = 'CS'", java.sql.Timestamp.class, ids.session());
+        assertThat(cleared).isNull();
+        REPLY.set(call -> call.path().endsWith("/turn-evaluations") ? judged(call)
+                : call.path().endsWith("/section-scores") ? new Reply(200, section(75.25)) : thread(call, 80.0, 82.0));
+        drain();
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
+    }
+
+    private static Reply judged(Call call) {
+        return new Reply(200, """
+                {"requestId":"%s","precheck":"VALID","judgment":{"criteria":[],"keywords":null,"delivery":[],
+                 "misconceptions":[],"offTopic":true},"similarity":{"value":0.4},"branch":"PARTIAL",
+                 "recommendedAction":"NEXT_MAIN","followUp":null,"warnings":[],"llm":null}
+                """.formatted(call.body().path("requestId").asString()));
+    }
+
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder retry(long session, long memberId) {
         return post("/api/v1/interviews/" + session + "/analysis/retry")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(memberId, Role.USER));
