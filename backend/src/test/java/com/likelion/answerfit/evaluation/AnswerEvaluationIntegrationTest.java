@@ -484,7 +484,7 @@ class AnswerEvaluationIntegrationTest {
                     .kind(com.likelion.answerfit.document.entity.CompetencyKind.CORE_VALUE).build());
             em.persist(com.likelion.answerfit.document.entity.DocumentCompetency.builder().document(jd).name("Java")
                     .description("개발").evidence("고객").sortOrder(0).build());
-            var session = InterviewSession.builder().runMode(RunMode.PRACTICE).companyType(CompanyType.PRIVATE).build();
+            var session = InterviewSession.builder().runMode(RunMode.PRACTICE).companyType(CompanyType.PRIVATE).coreValues(List.of("도전", "고객 중심")).build();
             em.persist(session);
             em.persist(Interview.builder().session(session).usersId(member).sectionOrder((short) 1)
                     .interviewType(InterviewType.PERSONALITY).questionCount((short) 3).documentGroupId(group.getId()).build());
@@ -500,8 +500,9 @@ class AnswerEvaluationIntegrationTest {
         drain();
 
         assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/personality/thread-evaluations");
-        assertThat(CALLS.getFirst().body().path("coreValues").size()).isEqualTo(1);
-        assertThat(CALLS.getFirst().body().at("/coreValues/0").asString()).isEqualTo("고객 중심");
+        assertThat(CALLS.getFirst().body().path("coreValues").size()).isEqualTo(2);
+        assertThat(CALLS.getFirst().body().at("/coreValues/0").asString()).isEqualTo("도전");
+        assertThat(CALLS.getFirst().body().at("/coreValues/1").asString()).isEqualTo("고객 중심");
         assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
     }
 
