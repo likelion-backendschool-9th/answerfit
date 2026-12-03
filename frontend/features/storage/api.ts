@@ -21,8 +21,8 @@ function expectedOrigin(request: Request): string | undefined {
   return undefined;
 }
 
-export async function fileRequest(request: Request, path: string, demoVideo = false) {
-  if (request.method !== "GET") {
+export async function fileRequest(request: Request, path: string, demoVideo = false, privateCache = false) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
     const origin = expectedOrigin(request);
     if (!origin) return Response.json({ error: { detail: "파일 업로드가 아직 설정되지 않았어요. 잠시 후 다시 시도해 주세요." } }, { status: 503 });
     if (request.headers.get("origin") !== origin)
@@ -35,5 +35,5 @@ export async function fileRequest(request: Request, path: string, demoVideo = fa
   }
   const token = await getAccessToken();
   if (!token) return Response.json({ error: { detail: "로그인이 필요해요." } }, { status: 401 });
-  return proxyFile(request, path, token);
+  return proxyFile(request, path, token, privateCache);
 }
