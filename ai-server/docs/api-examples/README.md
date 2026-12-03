@@ -24,6 +24,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `/transcriptions/upload` | [녹음 파일 본문](transcriptions/upload.json) | 30초(파일 전송 포함) |
 | `/speech-syntheses` | [ok](speech-syntheses/ok.json) | AI 서버의 `TTS_TIMEOUT_S` + 2초 |
 | `/embeddings` | [ok](embeddings/ok.json) | AI 서버의 `EMBEDDING_TIMEOUT_S` + 2초 |
+| `/error-logs` | [ok](error-logs/ok.json) | 5초 |
 | `/llm-status` | [ok](llm-status/ok.json) | 5초 |
 | `/experience/question-sets` | [ok](experience-question-sets/ok.json) | 65초 |
 | `/experience/turn-checks` | [꼬리질문](experience-turn-checks/follow-up.json), [다음 질문](experience-turn-checks/next-main.json), [회피](experience-turn-checks/evasive.json), [STT 재요청](experience-turn-checks/retry-stt.json) | 10초 |

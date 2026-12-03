@@ -98,3 +98,10 @@ export type AdminMember = {
 export type MemberSummary = { joinedThisWeek: number; seenToday: number; interviewsThisMonth: number; releasedThisWeek: number };
 
 export type ActionResult = { error?: string };
+
+/** 오류 로그. 서버가 경고(WARN) 이상만 모은다 */
+export type ErrorLogLevel = "ERROR" | "WARN";
+export type ErrorLogSource = "BACKEND" | "AI";
+/** exception은 예외 종류와 호출 위치다. 원문이 섞일 수 있어 예외 메시지는 서버가 남기지 않는다 */
+export type ErrorLog = { id: string; at: string; source: ErrorLogSource; level: ErrorLogLevel; logger: string; message: string; exception: string | null };
+export type ErrorLogPage = PageRange & { items: ErrorLog[] };

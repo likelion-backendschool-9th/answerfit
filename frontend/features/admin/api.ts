@@ -1,5 +1,6 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
+import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
@@ -7,8 +8,8 @@ import { getAccessToken } from "@/features/session/session";
 import { toQuestionCategories, type CategoryResponse } from "@/features/question/read-model";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import { BANK_PAGE_SIZE, changedFields, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, sortReasons, type BankQuery, type LimitSetting } from "./rules";
-import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
+import { BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, searchErrorLogs, sortReasons, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
+import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
 const segment = encodeURIComponent;
@@ -239,4 +240,16 @@ export async function changeInterviewLimit(id: string, setting: LimitSetting): P
   if (await inMock()) await setDemoInterviewLimit(id, setting);
   else await call(`/members/${segment(id)}/interview-limit`, "PUT", setting === "unlimited" ? { unlimited: true } : { interviewLimit: setting });
   return true;
+}
+
+type ErrorLogResponse = { items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
+
+/** 서버가 거르고 나눈 한 쪽. 서버는 14일 동안의 경고·오류를 보관한다 */
+export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPage> {
+  if (await inMock()) return searchErrorLogs(await listDemoErrorLogs(), logQuery);
+  const result = await call<ErrorLogResponse>(`/error-logs?${query({
+    level: logQuery.level, source: logQuery.source, from: logQuery.since, to: logQuery.until, page: logQuery.page, pageSize: ERROR_LOG_PAGE_SIZE,
+  })}`);
+  const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
+  return { items: result.items.map((item) => ({ ...item, id: String(item.id) })), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
 }

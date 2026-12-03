@@ -1,0 +1,24 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/error-logs",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "bootId": "",
+    "after": 0
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "bootId": "example-boot-id",
+    "entries": [
+      {
+        "seq": 1,
+        "at": "2026-12-03T07:40:18.393589Z",
+        "level": "WARNING",
+        "logger": "app.clients.azure_speech",
+        "message": "azure_speech_error kind=STT_FAILED status=401 azureCode=-",
+        "exception": null
+      }
+    ]
+  }
+}

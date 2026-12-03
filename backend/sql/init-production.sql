@@ -12,6 +12,7 @@ BEGIN;
 \i /answerfit/sql/question-embedding-postgresql.sql
 \i /answerfit/sql/answer-experience-fits-postgresql.sql
 \i /answerfit/sql/ai-token-budget-postgresql.sql
+\i /answerfit/sql/error-logs-postgresql.sql
 COMMIT;
 
 -- 알림 SQL은 자체 트랜잭션으로 실행된다.

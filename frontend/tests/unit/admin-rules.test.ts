@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
-import type { AdminMember, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
+import { bankHref, errorLogsHref, errorLogTime, readErrorLogQuery, searchErrorLogs, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import type { AdminMember, ErrorLog, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
 const m = (id: string, change: Partial<AdminMember> = {}): AdminMember => ({ id, nickname: id, email: `${id}@example.com`, provider: "local", joinedOn: "2026-11-01", lastSeenOn: "2026-11-01", interviews: 0, questions: 0, suspension: null, interviewLimit: 3, customInterviewLimit: false, ...change });
@@ -174,5 +174,28 @@ describe("계정당 면접 한도", () => {
     expect(readInterviewLimit("101")).toHaveProperty("error");
     expect(readInterviewLimit("-1")).toHaveProperty("error");
     expect(readInterviewLimit("2.5")).toHaveProperty("error");
+  });
+});
+
+describe("오류 로그", () => {
+  const log = (id: string, change: Partial<ErrorLog> = {}): ErrorLog => ({ id, at: "2026-12-02T15:30:00Z", source: "BACKEND", level: "ERROR", logger: "a.B", message: `m${id}`, exception: null, ...change });
+  const list = [log("1"), log("2", { level: "WARN" }), log("3", { source: "AI", at: "2026-12-02T14:59:59Z" })];
+  const ids = (params: Record<string, string>) => searchErrorLogs(list, readErrorLogQuery(params)).items.map(({ id }) => id);
+  it("기본은 오류만, 고르면 경고나 전체를 본다", () => {
+    expect(ids({})).toEqual(["1", "3"]);
+    expect(ids({ level: "warn" })).toEqual(["2"]);
+    expect(ids({ level: "all", source: "ai" })).toEqual(["3"]);
+  });
+  it("날짜는 서울 기준으로 끝 날을 포함한다", () => {
+    expect(errorLogTime("2026-12-02T15:30:00Z")).toBe("2026-12-03 00:30:00");
+    expect(ids({ since: "2026-12-03" })).toEqual(["1"]);
+    expect(ids({ until: "2026-12-02" })).toEqual(["3"]);
+    expect(readErrorLogQuery({ since: "12/03" }).since).toBe("");
+  });
+  it("주소를 다시 읽으면 같다", () => {
+    for (const query of [readErrorLogQuery({}), readErrorLogQuery({ level: "all", source: "backend", since: "2026-12-01", until: "2026-12-03", page: "2" })]) {
+      expect(readErrorLogQuery(Object.fromEntries(new URL(errorLogsHref(query, { page: query.page }), "http://x").searchParams))).toEqual(query);
+    }
+    expect(errorLogsHref(readErrorLogQuery({}))).toBe("/admin/error-logs");
   });
 });

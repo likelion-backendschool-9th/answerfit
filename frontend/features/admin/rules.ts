@@ -1,7 +1,7 @@
 import { addDays, daysUntil, startedLabel } from "@/features/interview/result";
 import { CS_CATEGORIES, REPORT_REASONS, TEXT_MAX, TEXT_MIN } from "@/features/question/rules";
 import type { QuestionKind } from "@/features/question/types";
-import type { AdminCategories, AdminMember, BankPage, BankQuestion, LoginProvider, QuestionDraft, ReportedQuestion, ReportEntry } from "./types";
+import type { AdminCategories, AdminMember, BankPage, BankQuestion, ErrorLog, ErrorLogLevel, ErrorLogSource, LoginProvider, QuestionDraft, ReportedQuestion, ReportEntry } from "./types";
 
 type Params = Record<string, string | string[] | undefined>;
 const one = (params: Params, name: string) => (typeof params[name] === "string" ? params[name] : "");
@@ -234,4 +234,55 @@ export function seenLabel(date: string, today: string) {
   const days = daysUntil(today, date);
   if (days <= 0) return "오늘";
   return days === 1 ? "어제" : date.slice(5).replace("-", ".");
+}
+
+/** 오류 로그 한 쪽의 줄 수 */
+export const ERROR_LOG_PAGE_SIZE = 50;
+export const ERROR_LEVEL_LABEL: Record<ErrorLogLevel, string> = { ERROR: "오류", WARN: "경고" };
+export const ERROR_SOURCE_LABEL: Record<ErrorLogSource, string> = { BACKEND: "백엔드", AI: "AI 서버" };
+
+/** level이 null이면 경고와 오류를 모두 본다. since·until은 서울 날짜(yyyy-MM-dd)이고 비우면 기간 제한이 없다 */
+export type ErrorLogQuery = { level: ErrorLogLevel | null; source: ErrorLogSource | null; since: string; until: string; page: number };
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 기본은 오류만 본다. 경고까지 보려면 고른다 */
+export function readErrorLogQuery(params: Params): ErrorLogQuery {
+  const level = one(params, "level");
+  const source = one(params, "source");
+  const since = one(params, "since");
+  const until = one(params, "until");
+  return {
+    level: level === "all" ? null : level === "warn" ? "WARN" : "ERROR",
+    source: source === "backend" ? "BACKEND" : source === "ai" ? "AI" : null,
+    since: DATE.test(since) ? since : "",
+    until: DATE.test(until) ? until : "",
+    page: pageOf(params),
+  };
+}
+
+export function errorLogsHref(query: ErrorLogQuery, change: Partial<ErrorLogQuery> = {}) {
+  const next = { ...query, page: 1, ...change };
+  return href("/admin/error-logs", {
+    level: next.level === null ? "all" : next.level === "WARN" ? "warn" : null,
+    source: next.source?.toLowerCase(),
+    since: next.since,
+    until: next.until,
+    page: next.page > 1 ? next.page : null,
+  });
+}
+
+const SEOUL_TIME = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+
+/** 서울 시각 "2026-12-03 16:40:18" */
+export const errorLogTime = (iso: string) => SEOUL_TIME.format(new Date(iso)).replace(", ", " ");
+
+/** 목업 로그를 서버와 같은 규칙으로 거르고 나눈다 */
+export function searchErrorLogs(logs: ErrorLog[], query: ErrorLogQuery) {
+  const day = (iso: string) => errorLogTime(iso).slice(0, 10);
+  const found = logs
+    .filter((log) => (query.level === null || log.level === query.level) && (query.source === null || log.source === query.source))
+    .filter((log) => (!query.since || day(log.at) >= query.since) && (!query.until || day(log.at) <= query.until))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  return paginate(found, query.page, ERROR_LOG_PAGE_SIZE);
 }
