@@ -58,5 +58,6 @@ public interface InterviewStore {
     void finish(long memberId, long sessionId);
 
     /** input이 null이면 AI를 부르지 않는다(답변 텍스트 없음, 재전송). */
-    record AnswerRecord(boolean replay, QuestionView existingFollowUp, TurnInput input) {}
+    /** audioKey는 답을 기록하면서 떼어 낸 글자 변환용 음성이다. 호출한 쪽이 파일을 지운다. */
+    record AnswerRecord(boolean replay, QuestionView existingFollowUp, TurnInput input, String audioKey) {}
 }

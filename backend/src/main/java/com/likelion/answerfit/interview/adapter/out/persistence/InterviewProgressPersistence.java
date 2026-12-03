@@ -254,11 +254,12 @@ public class InterviewProgressPersistence implements InterviewStore {
             if (question.getAnsweredAt() != null) {
                 // 같은 답을 다시 보내면 처음 만든 꼬리질문을 돌려준다.
                 QuestionView existing = question.isMain() && !followUps.isEmpty() ? view(followUps.getFirst()) : null;
-                return new AnswerRecord(true, existing, null);
+                return new AnswerRecord(true, existing, null, null);
             }
-            // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
+            // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다. 음성 키는 지운다.
+            String audioKey = question.getAudioKey();
             question.recordAnswer(transcript, null, null, seconds, null);
-            if (transcript == null) return new AnswerRecord(false, null, null);
+            if (transcript == null) return new AnswerRecord(false, null, null, audioKey);
             List<Turn> previous = new ArrayList<>();
             if (!question.isMain() && main.getAnswerText() != null) previous.add(turn(main));
             followUps.stream().filter(q -> q != question && q.getAnswerText() != null && q.getSeq() < question.getSeq())
@@ -266,7 +267,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             Bank bank = main.getInterviewType() == InterviewType.CS ? bank(main.getBankQuestionId()) : null;
             var input = new TurnInput(UUID.randomUUID().toString(), main.getInterviewType(), session.getCompanyType(),
                     turn(main), meta(main), bank, turn(question), previous, followUps.stream().map(this::meta).toList());
-            return new AnswerRecord(false, null, input);
+            return new AnswerRecord(false, null, input, audioKey);
         });
     }
 

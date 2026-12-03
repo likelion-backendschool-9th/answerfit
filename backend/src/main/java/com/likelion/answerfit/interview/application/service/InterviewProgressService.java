@@ -105,6 +105,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
+        if (record.audioKey() != null) discardAudio(record.audioKey());
         if (record.replay()) return record.existingFollowUp();
         InterviewAi client = ai.get();
         if (record.input() == null || client == null) return null;
@@ -113,6 +114,15 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         } catch (AiFailure failure) {
             // 턴 점검이 실패해도 면접은 다음 질문으로 이어 간다. 평가는 사전 검사를 VALID로 보고 진행한다.
             return null;
+        }
+    }
+
+    private void discardAudio(String key) {
+        try {
+            files.delete(key);
+        } catch (IOException failure) {
+            // 답은 이미 기록했다. 남은 파일은 영상 보관 기간이 끝나도 지워지지 않으므로 찾을 수 있게 남긴다.
+            log.warn("글자로 바꾼 답변 음성을 지우지 못함: key={}", key, failure);
         }
     }
 

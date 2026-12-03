@@ -166,7 +166,7 @@ public class InterviewQuestion {
         Assert.isTrue(answerSeconds == null || answerSeconds >= 0, "답변 시간은 0 이상입니다.");
         Assert.isTrue(gazeScore == null || (gazeScore >= 0 && gazeScore <= MAX_SCORE), "시선 점수는 0~100입니다.");
         this.answerText = answerText;
-        if (audioKey != null) this.audioKey = audioKey;
+        this.audioKey = audioKey;
         if (videoKey != null) this.videoKey = videoKey;
         this.answerSeconds = answerSeconds;
         this.gazeScore = gazeScore;
@@ -184,7 +184,7 @@ public class InterviewQuestion {
         this.videoKey = key;
     }
 
-    // 답변을 글자로 바꿀 음성이다. 영상과 같이 저장하고 같이 지운다.
+    // 답변을 글자로 바꿀 음성이다. 답을 기록하면 지우고, 그 전에 영상을 지우면 같이 지운다.
     public void storeAudio(String key) {
         Assert.hasText(key, "음성 키는 필수입니다.");
         this.audioKey = key;
