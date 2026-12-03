@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { recordingUrl } from "@/features/interview/recordings";
-import { daysUntil, mainItems, overallScore, rateScore, startedLabel, totalDuration, type InterviewResult } from "@/features/interview/result";
+import { daysUntil, mainItems, overallScore, rateScore, scoreAverageLabel, startedLabel, totalDuration, type InterviewResult } from "@/features/interview/result";
 import { recordTypeLabel } from "@/features/interview/records";
 import { MODE_LABEL } from "@/features/interview/setup";
 import { cn } from "@/lib/cn";
@@ -83,7 +83,7 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
         <div>
           <p className={styles.totalName}>종합 점수</p>
           <p className={cn(styles.rating, styles[rating.tone])}>{rating.label}</p>
-          <p className={styles.totalNote}>{(result.sections?.length ?? 0) > 1 ? `섹션 ${result.sections?.length}개` : `${items.length}개 문항`} 평균 · 80점 이상이면 우수</p>
+          <p className={styles.totalNote}>{scoreAverageLabel(result)} · 80점 이상이면 우수</p>
         </div>
       </div>
     </header>

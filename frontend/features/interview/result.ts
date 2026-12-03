@@ -49,6 +49,8 @@ export type InterviewResult = {
   deleteAfter: string | null;
   /** 진행 순서대로. 묶지 않은 면접은 하나다 */
   sections?: ResultSection[];
+  /** 저장된 회차 종합 점수. 기존 응답·시연 데이터에는 없을 수 있다 */
+  score?: number | null;
   items: ResultItem[];
 };
 
@@ -93,9 +95,17 @@ export function summarize(items: ResultItem[]) {
   };
 }
 
-/** 회차 점수. 묶은 면접은 섹션 점수의 평균이다 */
-export const overallScore = ({ sections, items }: Pick<InterviewResult, "sections" | "items">) =>
-  sections && sections.length > 1 ? measuredAverage(sections.map(({ score }) => score)) : summarize(items).score;
+/** 저장된 회차 점수를 우선한다. 기존 응답·시연 데이터만 화면에서 계산한다 */
+export const overallScore = ({ score, sections, items }: Pick<InterviewResult, "score" | "sections" | "items">) =>
+  score !== undefined ? score : sections && sections.length > 1 ? measuredAverage(sections.map(({ score }) => score)) : summarize(items).score;
+
+export function scoreAverageLabel({ sections, items }: Pick<InterviewResult, "sections" | "items">): string {
+  if (sections && sections.length > 1) {
+    const count = sections.filter(({ score }) => score !== null).length;
+    return count ? `섹션 ${count}개 평균` : "평가된 섹션 없음";
+  }
+  return `${items.length}개 문항 평균`;
+}
 
 /** 이 섹션의 질문. type이 null이면 전부다 */
 export const itemsOf = ({ type, items }: Pick<InterviewResult, "type" | "items">, section: RecordType | null) =>

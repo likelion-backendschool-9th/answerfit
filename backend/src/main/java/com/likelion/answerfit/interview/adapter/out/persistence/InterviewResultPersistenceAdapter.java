@@ -203,6 +203,7 @@ select s from InterviewSession s where s.id = :id and exists
                                                 .atZone(ZoneId.of("Asia/Seoul"))
                                                 .toLocalDate()
                                                 .toString(),
+                                session.getTotalScore() == null ? null : (int) Math.round(session.getTotalScore().doubleValue()),
                                 parts.stream()
                                         .map(
                                                 part ->

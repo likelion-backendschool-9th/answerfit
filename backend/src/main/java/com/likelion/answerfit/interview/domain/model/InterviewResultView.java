@@ -17,6 +17,7 @@ public record InterviewResultView(String state, Result result) {
             String groupName,
             Instant startedAt,
             String deleteAfter,
+            Integer score,
             List<Section> sections,
             List<Item> items) {}
 
