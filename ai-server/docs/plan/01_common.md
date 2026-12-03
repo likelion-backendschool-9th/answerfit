@@ -372,8 +372,8 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 ```
 - `audio_fetcher`: presigned URL만 받는다(키 없이). 최대 25MB, 허용 형식 화이트리스트, 타임아웃 5초.
 - 녹음 형식은 **이미 구현된 프론트엔드가 정한 형식**(MediaRecorder `mimeType`)을 그대로 받는다. 프론트를 바꾸지 않는다. 그 형식을 Azure가 바로 받는지, 구문 목록(phrase list)을 일괄 인식 방식에서 쓸 수 있는지는 **T01 스파이크로 확인**한다(SDK 연속 인식 vs REST 빠른 전사). 안 되면 ffmpeg로 16kHz mono WAV 변환 후 SDK 사용.
-- (고침 2026-12-03: 유료 관리 부담으로 STT를 Groq Whisper `POST https://api.groq.com/openai/v1/audio/transcriptions`로 바꿨다.) `verbose_json`으로 받아 무음 확률 `no_speech_prob`이 0.6을 넘는 구간을 버린다. 실제로 재 보니 무음은 길이와 상관없이 0.70에 "감사합니다."를 냈고, 짧은 실제 답("네.", "없습니다.")은 0.12 이하였다. Whisper 원본처럼 `avg_logprob < -1`도 함께 보면 이 환각(-0.31)이 걸러지지 않는다. 무음에서 지어낸 문장이 답으로 평가되지 않게 하려는 것이다. 무료 등급은 파일 25MB, 분당 20회 한도가 있다.
-- `phraseHints`는 Spring이 보낸다(Groq에는 `prompt`로 넣고, 224토큰 한도 때문에 앞에서부터 200자까지만): CS면 그 질문의 `question_keywords` + `_category_map` 용어, 경험이면 질문 생성 때 받은 기술 키워드(선택).
+- (고침 2026-12-03: 유료 관리 부담으로 STT를 Groq Whisper `POST https://api.groq.com/openai/v1/audio/transcriptions`로 바꿨다.) `verbose_json`으로 받아 무음 확률 `no_speech_prob`이 0.6을 넘는 구간을 버린다. 실제로 재 보니 무음은 길이와 상관없이 0.70에 "감사합니다."를 냈고, 짧은 실제 답("네.", "없습니다.")은 0.12 이하였다. Whisper 원본처럼 `avg_logprob < -1`도 함께 보면 이 환각(-0.31)이 걸러지지 않는다. 무음에서 지어낸 문장이 답으로 평가되지 않게 하려는 것이다. (고침 #165 리뷰: 무음 확률만으로 버리면 작게 말한 실제 답도 빠질 수 있어, 무음 확률이 0.6을 넘으면서 `avg_logprob < -1`이거나 무음에서 자주 지어내는 문장("감사합니다", "시청해 주셔서 감사합니다" 등)일 때만 버린다. 버린 구간 수는 `stt_done` 로그의 `dropped`로 남긴다.) 무료 등급은 파일 25MB, 분당 20회 한도가 있다.
+- `phraseHints`는 Spring이 보낸다(Groq에는 `prompt`로 넣고, 224토큰 한도 때문에 앞에서부터 200자까지만. 한국어는 글자보다 토큰이 많을 수 있어 400이 나면 힌트 없이 한 번 더 보낸다): CS면 그 질문의 `question_keywords` + `_category_map` 용어, 경험이면 질문 생성 때 받은 기술 키워드(선택).
 - 무음이거나 결과가 빈 문자열이면 오류가 아니라 `text: ""`로 반환한다(사전 검사가 처리).
 
 ### 11-2. TTS — `POST /internal/v1/speech-syntheses`
@@ -397,7 +397,7 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 | LLM_QUOTA_EXCEEDED | 503 | 크레딧·사용 한도 소진. 재시도하지 않고 `/llm-status`에 장애로 남긴다(#125) | 작업 FAILED, 관리자 알림 |
 | AUDIO_FETCH_FAILED | 502 | presigned URL 다운로드 실패 | URL 재발급 후 재시도 |
 | STT_FAILED / TTS_FAILED / EMBEDDING_FAILED | 502 | 외부 음성·임베딩 오류 | 재시도 |
-| STT_REJECTED | 422 | Groq가 STT 요청을 거절함(키 오류, 읽을 수 없는 녹음) | 재시도하지 않음 |
+| STT_REJECTED | 422 | Groq가 STT 요청을 거절함(읽을 수 없는 녹음 등). 키 거절(401·403)은 `SPEECH_NOT_CONFIGURED` | 재시도하지 않음 |
 | CONFIG_INVALID | — | 시작 시 설정 오류(서버가 뜨지 않음) | — |
 
 ## 14. 보안·운영
