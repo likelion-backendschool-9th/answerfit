@@ -124,6 +124,10 @@ def embeddings(_: Responses) -> Case:
     )
 
 
+def error_logs(_: Responses) -> Case:
+    return Case("error-logs/ok", "error-logs", {"requestId": REQUEST_ID, "bootId": "", "after": 0})
+
+
 def llm_status(_: Responses) -> Case:
     return Case("llm-status/ok", "llm-status", {"requestId": REQUEST_ID, "activeProvider": "openai"})
 
@@ -727,6 +731,7 @@ CASES = (
     uploaded_transcription,
     speech_synthesis,
     embeddings,
+    error_logs,
     llm_status,
     question_answer,
     question_set,

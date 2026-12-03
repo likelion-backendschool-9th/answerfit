@@ -93,6 +93,19 @@ def run_case(case: Case, rubric_dir: Path, monkeypatch: pytest.MonkeyPatch) -> d
     body = response.json()
     if "usageSource" in body:
         body["usageSource"] = "example-ai-instance"
+    if "bootId" in body:
+        # 테스트 중 쌓인 로그와 실행마다 바뀌는 값을 고정 예시로 바꾼다.
+        body["bootId"] = "example-boot-id"
+        body["entries"] = [
+            {
+                "seq": 1,
+                "at": "2026-12-03T07:40:18.393589Z",
+                "level": "WARNING",
+                "logger": "app.clients.azure_speech",
+                "message": "azure_speech_error kind=STT_FAILED status=401 azureCode=-",
+                "exception": None,
+            }
+        ]
     if body.get("llm"):
         # 프롬프트 문장만 바뀌었을 때 예시가 달라지지 않게 한다.
         body["llm"]["promptHash"] = "0123456789abcdef"
