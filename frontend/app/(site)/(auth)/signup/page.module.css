@@ -22,6 +22,28 @@
   color: var(--color-accent);
 }
 
+/* PC에서는 왼쪽에 소개, 오른쪽에 폼을 둔다 */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30rem;
+  align-items: start;
+  gap: var(--space-24);
+  width: min(100%, var(--page-width));
+  margin: 0 auto;
+  padding: var(--space-16) var(--page-gutter);
+}
+
+@media (max-width: 64rem) {
+  .layout {
+    display: block;
+    padding: 0;
+  }
+
+  .layout > aside {
+    display: none;
+  }
+}
+
 @media (max-width: 40rem) {
   .bar {
     padding: var(--space-3) var(--space-5);
