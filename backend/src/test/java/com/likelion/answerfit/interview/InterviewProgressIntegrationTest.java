@@ -44,6 +44,11 @@ import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.document.entity.Document;
 import com.likelion.answerfit.document.entity.DocumentCompetency;
 import com.likelion.answerfit.document.entity.DocumentGroup;
+import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
+import com.likelion.answerfit.experience.domain.model.ActivityType;
+import com.likelion.answerfit.experience.domain.model.Experience;
+import com.likelion.answerfit.experience.domain.model.Experience.Profile;
+import com.likelion.answerfit.experience.domain.model.ExperienceDetail;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
 import com.likelion.answerfit.interview.entity.SessionStatus;
@@ -78,6 +83,7 @@ class InterviewProgressIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
+    @Autowired private ExperiencePort experiences;
     private TransactionTemplate tx;
     private long member;
 
@@ -243,6 +249,10 @@ class InterviewProgressIntegrationTest {
     @Test
     void 경험_면접은_서류와_직무역량으로_질문을_만들고_꼬리질문의_probeId를_기록한다() throws Exception {
         long group = documents(member);
+        experiences.create(Experience.create(member, new Profile("동아리 웹 개발", null, null, null, null, null), List.of(ExperienceDetail.of(null, List.of(), "내용", null))), null);
+        experiences.create(Experience.create(member, new Profile("주문 서비스 인턴", ActivityType.INTERN, null, null, "앤서핏", "백엔드"),
+                List.of(ExperienceDetail.of(null, List.of("인덱스"), "슬로우 쿼리 개선", "0.4초"))), null);
+        experiences.create(Experience.create(member(), new Profile("다른 회원 경험", null, null, null, null, null), List.of(ExperienceDetail.of(null, List.of(), "내용", null))), null);
         String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\""
                 + group + "\"}");
 
@@ -251,6 +261,14 @@ class InterviewProgressIntegrationTest {
         assertThat(generation.path("questionCount").asInt()).isEqualTo(3);
         assertThat(generation.at("/documents/0/text").asString()).contains("0.4초");
         assertThat(generation.at("/competencies/0/name").asString()).isEqualTo("대용량 트래픽");
+        // 본인 경험만, 최근 것부터 보낸다.
+        assertThat(generation.at("/experiences").size()).isEqualTo(2);
+        assertThat(generation.at("/experiences/0/title").asString()).isEqualTo("주문 서비스 인턴");
+        assertThat(generation.at("/experiences/0/activityType").asString()).isEqualTo("INTERN");
+        assertThat(generation.at("/experiences/0/myPosition").asString()).isEqualTo("백엔드");
+        assertThat(generation.at("/experiences/0/details/0/keyword/0").asString()).isEqualTo("인덱스");
+        assertThat(generation.at("/experiences/0/details/0/performance").asString()).isEqualTo("0.4초");
+        assertThat(generation.at("/experiences/1/activityType").isNull()).isTrue();
         call(get(INTERVIEWS + "/" + id), member).andExpect(jsonPath("$.data.questions[0].category").value("경험 면접"))
                 .andExpect(jsonPath("$.data.questions[0].hint").value("지표를 말해 보세요."));
         long main = firstQuestion(id);
@@ -266,6 +284,60 @@ class InterviewProgressIntegrationTest {
         assertThat(JSON.readTree(question(followUp).getRubricMeta()).path("probeId").asString()).isEqualTo("U2-C4");
         answer(id, followUp, "{\"seconds\":10,\"transcript\":\"테스트를 추가했습니다.\"}");
         assertThat(CALLS.get(2).body().at("/askedProbeIds/0").asString()).isEqualTo("U2-C4");
+    }
+
+    @Test
+    void 경험_정리는_0개_10개_11개에서도_최근_열개까지만_전달한다() throws Exception {
+        experiences.create(Experience.create(member(), new Profile("다른 회원 경험", null, null, null, null, null),
+                List.of(ExperienceDetail.of(null, List.of(), "비공개", null))), null);
+        for (int count : List.of(0, 10, 11)) {
+            long owner = member();
+            long group = documents(owner);
+            for (int i = 0; i < count; i++) {
+                experiences.create(Experience.create(owner, new Profile("경험" + i, null, null, null, null, null),
+                        List.of(ExperienceDetail.of(null, List.of(), "내용", null))), null);
+            }
+            CALLS.clear();
+            create(owner, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}");
+            JsonNode sent = CALLS.getFirst().body().path("experiences");
+            assertThat(sent.size()).isEqualTo(Math.min(count, 10));
+            for (int i = 0; i < sent.size(); i++) {
+                assertThat(sent.get(i).path("title").asString()).isEqualTo("경험" + (count - i - 1));
+            }
+        }
+    }
+
+    @Test
+    void 긴_경험_정리도_전체_텍스트_예산을_지키고_원본은_유지한다() throws Exception {
+        long group = documents(member);
+        String longText = "😀".repeat(2500);
+        var details = java.util.stream.IntStream.range(0, 20)
+                .mapToObj(i -> ExperienceDetail.of(null, List.of("키워드"), longText, longText)).toList();
+        long first = 0;
+        for (int i = 0; i < 10; i++) {
+            var saved = experiences.create(Experience.create(member, new Profile("긴 경험" + i, null, null, null, "기관", "역할"), details), null);
+            if (i == 0) first = saved.getId();
+        }
+        create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}");
+        JsonNode sent = CALLS.getFirst().body().path("experiences");
+        assertThat(sent.size()).isEqualTo(10);
+        assertThat(textLength(sent)).isLessThanOrEqualTo(15_000);
+        assertThat(textLength(sent)).isGreaterThan(14_900);
+        long firstId = first;
+        String original = tx.execute(status -> experiences.findByIdAndUserId(firstId, member).orElseThrow()
+                .getDetails().getFirst().getContent());
+        assertThat(original).isEqualTo(longText);
+    }
+
+    private static int textLength(JsonNode node) {
+        if (node.isString()) {
+            String text = node.asString();
+            if (!text.isEmpty()) assertThat(Character.isHighSurrogate(text.charAt(text.length() - 1))).isFalse();
+            return text.length();
+        }
+        int total = 0;
+        for (JsonNode child : node) total += textLength(child);
+        return total;
     }
 
     @Test
