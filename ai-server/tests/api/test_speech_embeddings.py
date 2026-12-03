@@ -18,7 +18,7 @@ from app.main import create_app
 from app.services.embedding_service import EmbeddingService
 from app.services.speech.stt_service import SttService
 from app.services.speech.tts_service import TtsService
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 STT = {
@@ -51,7 +51,7 @@ def embedding_response(items: list[tuple[int, list[float]]]) -> httpx2.Response:
 
 def make_client(handler: Callable[[httpx2.Request], Any] = handle, timeout_s: float = 5) -> TestClient:
     settings = make_settings()
-    app = create_app(settings, TASK_MODELS, EMBEDDING)
+    app = create_app(settings, PROVIDER_MODELS, EMBEDDING)
     http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(handler), timeout=None)
     azure = AzureSpeechClient(http_client, "key", "koreacentral")
     fetcher = AudioFetcher(http_client, settings.audio_max_bytes, settings.audio_fetch_timeout_s)
@@ -235,7 +235,7 @@ def test_uploaded_audio_needs_internal_token() -> None:
 
 def test_speech_without_azure_settings_is_503() -> None:
     settings = make_settings().model_copy(update={"azure_speech_key": SecretStr(""), "azure_speech_region": ""})
-    client = TestClient(create_app(settings, TASK_MODELS, EMBEDDING))
+    client = TestClient(create_app(settings, PROVIDER_MODELS, EMBEDDING))
     for response in (
         client.post("/internal/v1/transcriptions", json=STT, headers={"X-Internal-Token": INTERNAL_TOKEN}),
         client.post("/internal/v1/speech-syntheses", json=TTS, headers={"X-Internal-Token": INTERNAL_TOKEN}),

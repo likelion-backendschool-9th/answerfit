@@ -33,6 +33,7 @@ class Competency(CamelModel):
 class DocumentAnalysisResponse(RequestIdModel):
     text: str = Field(min_length=1, max_length=100_000)
     competencies: list[Competency] = Field(max_length=20)
+    core_values: list[Competency] = Field(default=[], max_length=10)
 
 
 class CompetencyKind(StrEnum):

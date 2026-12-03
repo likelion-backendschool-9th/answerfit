@@ -62,6 +62,7 @@ public enum ErrorCode {
 
     // 6xx: 면접 진행·평가
     INTERVIEW_STATE_CONFLICT(ErrorDomain.BUSINESS, "601", HttpStatus.CONFLICT, "면접 상태가 바뀌었어요. 다시 확인해 주세요."),
+    INTERVIEW_LIMIT_REACHED(ErrorDomain.BUSINESS, "602", HttpStatus.CONFLICT, "볼 수 있는 면접을 모두 봤어요."),
 
     // ===== INFRA: 외부 연동 =====
     // 1xx: 소셜 로그인 제공자(카카오·구글·GitHub). detail에 제공자 이름을 넣은 문장을 쓴다
@@ -71,7 +72,10 @@ public enum ErrorCode {
 
     // 2xx: 문제은행 답안 생성 연동
     QUESTION_AI_NOT_CONFIGURED(ErrorDomain.INFRA, "201", HttpStatus.SERVICE_UNAVAILABLE, "문제은행 답안 생성이 아직 설정되지 않았어요."),
-    QUESTION_AI_UNAVAILABLE(ErrorDomain.INFRA, "202", HttpStatus.BAD_GATEWAY, "답안 생성 서버와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    QUESTION_AI_UNAVAILABLE(ErrorDomain.INFRA, "202", HttpStatus.BAD_GATEWAY, "답안 생성 서버와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."),
+
+    // 3xx: AI 서버 상태(AI 토큰 관리)
+    AI_STATUS_UNAVAILABLE(ErrorDomain.INFRA, "301", HttpStatus.BAD_GATEWAY, "AI 서버에 닿지 못해 API 키를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
 
 
     private final static String SERVICE_DOMAIN = "BACKEND";

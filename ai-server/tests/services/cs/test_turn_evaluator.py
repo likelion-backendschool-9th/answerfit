@@ -19,7 +19,7 @@ from app.prompts.cs import turn_schema
 from app.services.cs.similarity import SimilarityService
 from app.services.cs.turn_evaluator import CsTurnEvaluator
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 KEYWORDS = ["B+Tree", "정렬", "O(log N)", "쓰기 비용", "카디널리티"]
@@ -106,7 +106,7 @@ def post(
     main: dict[str, Any] | None = None,
     **change: Any,
 ) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(embeddings or FakeEmbeddings()))
     similarity = SimilarityService(EmbeddingClient("key", EMBEDDING.model, 5, http_client), EMBEDDING.model, 0.5)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
@@ -401,8 +401,9 @@ def test_invalid_request(change: dict[str, Any]) -> None:
     assert llm.calls == 0
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_public_track_uses_private_rubric() -> None:
+    """공기업 CS 기준이 없어 사기업 기준으로 진행·평가한다."""
+    assert post(make_llm(), companyType="PUBLIC").status_code == 200
 
 
 def test_needs_internal_token() -> None:

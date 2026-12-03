@@ -55,6 +55,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** 저장된 답변 녹화를 AI 서버 STT로 글자로 바꾸는 흐름 */
 @SpringBootTest(properties = {"answerfit.question.seed-enabled=false", "answerfit.interview.ai.enabled=true",
+        "answerfit.ai-token.alert-enabled=false", "answerfit.ai-token.poll-enabled=false",
         "answerfit.interview.ai.token=test-token"})
 @AutoConfigureMockMvc
 class InterviewSttIntegrationTest {

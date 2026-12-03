@@ -18,7 +18,7 @@ from app.rubrics.loader import load_bundles
 from app.services.experience.question_generator import QuestionGenerator
 from app.services.experience.question_validator import QuestionLimits
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 LIMITS = QuestionLimits(15000, 150, 10, 0.6, 2, 2, 2)
@@ -63,7 +63,7 @@ def make_llm(*batches: list[dict[str, Any]]) -> FakeLLMClient:
 
 
 def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, timeout_s: float = 60, **change: Any) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
     app.state.question_generator = QuestionGenerator(runner, app.state.rubrics, LIMITS, timeout_s)
     body = {
@@ -216,11 +216,6 @@ def test_no_readable_source_is_422_without_llm(documents: list[dict[str, Any]]) 
     response = post(llm, documents=documents)
     assert (response.status_code, response.json()["code"]) == (422, "DOCUMENT_TEXT_UNAVAILABLE")
     assert llm.calls == 0
-
-
-def test_public_track_is_422() -> None:
-    response = post(make_llm(), companyType="PUBLIC")
-    assert (response.status_code, response.json()["code"]) == (422, "TRACK_NOT_SUPPORTED")
 
 
 @pytest.mark.parametrize(

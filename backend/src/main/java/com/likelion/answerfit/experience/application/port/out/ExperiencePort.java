@@ -9,6 +9,9 @@ public interface ExperiencePort {
 
     List<Experience> findAllByUserId(Long userId);
 
+    /** 최근 등록 순으로 limit개만 조회하며, 선택한 경험의 상세만 읽는다. */
+    List<Experience> findRecentByUserId(Long userId, int limit);
+
     Optional<Experience> findByIdAndUserId(Long experienceId, Long userId);
 
     Optional<Experience> findByIdempotencyKey(Long userId, String idempotencyKey);
