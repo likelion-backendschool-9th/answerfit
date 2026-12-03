@@ -378,6 +378,14 @@ Spring 저장(메인 질문 행의 `answer_evaluations`): `accuracy_score = roun
    - 피드백 문장 검사는 5-3과 같음. "거짓"·"허위" 같은 단정 표현 금지 검사.
 3. 응답 → Spring이 `answer_experience_fits`에 저장(`used_experience_id`, `recommended_experience_id`는 NONE이면 NULL).
 
+구현(#140, 2026-12-03, `services/experience/experience_fit.py`)
+- 응답: `{requestId, mainQuestionId, usedExperienceId, fitLevel, recommendedExperienceId, fitComment, mismatchComment, warnings, llm}`. 예시는 `docs/api-examples/experience-fits/ok.json`.
+- 사용 경험을 확인하지 못하면 `fitLevel`도 null이고 `mismatchComment`는 빈 문자열이다(비교할 경험이 없다).
+- 추천을 코드가 취소하면 `fitComment`도 비운다. 코멘트가 취소된 경험을 권할 수 있기 때문이다. 경고는 `USED_QUOTE_NOT_FOUND`, `RECOMMENDED_QUOTE_NOT_FOUND`, `RECOMMENDED_IS_USED`.
+- 코멘트에서 점수·등급 표현과 "거짓·허위·속였·지어낸·부풀린"이 든 문장을 지운다. 재생성은 하지 않는다.
+- 사기업만 판정한다(`_experience_fit_rules`가 사기업 기준에만 있다). 공기업은 400.
+- Spring은 스레드 판정이 `DONE`인 메인 질문만 부르고, 실패해도 다시 시도하지 않는다.
+
 ## 7. 경험면접 테스트 목록
 - 역량 추출: JD에 없는 인용 → dropped, 빈 텍스트 → 422, 핵심가치 없는 공고 → `coreValues: []`
 - 질문 생성(가짜 LLM): 후보 7개 중 2개 인용 불일치 → 5개 반환 / 3개 탈락 → 부족분만 재생성 / 2회 후에도 부족 → 422
