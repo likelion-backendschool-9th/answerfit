@@ -13,6 +13,14 @@ import { SectionLabel } from "../SectionLabel/SectionLabel";
 import { TitleEditor } from "../TitleEditor/TitleEditor";
 import styles from "./ResultHeader.module.css";
 
+/** 브라우저는 문서 제목을 PDF 파일 이름으로 쓴다. 인쇄 창이 열려 있는 동안만 보고서 이름으로 바꾼다 */
+function printReport(title: string) {
+  const previous = document.title;
+  document.title = `ANSWERFIT 면접 결과 보고서 - ${title}`;
+  window.print();
+  document.title = previous;
+}
+
 function deleteNotice(deleteAfter: string | null, today: string) {
   if (deleteAfter === null) return "녹화 영상 보관 기간 미정";
   const days = daysUntil(deleteAfter, today);
@@ -64,7 +72,7 @@ export function ResultHeader({ result, today }: { result: InterviewResult; today
           ))}
         </ul>
         <div className={styles.buttons}>
-          <Button variant="outline" className={styles.button} onClick={() => window.print()}>
+          <Button variant="outline" className={styles.button} onClick={() => printReport(result.title)}>
             PDF로 저장
           </Button>
           <Button variant="outline" className={styles.button} onClick={downloadAll}>
