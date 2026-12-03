@@ -2,6 +2,7 @@ package com.likelion.answerfit.interview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,6 +63,8 @@ class InterviewSttIntegrationTest {
     private static final String INTERVIEWS = "/api/v1/interviews";
     // WebM(EBML) 파일 서명으로 시작한다.
     private static final byte[] WEBM = {0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 1, 2, 3, 4};
+    // RIFF....WAVE 서명으로 시작한다.
+    private static final byte[] WAV = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 1, 2, 3, 4};
     private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
     private static final AtomicReference<Function<Call, Reply>> REPLY = new AtomicReference<>();
     private static final HttpServer AI = createProvider();
@@ -125,6 +128,38 @@ class InterviewSttIntegrationTest {
         assertThat(CALLS.get(1).json().at("/currentTurn/answerText").asString()).isEqualTo("B+Tree로 정렬됩니다.");
         assertThat(question(question).getAnswerText()).isEqualTo("B+Tree로 정렬됩니다.");
         assertThat(question(question).getVideoKey()).isNotNull();
+    }
+
+    @Test
+    void 따로_녹음한_음성이_있으면_영상_대신_글자로_바꾸고_영상과_같이_지운다() throws Exception {
+        String id = create();
+        long question = firstQuestion(id);
+        call(multipart(HttpMethod.PUT, INTERVIEWS + "/" + id + "/questions/" + question + "/video")
+                .file(new MockMultipartFile("video", "answer.webm", "video/webm", WEBM))
+                .file(new MockMultipartFile("audio", "answer.wav", "audio/wav", WAV))).andExpect(status().isOk());
+
+        answer(id, question, "{\"seconds\":40}").andExpect(status().isOk());
+
+        assertThat(CALLS.getFirst().contentType()).startsWith("audio/wav");
+        assertThat(CALLS.getFirst().body()).isEqualTo(WAV);
+        String audioKey = question(question).getAudioKey();
+        assertThat(audioKey).endsWith(".wav");
+        assertThat(STORAGE.resolve(audioKey)).exists();
+
+        call(delete(INTERVIEWS + "/" + id + "/videos")).andExpect(status().isOk());
+        assertThat(STORAGE.resolve(audioKey)).doesNotExist();
+        assertThat(question(question).getAudioKey()).isNull();
+    }
+
+    @Test
+    void WAV가_아닌_음성은_받지_않는다() throws Exception {
+        String id = create();
+        long question = firstQuestion(id);
+        call(multipart(HttpMethod.PUT, INTERVIEWS + "/" + id + "/questions/" + question + "/video")
+                .file(new MockMultipartFile("video", "answer.webm", "video/webm", WEBM))
+                .file(new MockMultipartFile("audio", "answer.wav", "audio/wav", WEBM))).andExpect(status().isBadRequest());
+
+        assertThat(question(question).getVideoKey()).isNull();
     }
 
     @Test
