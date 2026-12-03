@@ -667,7 +667,7 @@ def section_cs(responses: Responses) -> Case:
 
 
 def error_track(responses: Responses) -> Case:
-    request = {**section_cs(responses).request, "companyType": "PUBLIC"}
+    request = {**section_cs(responses).request, "companyType": "PUBLIC", "interviewType": "PT"}
     return Case("errors/track-not-supported", "section-scores", request, status=422)
 
 

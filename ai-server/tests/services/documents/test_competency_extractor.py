@@ -137,11 +137,10 @@ def test_empty_text_is_422_without_llm(text: str) -> None:
     assert llm.calls == 0
 
 
-def test_public_track_is_422_without_llm() -> None:
+def test_public_track_uses_private_rubric() -> None:
+    """서류 역량 추출은 공기업 기준이 따로 없어 사기업(인성) 기준을 쓴다."""
     llm = make_llm([], [])
-    response = post(llm, companyType="PUBLIC")
-    assert (response.status_code, response.json()["code"]) == (422, "TRACK_NOT_SUPPORTED")
-    assert llm.calls == 0
+    assert post(llm, companyType="PUBLIC").status_code == 200
 
 
 @pytest.mark.parametrize(

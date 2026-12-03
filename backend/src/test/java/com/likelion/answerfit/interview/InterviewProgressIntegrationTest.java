@@ -112,10 +112,20 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 공기업_CS_면접도_만든다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+
+        call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("cs"))
+                .andExpect(jsonPath("$.data.questions.length()").value(3));
+    }
+
+    @Test
     void 지원하지_않는_설정은_만들지_않는다() throws Exception {
         bank(3);
         for (String body : List.of(
-                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
+                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9}",
                 "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
@@ -348,6 +358,9 @@ class InterviewProgressIntegrationTest {
             }
             return ids;
         });
+    }
+
+    @Test
     void 질문_음성을_만들고_같은_문장은_저장한_음성을_다시_쓴다() throws Exception {
         // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
         jdbc.update("delete from question_speeches");

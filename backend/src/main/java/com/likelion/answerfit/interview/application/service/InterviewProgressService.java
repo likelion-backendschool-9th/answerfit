@@ -17,7 +17,6 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailure;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
-import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
@@ -79,8 +78,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (setup.company() == null || setup.mode() == null || setup.type() == null) {
             throw invalid("기업 구분, 면접 유형, 진행 방식을 골라 주세요.");
         }
-        // 지금 평가 기준은 사기업만 있다(AI 서버 TRACK_NOT_SUPPORTED).
-        if (setup.company() != CompanyType.PRIVATE) throw invalid("공기업 면접은 아직 준비 중이에요.");
+        // 공기업은 경험면접만 공기업 기준으로 평가하고, CS·인성은 사기업 기준을 쓴다(AI 서버가 정한다).
         if (setup.type() == InterviewType.PT) throw invalid("PT 면접은 아직 준비 중이에요.");
         if (setup.count() < 3 || setup.count() > 8) throw invalid("질문 수는 3~8개로 골라 주세요.");
         if (setup.type() == InterviewType.EXPERIENCE && setup.groupId() == null) throw invalid("서류 그룹을 골라 주세요.");
