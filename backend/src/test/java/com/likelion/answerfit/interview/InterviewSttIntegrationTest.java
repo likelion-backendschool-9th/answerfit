@@ -131,24 +131,28 @@ class InterviewSttIntegrationTest {
     }
 
     @Test
-    void 따로_녹음한_음성이_있으면_영상_대신_글자로_바꾸고_영상과_같이_지운다() throws Exception {
+    void 따로_녹음한_음성이_있으면_영상_대신_글자로_바꾸고_답을_기록하면_지운다() throws Exception {
         String id = create();
-        long question = firstQuestion(id);
-        call(multipart(HttpMethod.PUT, INTERVIEWS + "/" + id + "/questions/" + question + "/video")
-                .file(new MockMultipartFile("video", "answer.webm", "video/webm", WEBM))
-                .file(new MockMultipartFile("audio", "answer.wav", "audio/wav", WAV))).andExpect(status().isOk());
-
-        answer(id, question, "{\"seconds\":40}").andExpect(status().isOk());
-
-        assertThat(CALLS.getFirst().contentType()).startsWith("audio/wav");
-        assertThat(CALLS.getFirst().body()).isEqualTo(WAV);
-        String audioKey = question(question).getAudioKey();
+        var questions = mainQuestions(id);
+        uploadVideoWithAudio(id, questions.get(0));
+        String audioKey = question(questions.get(0)).getAudioKey();
         assertThat(audioKey).endsWith(".wav");
         assertThat(STORAGE.resolve(audioKey)).exists();
 
-        call(delete(INTERVIEWS + "/" + id + "/videos")).andExpect(status().isOk());
+        answer(id, questions.get(0), "{\"seconds\":40}").andExpect(status().isOk());
+
+        assertThat(CALLS.getFirst().contentType()).startsWith("audio/wav");
+        assertThat(CALLS.getFirst().body()).isEqualTo(WAV);
         assertThat(STORAGE.resolve(audioKey)).doesNotExist();
-        assertThat(question(question).getAudioKey()).isNull();
+        assertThat(question(questions.get(0)).getAudioKey()).isNull();
+        assertThat(question(questions.get(0)).getVideoKey()).isNotNull();
+
+        // 답하기 전에 영상을 지우면 음성도 같이 지운다.
+        uploadVideoWithAudio(id, questions.get(1));
+        String unanswered = question(questions.get(1)).getAudioKey();
+        call(delete(INTERVIEWS + "/" + id + "/videos")).andExpect(status().isOk());
+        assertThat(STORAGE.resolve(unanswered)).doesNotExist();
+        assertThat(question(questions.get(1)).getAudioKey()).isNull();
     }
 
     @Test
@@ -247,6 +251,12 @@ class InterviewSttIntegrationTest {
     private void uploadVideo(String id, long question) throws Exception {
         call(multipart(HttpMethod.PUT, INTERVIEWS + "/" + id + "/questions/" + question + "/video")
                 .file(new MockMultipartFile("video", "answer.webm", "video/webm", WEBM))).andExpect(status().isOk());
+    }
+
+    private void uploadVideoWithAudio(String id, long question) throws Exception {
+        call(multipart(HttpMethod.PUT, INTERVIEWS + "/" + id + "/questions/" + question + "/video")
+                .file(new MockMultipartFile("video", "answer.webm", "video/webm", WEBM))
+                .file(new MockMultipartFile("audio", "answer.wav", "audio/wav", WAV))).andExpect(status().isOk());
     }
 
     private ResultActions answer(String id, long question, String body) throws Exception {
