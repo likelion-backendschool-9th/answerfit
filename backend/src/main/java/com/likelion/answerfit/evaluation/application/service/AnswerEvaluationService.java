@@ -66,7 +66,7 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
         }
         ThreadInput input;
         try {
-            input = fillJudgments(claim.input(), client);
+            input = fillJudgments(claim, client);
         } catch (EvaluationFailure failure) {
             // 다시 판정도 못 하면 이 질문만 평가하지 않고 회차는 계속 집계한다.
             if (failure.retryable() && claim.attempt() < MAX_ATTEMPTS) {
@@ -76,6 +76,7 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             }
             return;
         }
+        if (input == null) return;
         try {
             jobs.complete(claim, client.evaluateThread(input));
         } catch (EvaluationFailure failure) {
@@ -90,8 +91,10 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
     /**
      * CS 스레드 판정은 사전 검사를 통과한 턴마다 턴 판정이 있어야 한다. 턴 점검이 시간 초과·실패해 빠진 판정을
      * 다시 받아 저장한다. 다시 받은 결과가 사전 검사에 걸리면 그 결과를 그대로 쓴다.
+     * 저장 전에 소유권·회차 상태가 바뀌었으면 null로 돌려 이후 AI 호출을 중단한다.
      */
-    private ThreadInput fillJudgments(ThreadInput input, EvaluationClient client) throws EvaluationFailure {
+    private ThreadInput fillJudgments(ThreadClaim claim, EvaluationClient client) throws EvaluationFailure {
+        ThreadInput input = claim.input();
         if (input.type() != InterviewType.CS) return input;
         List<Turn> turns = new ArrayList<>(input.turns());
         boolean changed = false;
@@ -104,7 +107,7 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             ObjectNode meta = (ObjectNode) turn.meta().deepCopy();
             meta.set("judgment", judged.judgment());
             meta.set("similarity", judged.similarity());
-            jobs.saveJudgment(turn.questionId(), judged.precheck(), meta);
+            if (!jobs.saveJudgment(claim, turn.questionId(), judged.precheck(), meta)) return null;
             turns.set(index, new Turn(turn.questionId(), turn.main(), turn.text(), turn.answerText(), judged.precheck(), meta));
             changed = true;
         }
