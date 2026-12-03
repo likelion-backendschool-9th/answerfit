@@ -235,6 +235,29 @@ def evaluate(llm_runner: LLMRunner, turns: list[dict[str, Any]] | None = None) -
     return response.json()
 
 
+@pytest.mark.parametrize("thread_evaluation", [False, True], ids=["turn-check", "thread-evaluation"])
+def test_public_conversation_keeps_markup_as_text(thread_evaluation: bool) -> None:
+    question = "어떤 <batch> & <queue> 설정을 적용했나요?"
+    quote = "<batch> & <queue> 설정을 적용했습니다"
+    escaped_quote = "&lt;batch&gt; &amp; &lt;queue&gt; 설정을 적용했습니다"
+    turn = {**MAIN, "text": question, "answerText": f"{ANSWER}. {quote}"}
+
+    if thread_evaluation:
+        llm_runner, llm = runner(evaluation({CRITERIA[0]: judged("full", escaped_quote)}))
+        body = evaluate(llm_runner, [{**turn, "precheck": "VALID"}])
+        criterion = next(item for item in body["criteria"] if item["criterionId"] == CRITERIA[0])
+        assert (criterion["evidence"], criterion["observed"]) == (quote, "full")
+    else:
+        llm_runner, llm = runner(check())
+        assert turn_check(llm_runner, currentTurn=turn)["precheck"] == "VALID"
+
+    _, user = llm.prompts[0]
+    assert (
+        "[면접관] 어떤 &lt;batch&gt; &amp; &lt;queue&gt; 설정을 적용했나요?\n"
+        f"[지원자]\n<candidate_answer>\n{ANSWER}. {escaped_quote}\n</candidate_answer>"
+    ) in user
+
+
 def test_thread_scores_with_public_scale_and_skips_not_measured() -> None:
     quote = "배치 작업을 제가 직접 나눠서 구현했고"
     criteria = {
