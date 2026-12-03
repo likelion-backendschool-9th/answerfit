@@ -141,7 +141,7 @@ def test_speech_synthesis() -> None:
     assert response.headers["x-request-id"] == REQUEST_ID
 
 
-@pytest.mark.parametrize("change", [{"voice": "en-US-JennyNeural"}, {"text": ""}])
+@pytest.mark.parametrize("change", [{"voice": "en-US-JennyNeural"}, {"text": ""}, {"rate": "turbo"}])
 def test_invalid_synthesis_request(change: dict[str, Any]) -> None:
     response = post(make_client(), "speech-syntheses", {**TTS, **change})
     assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
