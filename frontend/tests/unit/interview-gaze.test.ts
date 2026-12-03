@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { addMiss, addSample, EMPTY_TALLY, facesFront, GAZE, gazeScore, headAngles, type GazeSample } from "@/features/interview/gaze";
+import { addMiss, addSample, EMPTY_TALLY, faceInGuide, facesFront, GAZE, gazeScore, headAngles, type GazeSample } from "@/features/interview/gaze";
 import { WASM_URL } from "@/features/interview/useGaze";
 
 const front: GazeSample = { yaw: 5, pitch: 5, eyeLook: 0.1 };
@@ -68,5 +68,38 @@ describe("MediaPipe wasm 주소", () => {
   it("package.json의 @mediapipe/tasks-vision 버전과 같은 버전을 받는다", () => {
     const version = JSON.parse(readFileSync("package.json", "utf8")).dependencies["@mediapipe/tasks-vision"];
     expect(WASM_URL).toContain(`@mediapipe/tasks-vision@${version}/`);
+  });
+});
+
+describe("가이드 안 얼굴 판정", () => {
+  // 1280x720 영상을 같은 크기 화면에 띄우고, 화면 가운데에 가로 200·세로 300 타원을 둔다
+  const video = { width: 1280, height: 720 };
+  const guide = { cx: 640, cy: 360, rx: 100, ry: 150 };
+  const face = (cx: number, cy: number, r: number) =>
+    Array.from({ length: 36 }, (_, i) => ({ x: cx + (r / 1280) * Math.cos(i * 10 * (Math.PI / 180)), y: cy + (r / 720) * Math.sin(i * 10 * (Math.PI / 180)) }));
+
+  it("얼굴이 타원 안에 있으면 통과한다", () => {
+    expect(faceInGuide(face(0.5, 0.5, 80), video, video, guide)).toBe(true);
+  });
+
+  it("얼굴이 타원보다 크거나 밖에 있으면 통과하지 않는다", () => {
+    expect(faceInGuide(face(0.5, 0.5, 160), video, video, guide)).toBe(false);
+    expect(faceInGuide(face(0.2, 0.5, 80), video, video, guide)).toBe(false);
+  });
+
+  it("거울처럼 뒤집힌 화면 기준으로 잰다", () => {
+    // 영상 왼쪽(x 0.4)은 화면 오른쪽(x 0.6)에 보인다
+    const right = { ...guide, cx: 1280 * 0.6 };
+    expect(faceInGuide(face(0.4, 0.5, 80), video, video, right)).toBe(true);
+    expect(faceInGuide(face(0.6, 0.5, 80), video, video, right)).toBe(false);
+  });
+
+  it("화면 비율이 달라 잘린 영상도 보이는 위치로 옮겨 잰다", () => {
+    // 정사각 화면(720x720)은 영상 좌우가 잘린다. 영상 가운데는 화면 가운데다
+    expect(faceInGuide(face(0.5, 0.5, 80), video, { width: 720, height: 720 }, { ...guide, cx: 360 })).toBe(true);
+  });
+
+  it("얼굴 점이 없으면 통과하지 않는다", () => {
+    expect(faceInGuide([], video, video, guide)).toBe(false);
   });
 });
