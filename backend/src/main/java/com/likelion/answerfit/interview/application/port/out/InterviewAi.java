@@ -21,7 +21,7 @@ public interface InterviewAi {
     Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure;
 
     /** 무음이면 빈 문자열이다. */
-    /** phraseHints는 인식을 돕는 용어(Azure phrase list)다. */
+    /** phraseHints는 인식을 돕는 용어(AI 서버가 Groq Whisper prompt로 넣는다)다. */
     String transcribe(String requestId, byte[] audio, String mediaType, List<String> phraseHints) throws AiFailure;
 
     /** 문장을 읽은 MP3 */

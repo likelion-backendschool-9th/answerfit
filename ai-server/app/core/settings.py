@@ -45,7 +45,10 @@ class Settings(BaseSettings):
     # 대기와 재시도를 포함한 역량 추출 전체 시간. Spring은 125초를 기다린다.
     competency_timeout_s: float = Field(default=120, gt=0)
 
-    # 비우면 서버는 뜨고 STT·TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
+    # 비우면 서버는 뜨고 STT만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
+    groq_api_key: SecretStr = SecretStr("")
+    groq_stt_model: str = "whisper-large-v3"
+    # 비우면 서버는 뜨고 TTS만 503 SPEECH_NOT_CONFIGURED를 돌려준다.
     azure_speech_key: SecretStr = SecretStr("")
     azure_speech_region: str = Field(default="", pattern=r"^[a-z0-9]*$")
     # 목록은 쉼표로 구분한다.

@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, Query, Request, Response
 from app.api.deps import Deps
 from app.clients.audio_fetcher import AudioFetcher
 from app.clients.azure_speech import AzureSpeechClient
+from app.clients.groq_stt import GroqSttClient
 from app.core.errors import AppError, ErrorCode
 from app.schemas.speech import (
     MAX_PHRASE_HINT_LENGTH,
@@ -28,7 +29,8 @@ def install(app: FastAPI, deps: Deps) -> None:
         deps.http_client, settings.azure_speech_key.get_secret_value(), settings.azure_speech_region
     )
     fetcher = AudioFetcher(deps.http_client, settings.audio_max_bytes, settings.audio_fetch_timeout_s)
-    app.state.stt_service = SttService(fetcher, azure, settings.stt_content_type_names, settings.stt_timeout_s)
+    groq = GroqSttClient(deps.http_client, settings.groq_api_key.get_secret_value(), settings.groq_stt_model)
+    app.state.stt_service = SttService(fetcher, groq, settings.stt_content_type_names, settings.stt_timeout_s)
     app.state.tts_service = TtsService(azure, settings.tts_voice_names, settings.tts_timeout_s)
 
 
