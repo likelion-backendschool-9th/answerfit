@@ -1,6 +1,6 @@
 """음성 요청·응답."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -27,3 +27,4 @@ class SpeechSynthesisRequest(RequestIdModel):
     # 질문 한 개를 읽는다. 길면 Azure가 거절해 502가 되므로 400으로 먼저 막는다.
     text: str = Field(min_length=1, max_length=1000)
     voice: str = Field(min_length=1)
+    rate: Literal["slow", "normal", "fast"] = "normal"
