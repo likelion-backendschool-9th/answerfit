@@ -30,8 +30,12 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
     window.scrollTo(0, 0);
   }, [step]);
 
-  // 서류는 경험·인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
-  const effective: Setup = sectionsNeedDocuments(setup.sections) ? setup : { ...setup, groupId: null };
+  // 서류는 경험·인성 면접에서만, 핵심가치는 인성 면접에서만 쓴다. 영상 보관 기간은 모든 유형에 쓴다
+  const effective: Setup = {
+    ...setup,
+    groupId: sectionsNeedDocuments(setup.sections) ? setup.groupId : null,
+    coreValues: setup.sections.some(({ type }) => type === "personality") ? setup.coreValues : [],
+  };
 
   function goNext() {
     const problem = setupError(effective, groups, today);
@@ -69,7 +73,7 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />
       </div>
-      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} onReadyChange={setDevicesReady} />}
+      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
       <div className={styles.actions}>
         <p className={styles.error} role="alert">
           {error}

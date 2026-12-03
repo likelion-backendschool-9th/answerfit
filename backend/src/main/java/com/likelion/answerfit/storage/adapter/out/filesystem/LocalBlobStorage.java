@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 @Component
 public class LocalBlobStorage implements BlobStoragePort {
-    private static final Map<String, String> EXTENSIONS = Map.of("application/pdf", ".pdf", "video/webm", ".webm", "video/mp4", ".mp4");
+    private static final Map<String, String> EXTENSIONS = Map.of("application/pdf", ".pdf", "video/webm", ".webm", "video/mp4", ".mp4", "audio/wav", ".wav");
     private final Path root;
     public LocalBlobStorage(@Value("${answerfit.storage.directory:./.local-data/uploads}") String directory) throws IOException {
         root = Path.of(directory).toAbsolutePath().normalize(); Files.createDirectories(root);
@@ -21,7 +21,7 @@ public class LocalBlobStorage implements BlobStoragePort {
         try {
             if (key == null) throw new IllegalArgumentException();
             int dot = key.lastIndexOf('.');
-            if (dot < 0 || !Set.of(".pdf", ".webm", ".mp4").contains(key.substring(dot))
+            if (dot < 0 || !Set.of(".pdf", ".webm", ".mp4", ".wav").contains(key.substring(dot))
                     || !UUID.fromString(key.substring(0, dot)).toString().equals(key.substring(0, dot))) throw new IllegalArgumentException();
         } catch (IllegalArgumentException invalid) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "저장 파일 키가 올바르지 않아요.");
@@ -42,6 +42,8 @@ public class LocalBlobStorage implements BlobStoragePort {
                 case "application/pdf" -> head.length >= 5 && new String(head, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-");
                 case "video/webm" -> head.length >= 4 && head[0] == 0x1a && head[1] == 0x45 && head[2] == (byte)0xdf && head[3] == (byte)0xa3;
                 case "video/mp4" -> head.length >= 8 && new String(head, 4, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("ftyp");
+                case "audio/wav" -> head.length >= 12 && new String(head, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
+                        && new String(head, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WAVE");
                 default -> false;
             };
             if (!valid) throw new CustomException(ErrorCode.INVALID_INPUT, "파일 내용과 형식이 맞지 않아요.");
@@ -61,7 +63,7 @@ public class LocalBlobStorage implements BlobStoragePort {
     public Optional<Blob> find(String key) throws IOException {
         Path file = path(key);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
-        String type = key.endsWith(".pdf") ? "application/pdf" : key.endsWith(".webm") ? "video/webm" : "video/mp4";
+        String type = key.endsWith(".pdf") ? "application/pdf" : key.endsWith(".webm") ? "video/webm" : key.endsWith(".wav") ? "audio/wav" : "video/mp4";
         return Optional.of(new Blob(key, Files.size(file), type));
     }
     public InputStream open(String key) throws IOException { return Files.newInputStream(path(key), LinkOption.NOFOLLOW_LINKS); }

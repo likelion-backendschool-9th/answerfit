@@ -59,6 +59,9 @@ select s from InterviewSession s where s.id = :id and exists
             return Optional.of(new InterviewResultView("inProgress", null));
         if (session.getStatus() == SessionStatus.ANALYZING)
             return Optional.of(new InterviewResultView("analyzing", null));
+        // 자동 재시도 뒤에도 분석에 실패했다. 화면이 다시 분석을 요청하게 한다(#118).
+        if (session.getStatus() == SessionStatus.ANALYSIS_FAILED)
+            return Optional.of(new InterviewResultView("failed", null));
         var questions =
                 em.createQuery(
                                 "select q from InterviewQuestion q left join fetch q.mainQuestion"
@@ -242,7 +245,9 @@ select s from InterviewSession s where s.id = :id and exists
                         ? 100
                         : total == 0 ? 0 : (int) (done * 100 / total);
         if (session.get().getStatus() != SessionStatus.COMPLETED) percent = Math.min(percent, 99);
-        return Optional.of(new Progress(percent, Math.toIntExact(total)));
+        return Optional.of(
+                new Progress(percent, Math.toIntExact(total),
+                        session.get().getStatus() == SessionStatus.ANALYSIS_FAILED));
     }
 
     public boolean rename(long memberId, long id, String title) {

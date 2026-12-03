@@ -2,10 +2,13 @@ package com.likelion.answerfit.interview.application.port.in;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
+import com.likelion.answerfit.interview.entity.SpeechRate;
+import com.likelion.answerfit.interview.entity.SpeechVoice;
 
 public interface InterviewProgressUseCase {
 
@@ -23,15 +26,17 @@ public interface InterviewProgressUseCase {
     byte[] speech(long memberId, long sessionId, long questionId);
 
     /** 면접 준비 화면에서 목소리를 미리 듣는 문장 */
-    byte[] sampleSpeech(long memberId);
+    byte[] sampleSpeech(long memberId, SpeechVoice voice, SpeechRate rate);
 
     /**
      * sections는 진행 순서대로다. 실전 모드에서만 유형을 3개까지 묶는다(#144).
      * groupId는 경험·인성 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다.
      */
-    record Setup(CompanyType company, RunMode mode, List<Section> sections, Long groupId, LocalDate deleteAfter) {
+    record Setup(CompanyType company, RunMode mode, List<Section> sections, Long groupId, LocalDate deleteAfter, SpeechVoice voice, SpeechRate rate, List<String> coreValues) {
         public Setup {
             sections = sections == null ? List.of() : List.copyOf(sections);
+            coreValues = coreValues == null ? List.of() : coreValues.stream().filter(Objects::nonNull)
+                    .map(String::strip).filter(value -> !value.isEmpty()).distinct().toList();
         }
 
         /** 첫 섹션의 유형. 섹션 하나만 다루는 곳에서 쓴다. */
@@ -45,7 +50,8 @@ public interface InterviewProgressUseCase {
 
         /** 섹션 하나만 담은 설정. 섹션마다 질문을 만들 때 쓴다. */
         public Setup only(Section section) {
-            return new Setup(company, mode, List.of(section), groupId, deleteAfter);
+            return new Setup(company, mode, List.of(section), groupId, deleteAfter, voice, rate,
+                    section.type() == InterviewType.PERSONALITY ? coreValues : List.of());
         }
     }
 

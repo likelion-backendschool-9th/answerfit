@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app.enums import CompanyType, InterviewType
 from app.main import create_app
 from app.rubrics.loader import load_bundles
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 VERSION = load_bundles()[InterviewType.EXPERIENCE, CompanyType.PRIVATE].version
@@ -41,7 +41,7 @@ def post(threads: list[dict[str, Any]], token: str = INTERNAL_TOKEN, **change: A
         "threads": threads,
         **change,
     }
-    client = TestClient(create_app(make_settings(), TASK_MODELS, EMBEDDING))
+    client = TestClient(create_app(make_settings(), PROVIDER_MODELS, EMBEDDING))
     return client.post("/internal/v1/section-scores", json=body, headers={"X-Internal-Token": token})
 
 

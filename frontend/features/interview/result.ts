@@ -52,7 +52,7 @@ export type InterviewResult = {
   items: ResultItem[];
 };
 
-export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { state: "done"; result: InterviewResult };
+export type ResultState = { state: "inProgress" } | { state: "analyzing" } | { state: "failed" } | { state: "done"; result: InterviewResult };
 
 export type Rating = { label: string; tone: "good" | "neutral" | "bad" };
 

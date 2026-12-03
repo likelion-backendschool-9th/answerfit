@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.Bank;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.SectionInput;
@@ -110,9 +112,18 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 and d.deletedAt is null
                 """, Long.class).setParameter("group", section.getDocumentGroupId())
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
-        // shortcut: 핵심가치는 서류 분석 교체(#108) 전까지 저장된 곳이 없어 빈 목록을 보낸다.
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
-                turns, bank, hasJobDescription, List.of());
+                turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList());
+    }
+
+    /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치(#108). 인성 판정이 가치 정합을 볼 때 쓴다. */
+    private List<String> coreValues(Interview section) {
+        if (section == null || section.getDocumentGroupId() == null) return List.of();
+        return em.createQuery("""
+                select c.name from DocumentCompetency c where c.document.documentGroup.id = :group
+                and c.document.deletedAt is null and c.kind = :kind order by c.document.id, c.sortOrder
+                """, String.class).setParameter("group", section.getDocumentGroupId())
+                .setParameter("kind", CompetencyKind.CORE_VALUE).getResultList().stream().distinct().toList();
     }
 
     private Turn turn(InterviewQuestion question) {
@@ -131,12 +142,37 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
 
     @Override
     public void complete(ThreadClaim claim, JsonNode result) {
+        complete(claim, result, NO_ANSWER, false);
+    }
+
+    @Override
+    public void skip(ThreadClaim claim, String message) {
+        complete(claim, null, message, true);
+    }
+
+    @Override
+    public boolean saveJudgment(ThreadClaim claim, long questionId, String precheck, JsonNode meta) {
+        return Boolean.TRUE.equals(transaction.execute(status -> {
+            if (!owns(claim)) return false;
+            var main = em.find(AnswerEvaluation.class, claim.mainQuestionId());
+            if (!analyzing(main.getQuestion().getSession())) return false;
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question == null || !(question.getId().equals(claim.mainQuestionId())
+                    || (question.getMainQuestion() != null && question.getMainQuestion().getId().equals(claim.mainQuestionId())))) return false;
+            question.recordAiMeta(precheck, json.writeValueAsString(meta));
+            return true;
+        }));
+    }
+
+    /** result가 null이면 점수 없이 message를 남긴다. */
+    private void complete(ThreadClaim claim, JsonNode result, String message, boolean missingJudgment) {
         transaction.executeWithoutResult(status -> {
             if (!owns(claim)) return;
             var main = em.find(AnswerEvaluation.class, claim.mainQuestionId());
             if (!analyzing(main.getQuestion().getSession())) return;
             if (result == null) {
-                main.complete(null, null, null, NO_ANSWER, List.of(), null, null, List.of(), List.of(), null, null);
+                main.complete(null, null, null, message, List.of(), null, null, List.of(), List.of(), null, null);
+                if (missingJudgment) main.markMissingCsJudgment();
             } else {
                 complete(main, result, true);
                 ObjectNode stored = ((ObjectNode) result.deepCopy());
@@ -153,7 +189,8 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 if (evaluation.getStatus() != EvaluationStatus.RUNNING) evaluation.start();
                 // 꼬리질문은 메인 질문과 한 스레드로 판정하므로 같은 점수와 코멘트를 보여 준다.
                 if (result == null) {
-                    evaluation.complete(null, null, null, NO_ANSWER, List.of(), null, null, List.of(), List.of(), null, null);
+                    evaluation.complete(null, null, null, message, List.of(), null, null, List.of(), List.of(), null, null);
+                    if (missingJudgment) evaluation.markMissingCsJudgment();
                 } else {
                     complete(evaluation, result, false);
                 }
@@ -217,9 +254,14 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
 
     /** 취소·삭제되었거나 이미 실패한 회차에는 늦게 온 결과를 저장하지 않는다. */
     private boolean analyzing(InterviewSession session) {
-        em.lock(session, LockModeType.PESSIMISTIC_WRITE);
+        // 삭제 필터가 붙은 세션 프록시를 초기화하기 전에 실제 행을 검사하고 잠근다.
+        var rows = jdbc.queryForList("""
+                select id from interview_sessions where id = :id and status = 'ANALYZING'
+                and deleted_at is null for update
+                """, Map.of("id", session.getId()), Long.class);
+        if (rows.isEmpty()) return false;
         em.refresh(session);
-        return session.getStatus() == SessionStatus.ANALYZING && session.getDeletedAt() == null;
+        return true;
     }
 
     @Override
@@ -316,10 +358,18 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
             if (session.getStatus() != SessionStatus.ANALYSIS_FAILED) return RetryResult.NOT_FAILED;
             session.retryAnalysis();
             jdbc.update("""
+                    update interview set analyzed_at = null, avg_answer_score = null, avg_gaze_score = null,
+                        avg_answer_seconds = null, total_score = null where session_id = :id
+                        and interview_type in (select q.interview_type from interview_questions q
+                            join answer_evaluations e on e.question_id = q.id where q.session_id = :id
+                            and (e.status = 'FAILED' or e.error_message = :missing))
+                    """, Map.of("id", sessionId, "missing", AnswerEvaluation.MISSING_CS_JUDGMENT));
+            jdbc.update("""
                     update answer_evaluations set status = 'PENDING', attempts = 0, lease_token = null,
                         error_message = null, available_at = :now
-                    where status = 'FAILED' and question_id in (select id from interview_questions where session_id = :id)
-                    """, Map.of("id", sessionId, "now", Timestamp.from(Instant.now())));
+                    where (status = 'FAILED' or (status = 'DONE' and error_message = :missing))
+                    and question_id in (select id from interview_questions where session_id = :id)
+                    """, Map.of("id", sessionId, "now", Timestamp.from(Instant.now()), "missing", AnswerEvaluation.MISSING_CS_JUDGMENT));
             return RetryResult.RETRIED;
         });
     }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Calendar } from "@/components/ui/Calendar/Calendar";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { daysUntil } from "@/features/interview/result";
-import { KEEP_DAYS, lastKeepDate, longDateLabel } from "@/features/interview/setup";
+import { lastKeepDate, longDateLabel } from "@/features/interview/setup";
 import { cn } from "@/lib/cn";
 import styles from "./KeepDateField.module.css";
 
@@ -40,7 +40,7 @@ export function KeepDateField({ value, today, onChange }: Props) {
     <div className={styles.root} ref={root}>
       <button type="button" ref={trigger} className={styles.field} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="calendar" size={20} />
-        <span className={value ? styles.value : styles.placeholder}>{value ? longDateLabel(value) : `고르지 않으면 면접일부터 ${KEEP_DAYS}일 뒤 삭제돼요`}</span>
+        <span className={value ? styles.value : styles.placeholder}>{value ? longDateLabel(value) : "영상을 보관할 날짜를 골라 주세요"}</span>
         {days !== null && days >= 0 && <span className={styles.dday}>{days === 0 ? "D-DAY" : `D-${days}`}</span>}
         <span className={cn(styles.chevron, open && styles.up)}>
           <Icon name="down" size={20} />

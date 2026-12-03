@@ -10,11 +10,14 @@ import java.util.List;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
+import com.likelion.answerfit.interview.entity.SpeechVoice;
+import com.likelion.answerfit.interview.entity.SpeechRate;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase.Section;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
@@ -40,6 +43,9 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     // AI 서버 STT가 받는 녹음 크기 상한(AUDIO_MAX_BYTES 기본값)과 같다.
     private static final long MAX_STT_BYTES = 25L * 1024 * 1024;
     private static final int MAX_SECTIONS = 3;
+    /** 가치 질문이 질문 수(3~8개)를 다 차지하지 않을 만큼 받는다. */
+    private static final int MAX_CORE_VALUES = 5;
+    private static final int MAX_CORE_VALUE_LENGTH = 30;
     // 프론트 면접 준비 화면(CheckStep)의 미리 듣기 문장과 같다.
     static final String SAMPLE_TEXT = "안녕하세요. 면접관 목소리가 잘 들리나요?";
 
@@ -48,17 +54,18 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final MemberUseCase members;
     private final UsageUseCase usages;
     private final BlobStoragePort files;
-    private final String voice;
+    /** 목소리마다 AI 서버(Azure)의 음성 이름 */
+    private final Map<SpeechVoice, String> voices;
     private final Clock clock;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
-            UsageUseCase usages, BlobStoragePort files, String voice, Clock clock) {
+            UsageUseCase usages, BlobStoragePort files, Map<SpeechVoice, String> voices, Clock clock) {
         this.store = store;
         this.ai = ai;
         this.members = members;
         this.usages = usages;
         this.files = files;
-        this.voice = voice;
+        this.voices = Map.copyOf(voices);
         this.clock = clock;
     }
 
@@ -117,9 +124,16 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (sections.stream().anyMatch(section -> section.type() == InterviewType.EXPERIENCE) && setup.groupId() == null) {
             throw invalid("서류 그룹을 골라 주세요.");
         }
+        if (!setup.coreValues().isEmpty() && sections.stream().noneMatch(section -> section.type() == InterviewType.PERSONALITY)) {
+            throw invalid("핵심가치는 인성 면접에서만 입력할 수 있어요.");
+        }
+        if (setup.coreValues().size() > MAX_CORE_VALUES || setup.coreValues().stream().anyMatch(value -> value.length() > MAX_CORE_VALUE_LENGTH)) {
+            throw invalid("핵심가치는 %d개까지, 각 %d자 이내로 입력해 주세요.".formatted(MAX_CORE_VALUES, MAX_CORE_VALUE_LENGTH));
+        }
         LocalDate today = LocalDate.now(clock.withZone(KST));
         LocalDate keep = setup.deleteAfter();
-        if (keep != null && (keep.isBefore(today) || keep.isAfter(today.plusDays(KEEP_MAX_DAYS)))) {
+        if (keep == null) throw invalid("영상 보관 기간을 골라 주세요.");
+        if ((keep.isBefore(today) || keep.isAfter(today.plusDays(KEEP_MAX_DAYS)))) {
             throw invalid("영상 보관 날짜는 오늘부터 " + KEEP_MAX_DAYS + "일 안으로 골라 주세요.");
         }
     }
@@ -138,6 +152,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
+        if (record.audioKey() != null) discardAudio(questionId, record.audioKey());
         if (record.replay()) return record.existingFollowUp();
         InterviewAi client = ai.get();
         if (record.input() == null || client == null) return null;
@@ -149,27 +164,40 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
+    /** 지우지 못하면 키를 남긴다. 나가기나 영상 보관 만료가 영상과 같이 다시 지운다. */
+    private void discardAudio(long questionId, String key) {
+        try {
+            files.delete(key);
+        } catch (IOException failure) {
+            // 녹음 키는 로그에 남기지 않는다(stt.md 시나리오 8).
+            log.warn("글자로 바꾼 답변 음성을 지우지 못함: questionId={}, error={}", questionId,
+                    failure.getClass().getSimpleName());
+            return;
+        }
+        store.clearAudio(questionId, key);
+    }
+
     /** 저장된 녹화를 글자로 바꾼다. 녹화가 없거나 바꿀 수 없는 녹화면 null, 무음이면 빈 문자열이다. */
     private String transcribe(long memberId, long sessionId, long questionId) {
         InterviewAi client = ai.get();
         if (client == null) return null;
-        var key = store.unansweredVideoKey(memberId, sessionId, questionId);
-        if (key.isEmpty()) return null;
+        var video = store.unansweredVideo(memberId, sessionId, questionId).orElse(null);
+        if (video == null) return null;
         byte[] audio;
         String mediaType;
         try {
-            var blob = files.find(key.get()).orElse(null);
-            // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
+            var blob = files.find(video.key()).orElse(null);
+            // 25MB는 STT API 한도다. 따로 녹음한 음성은 업로드할 때 이 크기로 막는다.
             if (blob == null || blob.size() > MAX_STT_BYTES) return null;
             mediaType = blob.mediaType();
-            try (var stream = files.open(key.get())) {
+            try (var stream = files.open(video.key())) {
                 audio = stream.readAllBytes();
             }
         } catch (IOException failure) {
             throw new CustomException(ErrorCode.SERVER_ERROR, "저장한 답변 영상을 읽지 못했어요. 다시 시도해 주세요.");
         }
         try {
-            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType);
+            return client.transcribe(UUID.randomUUID().toString(), audio, mediaType, video.sttHints());
         } catch (AiFailure failure) {
             // 일시 오류는 답을 기록하지 않고 알려 다시 시도하게 한다. 형식이 맞지 않는 녹화는 글자 없이 진행한다.
             if (failure.retryable()) throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
@@ -183,18 +211,19 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     public byte[] speech(long memberId, long sessionId, long questionId) {
         checkMember(memberId);
         var question = store.questionText(memberId, sessionId, questionId);
-        return synthesize(question.text(), question.shared());
+        return synthesize(question.text(), question.shared(), question.voice(), question.rate());
     }
 
     @Override
-    public byte[] sampleSpeech(long memberId) {
+    public byte[] sampleSpeech(long memberId, SpeechVoice voice, SpeechRate rate) {
         checkMember(memberId);
-        return synthesize(SAMPLE_TEXT, true);
+        return synthesize(SAMPLE_TEXT, true, voice, rate);
     }
 
     /** 실패하면 프론트가 브라우저 음성으로 대신 읽는다. shared인 문장만 음성을 저장해 다시 쓴다. */
-    private byte[] synthesize(String text, boolean shared) {
-        String key = speechKey(voice, text);
+    private byte[] synthesize(String text, boolean shared, SpeechVoice choice, SpeechRate rate) {
+        String voice = voices.get(choice);
+        String key = speechKey(voice, rate, text);
         if (shared) {
             var saved = store.speech(key);
             if (saved.isPresent()) return saved.get();
@@ -204,7 +233,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "질문 음성이 아직 설정되지 않았어요.");
         }
         try {
-            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice);
+            byte[] audio = client.synthesize(UUID.randomUUID().toString(), text, voice, rate);
             if (shared) store.saveSpeech(key, voice, audio);
             return audio;
         } catch (AiFailure failure) {
@@ -212,9 +241,11 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
-    static String speechKey(String voice, String text) {
+    /** 보통 속도는 속도를 고르기 전에 저장한 음성과 키가 같다. */
+    static String speechKey(String voice, SpeechRate rate, String text) {
+        String source = rate == SpeechRate.NORMAL ? voice + "\n" + text : voice + "\n" + rate + "\n" + text;
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest((voice + "\n" + text).getBytes(StandardCharsets.UTF_8));
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);

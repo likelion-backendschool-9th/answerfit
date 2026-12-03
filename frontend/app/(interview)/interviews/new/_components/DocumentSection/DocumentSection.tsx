@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/Modal/Modal";
 import { DocumentGroupForm } from "@/features/document/components/DocumentGroupForm/DocumentGroupForm";
 import { ChoiceCard } from "@/components/ui/ChoiceCard/ChoiceCard";
 import { Icon } from "@/components/ui/Icon/Icon";
-import { keepDateOf, needsDocuments, TYPE_LABEL } from "@/features/interview/setup";
+import { keepDateOf } from "@/features/interview/setup";
 import type { DocumentGroup, InterviewSetup } from "@/features/interview/types";
 import { Section } from "../Section/Section";
 import styles from "./DocumentSection.module.css";
@@ -21,7 +21,7 @@ export function DocumentSection({ setup, groups, today, onChange }: Props) {
     <div className={styles.panel}>
       <p className={styles.reason}>
         <Icon name="file" size={20} />{" "}
-        {setup.sections.filter(({ type }) => needsDocuments(type)).map(({ type }) => TYPE_LABEL[type]).join(", ")}을 골라서 아래 서류 정보가 필요해요.
+{setup.sections.some(({ type }) => type === "experience") ? "경험 면접을 위해 아래 서류 정보가 필요해요." : "인성 면접은 서류가 없어도 볼 수 있어요. 서류를 고르면 서류에 맞춘 질문이 나와요."}
       </p>
       <Section
         title="서류 그룹"
@@ -33,6 +33,17 @@ export function DocumentSection({ setup, groups, today, onChange }: Props) {
         }
       >
         <div className={styles.groups} role="radiogroup" aria-label="서류 그룹">
+          {!setup.sections.some(({ type }) => type === "experience") && (
+            <ChoiceCard
+              compact
+              name="group"
+              icon="users"
+              title="서류 없이 보기"
+              description="공통 인성 질문과 직접 입력한 핵심가치로 진행"
+              checked={setup.groupId === null}
+              onSelect={() => onChange({ groupId: null })}
+            />
+          )}
           {groups.map(({ id, name, description, interviewDate, error }) => (
             <ChoiceCard
               compact

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.data.domain.PageRequest;
 
 @Component
 @RequiredArgsConstructor
@@ -18,6 +19,15 @@ public class ExperiencePersistenceAdapter implements ExperiencePort {
     @Override
     public List<Experience> findAllByUserId(Long userId) {
         return repository.findAllByUserIdOrderByIdAsc(userId).stream().map(ExperienceJpaEntity::toDomain).toList();
+    }
+
+    @Override
+    public List<Experience> findRecentByUserId(Long userId, int limit) {
+        if (limit <= 0) return List.of();
+        var ids = repository.findRecentIdsByUserId(userId, PageRequest.of(0, limit));
+        if (ids.isEmpty()) return List.of();
+        return repository.findAllByUserIdAndIdInOrderByIdDesc(userId, ids).stream()
+                .map(ExperienceJpaEntity::toDomain).toList();
     }
 
     @Override

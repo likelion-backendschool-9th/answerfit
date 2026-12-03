@@ -4,7 +4,8 @@ import java.time.Instant;
 import java.util.List;
 
 public record InterviewResultView(String state, Result result) {
-    public record Progress(int percent, int total) {}
+    /** failed는 자동 재시도 뒤에도 분석에 실패해 다시 분석을 요청해야 하는 상태다(#118). */
+    public record Progress(int percent, int total, boolean failed) {}
 
     public record Result(
             String id,
