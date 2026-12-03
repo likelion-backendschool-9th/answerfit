@@ -11,9 +11,9 @@ import { CheckStep } from "../CheckStep/CheckStep";
 import { InfoStep } from "../InfoStep/InfoStep";
 import styles from "./InterviewSetup.module.css";
 
-type Props = { initial: Setup; groups: DocumentGroup[]; gazeReady: boolean; today: string; usage: Usage };
+type Props = { initial: Setup; groups: DocumentGroup[]; today: string; usage: Usage };
 
-export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Props) {
+export function InterviewSetup({ initial, groups, today, usage }: Props) {
   const used = usage.remaining !== null && usage.remaining <= 0;
   const [step, setStep] = useState<1 | 2>(1);
   const [setup, setSetup] = useState(initial);
@@ -73,7 +73,7 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />
       </div>
-      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep gazeReady={gazeReady} voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
+      {step === 1 ? <InfoStep setup={setup} groups={groups} today={today} onChange={setSetup} /> : <CheckStep voice={setup.voice} speed={setup.speed} onReadyChange={setDevicesReady} />}
       <div className={styles.actions}>
         <p className={styles.error} role="alert">
           {error}

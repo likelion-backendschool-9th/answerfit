@@ -51,5 +51,6 @@ export type Question = { id: string; type?: InterviewType; category: string; tex
 /** type은 첫 섹션의 유형이다 */
 export type Interview = { id: string; mode: InterviewMode; type: InterviewType; sections?: InterviewSection[]; questions: Question[] };
 
-export type AnswerInput = { interviewId: string; questionId: string; seconds: number };
+/** gazeScore는 브라우저에서 잰 정면 응시 점수(0~100)이고, 재지 못했으면 null이다(#92) */
+export type AnswerInput = { interviewId: string; questionId: string; seconds: number; gazeScore: number | null };
 export type AnswerResult = { ok: true; followUp: Question | null } | { ok: false; error: string };

@@ -12,6 +12,7 @@ import { MODE_LABEL, TYPE_LABEL } from "@/features/interview/setup";
 import { questionSpeechUrl, speak } from "@/features/interview/speech";
 import type { Interview } from "@/features/interview/types";
 import { useCamera } from "@/features/interview/useCamera";
+import { useGaze } from "@/features/interview/useGaze";
 import { useMicLevels } from "@/features/interview/useMicLevels";
 import { useRecorder } from "@/features/interview/useRecorder";
 import { cn } from "@/lib/cn";
@@ -27,13 +28,15 @@ function recorderState(phase: Phase, paused: boolean) {
   return phase === "answering" || phase === "listening" ? "paused" : "stopped";
 }
 
-export function InterviewRoom({ interview, gazeReady }: { interview: Interview; gazeReady: boolean }) {
+export function InterviewRoom({ interview }: { interview: Interview }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(roomReducer, interview, initRoom);
   const { phase, paused, question } = state;
   const { status, stream } = useCamera();
   const recording = phase === "answering" && !paused;
   const levels = useMicLevels(stream, LEVEL_BARS, recording);
+  // 답변하는 동안만 재고, 일시 정지와 질문 듣기는 빼고 센다
+  const gaze = useGaze(stream, recording, question.id);
   const [savedId, setSavedId] = useState<string>();
   useRecorder({ stream, interviewId: interview.id, questionId: question.id, state: recorderState(phase, paused), onSaved: setSavedId });
   const analyzing = phase === "analyzing";
@@ -59,7 +62,7 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
       if (isCurrent()) dispatch({ type: "failed", error: error instanceof Error ? error.message : "영상을 저장하지 못했어요. 다시 시도해 주세요." });
       return;
     }
-    const result = await submitAnswerAction({ interviewId: interview.id, questionId: question.id, seconds: state.answerSeconds }).catch(() => ({
+    const result = await submitAnswerAction({ interviewId: interview.id, questionId: question.id, seconds: state.answerSeconds, gazeScore: gaze.score() }).catch(() => ({
       ok: false as const,
       error: "분석하지 못했어요. 다시 시도해 주세요.",
     }));
@@ -109,7 +112,7 @@ export function InterviewRoom({ interview, gazeReady }: { interview: Interview; 
           {TYPE_LABEL[sectionOf(state).type]} · {MODE_LABEL[interview.mode]}
         </p>
       </div>
-      <DeviceChips status={status} gazeReady={gazeReady} />
+      <DeviceChips status={status} gazeReady={gaze.status === "ready"} />
       <div className={styles.panel} inert={analyzing || phase === "finished"}>
         <RoomPanel state={state} levels={levels} dispatch={dispatch} />
       </div>
