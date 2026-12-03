@@ -97,7 +97,8 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (setup.type() == InterviewType.EXPERIENCE && setup.groupId() == null) throw invalid("서류 그룹을 골라 주세요.");
         LocalDate today = LocalDate.now(clock.withZone(KST));
         LocalDate keep = setup.deleteAfter();
-        if (keep != null && (keep.isBefore(today) || keep.isAfter(today.plusDays(KEEP_MAX_DAYS)))) {
+        if (keep == null) throw invalid("영상 보관 기간을 골라 주세요.");
+        if ((keep.isBefore(today) || keep.isAfter(today.plusDays(KEEP_MAX_DAYS)))) {
             throw invalid("영상 보관 날짜는 오늘부터 " + KEEP_MAX_DAYS + "일 안으로 골라 주세요.");
         }
     }

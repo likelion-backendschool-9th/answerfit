@@ -73,6 +73,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class InterviewProgressIntegrationTest {
 
+    // 면접은 영상 보관 날짜가 있어야 만든다.
+    private static final String KEEP = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(7).toString();
     private static final String INTERVIEWS = "/api/v1/interviews";
     private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
     private static final AtomicReference<Function<Call, Reply>> REPLY = new AtomicReference<>();
@@ -115,7 +117,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void CS_면접을_만들고_질문을_조회한다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
 
         call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mode").value("practice")).andExpect(jsonPath("$.data.type").value("cs"))
@@ -128,7 +130,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 공기업_CS_면접도_만든다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
 
         call(get(INTERVIEWS + "/" + id), member).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.type").value("cs"))
@@ -139,12 +141,13 @@ class InterviewProgressIntegrationTest {
     void 지원하지_않는_설정은_만들지_않는다() throws Exception {
         bank(3);
         for (String body : List.of(
-                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
-                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3}",
-                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9}",
-                "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
-                "{\"company\":\"private\",\"mode\":\"fast\",\"type\":\"cs\",\"count\":3}",
-                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"experience\",\"count\":3}",
+                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"fast\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"experience\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
+                "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\""
                         + LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(51) + "\"}")) {
             call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
@@ -157,14 +160,14 @@ class InterviewProgressIntegrationTest {
         jdbc.update("update questions set deleted_at = current_timestamp where major = 'CS'");
         bank(2);
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}"), member)
+                .content("{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}"), member)
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void CS_답변을_판정해_꼬리질문을_만들고_재전송에는_같은_꼬리질문을_돌려준다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         long main = firstQuestion(id);
 
         String followUp = answer(id, main, "{\"seconds\":42,\"transcript\":\"B+Tree로 정렬됩니다.\"}")
@@ -202,7 +205,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 답변_텍스트가_없거나_AI가_실패해도_답을_기록하고_다음으로_넘어간다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         var questions = mainQuestions(id);
 
         answer(id, questions.get(0), "{\"seconds\":30}").andExpect(status().isOk())
@@ -220,7 +223,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 종료하면_묻지_않은_꼬리질문을_지우고_분석을_시작한다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         long main = firstQuestion(id);
         answer(id, main, "{\"seconds\":20,\"transcript\":\"정렬됩니다.\"}").andExpect(jsonPath("$.data.followUp.id").exists());
 
@@ -238,7 +241,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 다른_회원의_면접은_보거나_답하거나_끝낼_수_없다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         long main = firstQuestion(id);
         long other = member();
 
@@ -257,7 +260,7 @@ class InterviewProgressIntegrationTest {
                 List.of(ExperienceDetail.of(null, List.of("인덱스"), "슬로우 쿼리 개선", "0.4초"))), null);
         experiences.create(Experience.create(member(), new Profile("다른 회원 경험", null, null, null, null, null), List.of(ExperienceDetail.of(null, List.of(), "내용", null))), null);
         String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\""
-                + group + "\"}");
+                + group + "\",\"deleteAfter\":\"" + KEEP + "\"}");
 
         JsonNode generation = CALLS.getFirst().body();
         assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/experience/question-sets");
@@ -301,7 +304,7 @@ class InterviewProgressIntegrationTest {
                         List.of(ExperienceDetail.of(null, List.of(), "내용", null))), null);
             }
             CALLS.clear();
-            create(owner, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}");
+            create(owner, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\"}");
             JsonNode sent = CALLS.getFirst().body().path("experiences");
             assertThat(sent.size()).isEqualTo(Math.min(count, 10));
             for (int i = 0; i < sent.size(); i++) {
@@ -321,7 +324,7 @@ class InterviewProgressIntegrationTest {
             var saved = experiences.create(Experience.create(member, new Profile("긴 경험" + i, null, null, null, "기관", "역할"), details), null);
             if (i == 0) first = saved.getId();
         }
-        create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}");
+        create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\"}");
         JsonNode sent = CALLS.getFirst().body().path("experiences");
         assertThat(sent.size()).isEqualTo(10);
         assertThat(textLength(sent)).isLessThanOrEqualTo(15_000);
@@ -347,7 +350,7 @@ class InterviewProgressIntegrationTest {
     void 남의_서류_그룹으로는_경험_면접을_만들_수_없다() throws Exception {
         long group = documents(member());
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
-                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}"),
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\"}"),
                 member).andExpect(status().isBadRequest());
         assertThat(CALLS).isEmpty();
     }
@@ -356,7 +359,7 @@ class InterviewProgressIntegrationTest {
     void 계정당_한도를_다_쓰면_면접을_만들지_않는다() throws Exception {
         bank(3);
         jdbc.update("update users set interview_limit = 1 where id = ?", member);
-        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}";
         create(member, body);
 
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
@@ -368,7 +371,7 @@ class InterviewProgressIntegrationTest {
     void 무제한이면_기본_한도를_넘어도_면접을_만든다() throws Exception {
         bank(3);
         jdbc.update("update users set interview_limit = 1, interview_unlimited = true where id = ?", member);
-        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}";
         for (int round = 0; round < 4; round++) create(member, body);
     }
 
@@ -377,7 +380,7 @@ class InterviewProgressIntegrationTest {
         long group = documents(member);
         jdbc.update("update users set interview_limit = 0 where id = ?", member);
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
-                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\"}"),
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"experience\",\"count\":3,\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\"}"),
                 member).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
         assertThat(CALLS).isEmpty();
@@ -395,7 +398,7 @@ class InterviewProgressIntegrationTest {
                 return reply(call);
             });
             String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"" + type
-                    + "\",\"count\":3,\"groupId\":\"" + group + "\"}";
+                    + "\",\"count\":3,\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\"}";
             call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body), member)
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.errorCode").value("BACKEND-BUSINESS-602"));
@@ -408,7 +411,7 @@ class InterviewProgressIntegrationTest {
     void 마지막_한_회를_동시에_요청하면_하나만_저장한다() throws Exception {
         bank(3);
         jdbc.update("update users set interview_limit = 1 where id = ?", member);
-        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3}";
+        String body = "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}";
         var start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var tasks = IntStream.range(0, 2).mapToObj(i -> pool.submit(() -> {
@@ -431,7 +434,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 인성_면접은_능력단위가_있는_질문을_보내고_전에_받은_질문을_알린다() throws Exception {
         var bank = personalityBank(4);
-        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";
+        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}";
         String first = create(member, body);
         call(post(INTERVIEWS + "/" + first + "/finish"), member);
         String id = create(member, body);
@@ -464,7 +467,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 인성_질문은_보낸_후보만_받고_문장은_문제은행_값을_쓴다() throws Exception {
         personalityBank(4);
-        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}";
+        String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}";
         // AI가 문장을 바꿔 보내도 문제은행 문장을 저장한다.
         REPLY.set(call -> rewrite(reply(call), "\"text\":\"바뀐 문장\""));
         String id = create(member, body);
@@ -498,7 +501,7 @@ class InterviewProgressIntegrationTest {
         });
 
         String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,"
-                + "\"groupId\":\"" + group + "\"}");
+                + "\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP + "\"}");
 
         JsonNode plan = CALLS.getFirst().body();
         assertThat(plan.at("/coreValues").size()).isEqualTo(1);
@@ -512,14 +515,14 @@ class InterviewProgressIntegrationTest {
         REPLY.set(call -> rewrite(reply(call), "\"coreValueId\":999999"));
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
                 "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"groupId\":\""
-                        + group + "\"}"), member).andExpect(status().isBadGateway());
+                        + group + "\",\"deleteAfter\":\"" + KEEP + "\"}"), member).andExpect(status().isBadGateway());
     }
 
     @Test
     void 능력단위가_있는_인성_질문이_모자라면_만들지_않는다() throws Exception {
         jdbc.update("update questions set rubric_unit_id = null where major = 'PERSONALITY'");
         call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3}"), member)
+                .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}"), member)
                 .andExpect(status().isBadRequest());
         assertThat(CALLS).isEmpty();
     }
@@ -566,7 +569,7 @@ class InterviewProgressIntegrationTest {
         // 다른 테스트가 같은 문제은행 문장의 음성을 이미 저장했을 수 있다.
         jdbc.update("delete from question_speeches");
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         long question = firstQuestion(id);
         String text = question(question).getQuestionText();
 
@@ -586,7 +589,7 @@ class InterviewProgressIntegrationTest {
     @Test
     void 질문_음성은_본인의_진행_중인_면접만_받고_실패한_음성은_저장하지_않는다() throws Exception {
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         long question = firstQuestion(id);
         String speech = INTERVIEWS + "/" + id + "/questions/" + question + "/speech";
         jdbc.update("delete from question_speeches");
@@ -606,7 +609,7 @@ class InterviewProgressIntegrationTest {
     void 생성된_질문의_음성은_저장하지_않는다() throws Exception {
         jdbc.update("delete from question_speeches");
         bank(3);
-        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}");
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
         // 꼬리질문·서류 기반 질문처럼 회원 답변에서 나온 문장
         long generated = tx.execute(s -> {
             var session = em.find(InterviewSession.class, Long.valueOf(id));

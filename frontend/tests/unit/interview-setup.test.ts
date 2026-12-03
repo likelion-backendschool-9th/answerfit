@@ -14,7 +14,7 @@ describe("setupError", () => {
   it.each(["experience", "personality"] as const)("%s 면접은 서류 그룹이 필요하다", (type) => expect(check({ type, groupId: null })).toBeDefined());
   it("스캔에 실패한 그룹은 막는다", () => expect(check({ groupId: "bad" })).toBeDefined());
   it.each(["cs", "pt"] as const)("%s 면접은 서류 그룹이 필요 없다", (type) => expect(check({ type, groupId: null })).toBeUndefined());
-  it("보관 날짜를 비울 수 있다", () => expect(check({ deleteAfter: null })).toBeUndefined());
+  it("보관 날짜는 꼭 골라야 한다", () => expect(check({ deleteAfter: null })).toBe("영상 보관 기간을 골라 주세요."));
   it("오늘은 되고 어제는 막는다", () => {
     expect(check({ deleteAfter: "2026-11-25" })).toBeUndefined();
     expect(check({ deleteAfter: "2026-11-24" })).toBeDefined();

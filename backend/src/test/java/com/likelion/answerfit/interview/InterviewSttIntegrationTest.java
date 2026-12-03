@@ -60,6 +60,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class InterviewSttIntegrationTest {
 
+    // 면접은 영상 보관 날짜가 있어야 만든다.
+    private static final String KEEP = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(7).toString();
     private static final String INTERVIEWS = "/api/v1/interviews";
     // WebM(EBML) 파일 서명으로 시작한다.
     private static final byte[] WEBM = {0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 1, 2, 3, 4};
@@ -205,7 +207,7 @@ class InterviewSttIntegrationTest {
 
     private String create() throws Exception {
         String response = call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3}"))
+                .content("{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JSON.readTree(response).at("/data/id").asString();
     }
