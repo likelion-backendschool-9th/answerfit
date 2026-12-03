@@ -59,6 +59,7 @@ public class InterviewProgressPersistence implements InterviewStore {
     private static final String EXPERIENCE_CATEGORY = "경험 면접";
     // 질문 생성 프롬프트가 길어지지 않게 최근에 등록한 경험만 보낸다.
     private static final int MAX_EXPERIENCES = 10;
+    private static final int EXPERIENCE_TEXT_BUDGET = 15_000;
 
     private final EntityManager em;
     private final TransactionTemplate transaction;
@@ -115,17 +116,42 @@ public class InterviewProgressPersistence implements InterviewStore {
                             document.getExtractedText())).toList(),
                     competencies.stream().map(competency -> new Competency(competency.getId(), competency.getName(),
                             competency.getDescription(), competency.getEvidence())).toList(),
-                    experiences.findAllByUserId(memberId).reversed().stream().limit(MAX_EXPERIENCES)
+                    experiences.findRecentByUserId(memberId, MAX_EXPERIENCES).stream()
                             .map(InterviewProgressPersistence::registered).toList());
         });
     }
 
     private static RegisteredExperience registered(Experience experience) {
+        // 최근 10개의 메타데이터·키워드·본문·성과를 합쳐 최대 15,000자다. 원본 저장값은 바꾸지 않는다.
+        var budget = new TextBudget(EXPERIENCE_TEXT_BUDGET / MAX_EXPERIENCES);
         var profile = experience.getProfile();
-        return new RegisteredExperience(experience.getId(), profile.title(),
-                profile.type() == null ? null : profile.type().name(), profile.organization(), profile.role(),
-                experience.getDetails().stream().map(detail -> new ExperienceDetail(detail.getKeywords(),
-                        detail.getContent(), detail.getPerformance())).toList());
+        String title = budget.take(profile.title());
+        String type = budget.take(profile.type() == null ? null : profile.type().name());
+        String organization = budget.take(profile.organization());
+        String role = budget.take(profile.role());
+        var details = new ArrayList<ExperienceDetail>();
+        for (var detail : experience.getDetails()) {
+            if (budget.remaining == 0) break;
+            var keywords = detail.getKeywords().stream().map(budget::take).filter(value -> !value.isEmpty()).toList();
+            details.add(new ExperienceDetail(keywords, budget.take(detail.getContent()), budget.take(detail.getPerformance())));
+        }
+        return new RegisteredExperience(experience.getId(), title, type, organization, role, details);
+    }
+
+    private static final class TextBudget {
+        private int remaining;
+
+        TextBudget(int remaining) {
+            this.remaining = remaining;
+        }
+
+        String take(String value) {
+            if (value == null) return null;
+            int end = Math.min(value.length(), remaining);
+            if (end > 0 && end < value.length() && Character.isHighSurrogate(value.charAt(end - 1))) end--;
+            remaining -= end;
+            return value.substring(0, end);
+        }
     }
 
     @Override
