@@ -81,7 +81,7 @@ class QuestionGenerator:
             f"DOCUMENT_TRUNCATED:{document.document_id}" for document in readable if len(document.text) > max_chars
         ]
         competencies = [(skill.competency_id, _skill_text(skill)) for skill in request.competencies]
-        experiences = [(item.experience_id, _experience_text(item)) for item in request.experiences]
+        experiences = [(item.experience_id, experience_text(item)) for item in request.experiences]
         schema = question_schema(bundle.task, [skill_id for skill_id, _ in competencies], sources)
         unit_criteria = {unit.unit_id: unit.criterion_ids for unit in bundle.task.job_competencies}
 
@@ -158,7 +158,7 @@ def _skill_text(skill: JobSkill) -> str:
     return _lines([("이름", skill.name), ("설명", skill.description), ("공고 원문", skill.evidence)])
 
 
-def _experience_text(experience: RegisteredExperience) -> str:
+def experience_text(experience: RegisteredExperience) -> str:
     details = [
         pair
         for detail in experience.details
