@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
-import { addSample, EMPTY_TALLY, facesFront, GAZE, gazeScore, headAngles, type GazeSample } from "./gaze";
+import { addMiss, addSample, EMPTY_TALLY, facesFront, GAZE, gazeScore, headAngles, type GazeSample } from "./gaze";
 
-// 패키지 버전과 맞춰야 한다. package.json의 @mediapipe/tasks-vision 버전을 올리면 함께 올린다.
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm";
+// 패키지 버전과 맞춰야 한다. package.json의 @mediapipe/tasks-vision 버전을 올리면 함께 올린다(테스트가 확인한다).
+export const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const EYE_LOOK = /^eyeLook(In|Out|Up|Down)(Left|Right)$/;
 
@@ -82,7 +82,10 @@ export function useGaze(stream: MediaStream | null, active: boolean, key?: strin
       try {
         sample = sampleOf(model, video);
       } catch {
-        return; // 한 장면을 못 읽어도 측정은 이어 간다
+        // 한두 장면은 넘긴다. 연달아 못 읽으면 이 문항은 측정 없음으로 두고 실패로 보인다
+        tally.current = addMiss(tally.current);
+        if (tally.current.broken) setStatus("failed");
+        return;
       }
       tally.current = addSample(tally.current, sample);
       setSeen(sample === null ? "none" : facesFront(sample) ? "front" : "face");

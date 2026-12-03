@@ -13,14 +13,17 @@ export const GAZE = {
   minFaceRatio: 0.5,
   /** 잰 시간이 이보다 짧으면(초) 재지 않은 것으로 둔다 */
   minSeconds: 3,
+  /** 장면을 이만큼 연달아 읽지 못하면(초당 5회라 2초) 측정이 멈춘 것으로 본다 */
+  maxMisses: 10,
 } as const;
 
 /** 한 번 확인한 결과. 얼굴을 찾지 못했으면 null */
 export type GazeSample = { yaw: number; pitch: number; eyeLook: number } | null;
 
-export type GazeTally = { total: number; face: number; front: number };
+/** misses는 연달아 읽지 못한 횟수, broken은 측정이 멈춰 이 문항을 잴 수 없게 된 것이다 */
+export type GazeTally = { total: number; face: number; front: number; misses: number; broken: boolean };
 
-export const EMPTY_TALLY: GazeTally = { total: 0, face: 0, front: 0 };
+export const EMPTY_TALLY: GazeTally = { total: 0, face: 0, front: 0, misses: 0, broken: false };
 
 /**
  * 얼굴 변환 행렬(4x4, 열 우선)에서 머리의 좌우·상하 각도(도)를 구한다.
@@ -38,14 +41,26 @@ export const facesFront = (sample: GazeSample) =>
 /** 얼굴을 못 찾은 순간은 정면이 아닌 것으로 센다. 고개를 크게 돌려 얼굴이 사라지는 경우도 깎기 위해서다 */
 export function addSample(tally: GazeTally, sample: GazeSample): GazeTally {
   return {
+    ...tally,
+    misses: 0,
     total: tally.total + 1,
     face: tally.face + (sample ? 1 : 0),
     front: tally.front + (facesFront(sample) ? 1 : 0),
   };
 }
 
-/** 정면 응시 비율(0~100). 너무 짧게 쟀거나 얼굴이 절반도 안 잡혔으면 null(측정 없음)이다 */
-export function gazeScore({ total, face, front }: GazeTally): number | null {
+/**
+ * 장면을 읽지 못한 것을 센다. 한두 번은 넘기지만 연달아 maxMisses번이면 측정이 멈춘 것이다.
+ * 그 뒤로는 앞서 잰 값이 있어도 이 문항을 측정 없음으로 둔다. 멈추기 전 값만으로 점수를 내면 실제와 다를 수 있다.
+ */
+export function addMiss(tally: GazeTally): GazeTally {
+  const misses = tally.misses + 1;
+  return { ...tally, misses, broken: tally.broken || misses >= GAZE.maxMisses };
+}
+
+/** 정면 응시 비율(0~100). 너무 짧게 쟀거나, 얼굴이 절반도 안 잡혔거나, 측정이 멈췄으면 null(측정 없음)이다 */
+export function gazeScore({ total, face, front, broken }: GazeTally): number | null {
+  if (broken) return null;
   if (total * GAZE.sampleMs < GAZE.minSeconds * 1000) return null;
   if (face < total * GAZE.minFaceRatio) return null;
   return Math.round((front / total) * 100);
