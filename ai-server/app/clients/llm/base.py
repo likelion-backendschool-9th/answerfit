@@ -18,6 +18,15 @@ class LLMResult:
     latency_ms: int
 
 
+class LLMResponseError(AppError):
+    """응답은 왔지만 출력 검증에 실패한 시도도 사용한 토큰을 보존한다."""
+
+    def __init__(self, error: AppError, input_tokens: int, output_tokens: int) -> None:
+        super().__init__(error.code, error.message, retryable=error.retryable)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
 class LLMClient(Protocol):
     async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult: ...
 

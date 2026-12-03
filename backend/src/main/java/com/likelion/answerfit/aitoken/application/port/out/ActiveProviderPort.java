@@ -7,4 +7,11 @@ public interface ActiveProviderPort {
     String activeProvider();
 
     void save(String provider);
+
+    default Selection selection() {
+        return new Selection(activeProvider(), 0);
+    }
+
+    record Selection(String provider, long version) {}
+
 }

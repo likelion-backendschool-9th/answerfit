@@ -8,6 +8,7 @@ import httpx2
 from anthropic import AsyncAnthropic
 
 from app.clients.llm.base import (
+    LLMResponseError,
     LLMResult,
     connection_error,
     invalid_response_error,
@@ -18,6 +19,7 @@ from app.clients.llm.base import (
     timeout_error,
     truncated_output,
 )
+from app.core.errors import AppError
 from app.core.providers import ModelSpec
 from app.domain.schema_builder import StrictSchema
 
@@ -55,19 +57,22 @@ class AnthropicClient:
         except anthropic.APIError as exc:
             raise invalid_response_error() from exc
 
-        if response.stop_reason == "max_tokens":
-            raise truncated_output()
-        if response.stop_reason != "end_turn":
-            raise schema_violation(f"LLM 출력이 완성되지 않았다({response.stop_reason})")
-        # thinking 블록이 앞에 올 수 있어 첫 text 블록을 찾는다.
-        text = next((block.text for block in response.content if block.type == "text"), None)
-        return LLMResult(
-            data=parse_json_object(text),
-            model=response.model,
-            input_tokens=response.usage.input_tokens,
-            output_tokens=response.usage.output_tokens,
-            latency_ms=int((time.monotonic() - started) * 1000),
-        )
+        try:
+            if response.stop_reason == "max_tokens":
+                raise truncated_output()
+            if response.stop_reason != "end_turn":
+                raise schema_violation(f"LLM 출력이 완성되지 않았다({response.stop_reason})")
+            # thinking 블록이 앞에 올 수 있어 첫 text 블록을 찾는다.
+            text = next((block.text for block in response.content if block.type == "text"), None)
+            return LLMResult(
+                data=parse_json_object(text),
+                model=response.model,
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
+                latency_ms=int((time.monotonic() - started) * 1000),
+            )
+        except AppError as error:
+            raise LLMResponseError(error, response.usage.input_tokens, response.usage.output_tokens) from error
 
     async def aclose(self) -> None:
         await self._client.close()
@@ -75,7 +80,14 @@ class AnthropicClient:
 
 def _out_of_credit(exc: anthropic.APIStatusError) -> bool:
     """크레딧 부족은 402 billing_error나, 400과 "credit balance is too low" 문장으로 온다."""
-    error = exc.body.get("error") if isinstance(exc.body, dict) else None
+    error = exc.body.get("error", exc.body) if isinstance(exc.body, dict) else None
     kind = error.get("type") if isinstance(error, dict) else None
     message = str(error.get("message", "")) if isinstance(error, dict) else ""
-    return exc.status_code == 402 or kind == "billing_error" or "credit balance" in message.lower()
+    details = error.get("details") if isinstance(error, dict) else None
+    code = details.get("error_code") if isinstance(details, dict) else None
+    return (
+        exc.status_code == 402
+        or kind == "billing_error"
+        or "credit balance" in message.lower()
+        or code == "enforced_spend_limit_reached"
+    )

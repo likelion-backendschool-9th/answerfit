@@ -4,7 +4,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -31,17 +31,45 @@ class JdbcUsageLedger implements UsageLedgerPort {
     }
 
     @Override
+    @Transactional
     public void add(Instant hour, List<TaskUsage> usage) {
         var at = Timestamp.from(hour);
         for (var item : usage) {
-            if (update(at, item) > 0) continue;
-            try {
+            if (update(at, item) == 0) {
                 jdbc.update(INSERT, at, item.provider(), item.task(), item.requests(), item.retried(), item.failed(),
                         item.inputTokens(), item.outputTokens());
-            } catch (DuplicateKeyException raced) {
-                // 알림 작업기와 화면이 같은 시간에 처음 넣으면 한쪽이 진다. 그쪽은 더하기로 바꾼다.
-                update(at, item);
             }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void addSnapshot(String source, Instant hour, List<TaskUsage> usage) {
+        for (var item : usage) {
+            String id = source + ":" + item.provider() + ":" + item.task();
+            var previous = jdbc.query("""
+                    select requests, retried, failed, input_tokens, output_tokens
+                    from ai_usage_checkpoints where id = ? for update
+                    """, (rs, row) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)}, id);
+            long[] old;
+            if (previous.isEmpty()) {
+                // 처음 만드는 두 요청이 겹쳐 INSERT가 실패하면 트랜잭션 전체를 되돌리고 다음 누적값으로 재시도한다.
+                jdbc.update("""
+                        insert into ai_usage_checkpoints (id, requests, retried, failed, input_tokens, output_tokens)
+                        values (?, 0, 0, 0, 0, 0)
+                        """, id);
+                old = new long[5];
+            } else {
+                old = previous.getFirst();
+            }
+            long[] now = {item.requests(), item.retried(), item.failed(), item.inputTokens(), item.outputTokens()};
+            for (int i = 0; i < now.length; i++) now[i] = Math.max(now[i], old[i]);
+            add(hour, List.of(new TaskUsage(item.provider(), item.task(), now[0] - old[0], now[1] - old[1],
+                    now[2] - old[2], now[3] - old[3], now[4] - old[4])));
+            jdbc.update("""
+                    update ai_usage_checkpoints set requests = ?, retried = ?, failed = ?, input_tokens = ?, output_tokens = ?
+                    where id = ?
+                    """, now[0], now[1], now[2], now[3], now[4], id);
         }
     }
 

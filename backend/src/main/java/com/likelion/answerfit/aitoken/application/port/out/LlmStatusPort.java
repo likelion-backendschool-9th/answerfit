@@ -6,7 +6,7 @@ import java.util.List;
 public interface LlmStatusPort {
 
     /**
-     * 관리자가 고른 제공자를 함께 보내 AI 서버가 그 제공자를 쓰게 한다. 응답에 실린, 지난 호출 뒤로 모인 사용량은 구현이 저장한다.
+     * 관리자가 고른 제공자를 함께 보내 AI 서버가 그 제공자를 쓰게 한다. 응답의 usageSource별 누적 사용량은 구현이 체크포인트와 비교해 저장한다.
      * AI 서버에 닿지 못하면 LlmStatusUnavailable
      */
     List<ProviderStatus> statuses();

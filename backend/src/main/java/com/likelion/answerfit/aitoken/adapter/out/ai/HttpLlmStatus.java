@@ -5,7 +5,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
+import com.likelion.answerfit.aitoken.application.port.out.ActiveProviderPort.Selection;
+import lombok.extern.slf4j.Slf4j;
 import java.util.function.Supplier;
 
 import org.springframework.http.MediaType;
@@ -19,20 +21,21 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+@Slf4j
 public class HttpLlmStatus implements LlmStatusPort {
 
     private final String base;
     private final JsonMapper json;
     private final RestClient client;
-    private final Supplier<String> activeProvider;
-    private final Consumer<List<TaskUsage>> usageSink;
+    private final Supplier<Selection> activeProvider;
+    private final BiConsumer<String, List<TaskUsage>> usageSink;
 
     /**
      * activeProvider는 관리자가 고른 제공자다. 매번 보내 AI 서버를 다시 켜도 다음 확인에서 선택이 돌아온다.
-     * usageSink는 응답에 실린 사용량을 받는다. AI 서버는 한 번 돌려준 사용량을 다시 주지 않는다
+     * usageSink는 인스턴스 ID와 누적값을 받아 저장 완료한 차이만 기록한다. 조회 실패 시 다음 누적값으로 재시도한다
      */
-    public HttpLlmStatus(URI base, String token, JsonMapper json, Supplier<String> activeProvider,
-            Consumer<List<TaskUsage>> usageSink) {
+    public HttpLlmStatus(URI base, String token, JsonMapper json, Supplier<Selection> activeProvider,
+            BiConsumer<String, List<TaskUsage>> usageSink) {
         this.activeProvider = activeProvider;
         this.usageSink = usageSink;
         this.base = base.toString().replaceAll("/+$", "");
@@ -49,10 +52,11 @@ public class HttpLlmStatus implements LlmStatusPort {
     public List<ProviderStatus> statuses() {
         JsonNode root;
         try {
+            var selection = activeProvider.get();
             String response = client.post().uri(URI.create(base + "/internal/v1/llm-status"))
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(json.writeValueAsString(json.createObjectNode().put("requestId", UUID.randomUUID().toString())
-                            .put("activeProvider", activeProvider.get())))
+                            .put("activeProvider", selection.provider()).put("providerVersion", selection.version())))
                     .retrieve().body(String.class);
             root = json.readTree(response);
         } catch (RestClientException | JacksonException failure) {
@@ -64,7 +68,15 @@ public class HttpLlmStatus implements LlmStatusPort {
                     item.path("requests").asLong(0), item.path("retried").asLong(0), item.path("failed").asLong(0),
                     item.path("inputTokens").asLong(0), item.path("outputTokens").asLong(0)));
         }
-        if (!usage.isEmpty()) usageSink.accept(usage);
+        String source = root.path("usageSource").asString(null);
+        if (!usage.isEmpty() && source != null) {
+            try {
+                usageSink.accept(source, usage);
+            } catch (RuntimeException failure) {
+                // 누적값은 AI 서버에 남아 다음 폴링에서 다시 저장한다. 장애 상태는 별도로 전달한다.
+                log.warn("AI 사용량 기록 실패. 다음 상태 조회에서 재시도함");
+            }
+        }
         String active = root.path("activeProvider").asString(null);
         List<ProviderStatus> statuses = new ArrayList<>();
         for (JsonNode item : root.path("providers")) {

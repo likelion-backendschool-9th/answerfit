@@ -37,15 +37,24 @@ public class AiQuotaAlertService {
 
     /** 새로 알린 장애 수 */
     public int check() {
+        return check(true);
+    }
+
+    public int check(boolean notify) {
         int alerted = 0;
         for (var status : statuses.statuses()) {
-            if (status.outageId() == null) continue;
+            if (!notify || status.outageId() == null) continue;
             String key = "AI_QUOTA_EXHAUSTED:" + status.provider() + ":" + status.outageId();
             if (!sent.add(key)) continue;
             long target = targetId(status.provider());
             var now = clock.instant();
-            transaction.executeWithoutResult(tx -> admins.activeAdminIds().forEach(admin -> notifications.append(
-                    () -> new NotificationEvent(key, Kind.AI_QUOTA_EXHAUSTED, admin, target, now, null))));
+            try {
+                transaction.executeWithoutResult(tx -> admins.activeAdminIds().forEach(admin -> notifications.append(
+                        () -> new NotificationEvent(key, Kind.AI_QUOTA_EXHAUSTED, admin, target, now, null))));
+            } catch (RuntimeException failure) {
+                sent.remove(key);
+                throw failure;
+            }
             alerted++;
         }
         return alerted;

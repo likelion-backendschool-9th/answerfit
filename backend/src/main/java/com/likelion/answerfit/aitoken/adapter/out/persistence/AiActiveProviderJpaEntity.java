@@ -8,6 +8,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,6 +28,10 @@ class AiActiveProviderJpaEntity {
 
     @Column(name = "provider", nullable = false, length = 20)
     private String provider;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)

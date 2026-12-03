@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from pydantic import Field
+
 from app.core.providers import LLMProvider, LLMTask
 from app.schemas.base import CamelModel, RequestIdModel
 
@@ -10,6 +12,7 @@ class LlmStatusRequest(RequestIdModel):
     """activeProvider가 있으면 키가 있을 때 그 제공자로 바꾼다."""
 
     active_provider: LLMProvider | None = None
+    provider_version: int = Field(default=0, ge=0)
 
 
 class ProviderStatusItem(CamelModel):
@@ -27,7 +30,7 @@ class ProviderStatusItem(CamelModel):
 
 
 class TaskUsageItem(CamelModel):
-    """지난 llm-status 응답 뒤로 모인 사용량. 한 번 돌려준 값은 다시 오지 않으니 Spring이 더해 저장한다.
+    """usageSource 인스턴스의 시작 이후 누적 사용량. Spring은 저장한 누적값과의 차이만 더한다.
 
     requests는 작업 요청 수, retried는 첫 시도가 실패해 다시 부른 요청 수, failed는 끝내 실패한 요청 수다.
     """
@@ -42,6 +45,7 @@ class TaskUsageItem(CamelModel):
 
 
 class LlmStatusResponse(RequestIdModel):
+    usage_source: str
     active_provider: LLMProvider
     providers: list[ProviderStatusItem]
     usage: list[TaskUsageItem]

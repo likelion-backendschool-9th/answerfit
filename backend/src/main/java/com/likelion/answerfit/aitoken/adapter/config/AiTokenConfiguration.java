@@ -56,8 +56,8 @@ class AiTokenConfiguration {
                 @Value("${answerfit.interview.ai.token:}") String token, JsonMapper json, ActiveProviderPort active,
                 UsageLedgerPort ledger) {
             // 가져온 때의 정시에 더한다. 1분마다 가져오므로 시간 경계에서 많아야 1분 어긋난다.
-            return new HttpLlmStatus(base, token, json, active::activeProvider,
-                    usage -> ledger.add(Instant.now().truncatedTo(ChronoUnit.HOURS), usage));
+            return new HttpLlmStatus(base, token, json, active::selection,
+                    (source, usage) -> ledger.addSnapshot(source, Instant.now().truncatedTo(ChronoUnit.HOURS), usage));
         }
 
         @Bean
@@ -68,9 +68,10 @@ class AiTokenConfiguration {
         }
 
         @Bean
-        @ConditionalOnProperty(name = "answerfit.ai-token.alert-enabled", havingValue = "true", matchIfMissing = true)
-        AiQuotaAlertWorker aiQuotaAlertWorker(AiQuotaAlertService alerts) {
-            return new AiQuotaAlertWorker(alerts);
+        @ConditionalOnProperty(name = "answerfit.ai-token.poll-enabled", havingValue = "true", matchIfMissing = true)
+        AiQuotaAlertWorker aiQuotaAlertWorker(AiQuotaAlertService alerts,
+                @Value("${answerfit.ai-token.alert-enabled:true}") boolean notify) {
+            return new AiQuotaAlertWorker(alerts, notify);
         }
     }
 }

@@ -4,11 +4,11 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from app.clients.llm.base import LLMClient, LLMResult, schema_violation, timeout_error
+from app.clients.llm.base import LLMClient, LLMResponseError, LLMResult, schema_violation, timeout_error
 from app.core.errors import AppError, ErrorCode
 from app.core.providers import LLMProvider, LLMTask, ModelSpec
 from app.domain.schema_builder import StrictSchema, assert_strict, conforms
@@ -83,16 +83,16 @@ class LLMRunner:
         # shortcut: 장애 상태를 메모리에 두어 서버를 다시 켜면 같은 장애를 새 장애로 본다.
         # 여러 대로 늘리면 공용 저장소로 옮긴다.
         self._outages: dict[LLMProvider, Outage] = {}
-        # shortcut: Spring이 가져가기 전에 서버가 꺼지면 그 사이(1분 안)의 사용량을 잃는다.
+        # shortcut: DB에 저장하지 못한 누적값은 AI 서버가 꺼지면 잃는다. 폴링·저장 재시도 동안에는 유지한다.
         self._usage: dict[UsageKey, TaskUsage] = {}
+        self.usage_source = uuid.uuid4().hex
 
-    def drain_usage(self) -> dict[UsageKey, TaskUsage]:
-        """지난번에 가져간 뒤로 모인 제공자·작업별 사용량을 돌려주고 비운다."""
-        usage, self._usage = self._usage, {}
-        return usage
+    def usage_snapshot(self) -> dict[UsageKey, TaskUsage]:
+        """시작 이후 누적값을 반환한다. 수신 측은 저장한 누적값과의 차이만 더한다."""
+        return {key: replace(value) for key, value in self._usage.items()}
 
     def _count(self, key: UsageKey) -> TaskUsage:
-        # 가져가는 사이에 진행 중이던 호출도 새 묶음에 더해지도록 매번 꺼낸다.
+        # 응답을 받은 시점마다 같은 누적 카운터에 더한다.
         return self._usage.setdefault(key, TaskUsage())
 
     def use(self, task_models: Mapping[LLMTask, ModelSpec]) -> None:
@@ -171,7 +171,13 @@ class LLMRunner:
         self, key: UsageKey, spec: ModelSpec, prompt: RenderedPrompt, schema: StrictSchema
     ) -> LLMResult:
         client = self._clients[spec.provider]
-        result = await client.generate_json(spec=spec, system=prompt.system, user=prompt.user, schema=schema)
+        try:
+            result = await client.generate_json(spec=spec, system=prompt.system, user=prompt.user, schema=schema)
+        except LLMResponseError as error:
+            usage = self._count(key)
+            usage.input_tokens += error.input_tokens
+            usage.output_tokens += error.output_tokens
+            raise
         usage = self._count(key)
         usage.input_tokens += result.input_tokens
         usage.output_tokens += result.output_tokens

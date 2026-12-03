@@ -12,15 +12,17 @@ import lombok.extern.slf4j.Slf4j;
 public class AiQuotaAlertWorker {
 
     private final AiQuotaAlertService alerts;
+    private final boolean notify;
 
-    public AiQuotaAlertWorker(AiQuotaAlertService alerts) {
+    public AiQuotaAlertWorker(AiQuotaAlertService alerts, boolean notify) {
         this.alerts = alerts;
+        this.notify = notify;
     }
 
     @Scheduled(fixedDelayString = "${answerfit.ai-token.alert-delay-ms:60000}")
     public void run() {
         try {
-            int alerted = alerts.check();
+            int alerted = alerts.check(notify);
             if (alerted > 0) log.warn("AI 제공자 크레딧·한도 소진을 관리자에게 알림: {}건", alerted);
         } catch (LlmStatusUnavailable unavailable) {
             // AI 서버가 꺼져 있으면 면접 쪽 오류로 이미 드러난다. 다음 주기에 다시 본다.

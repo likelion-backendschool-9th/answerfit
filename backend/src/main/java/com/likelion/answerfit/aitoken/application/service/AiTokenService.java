@@ -76,7 +76,7 @@ public class AiTokenService implements AiTokenUseCase {
         }
         Map<String, BigDecimal> budget = budgets.budgets();
         Instant now = clock.instant();
-        Instant from = now.minus(range.days(), ChronoUnit.DAYS);
+        Instant from = LocalDate.ofInstant(now, SEOUL).minusDays(range.days() - 1).atStartOfDay(SEOUL).toInstant();
         List<ProviderView> views = new ArrayList<>();
         Map<String, BigDecimal> rangeCost = new HashMap<>();
         for (String provider : ORDER) {
@@ -149,7 +149,7 @@ public class AiTokenService implements AiTokenUseCase {
 
     @Override
     public void changeBudget(String provider, BigDecimal monthlyBudgetUsd) {
-        if (!LABELS.containsKey(provider)) throw new CustomException(ErrorCode.INVALID_INPUT, "알 수 없는 AI 제공자예요.");
+        if (provider == null || !LABELS.containsKey(provider)) throw new CustomException(ErrorCode.INVALID_INPUT, "알 수 없는 AI 제공자예요.");
         if (monthlyBudgetUsd != null && (monthlyBudgetUsd.signum() <= 0 || monthlyBudgetUsd.compareTo(MAX_BUDGET) > 0
                 || monthlyBudgetUsd.stripTrailingZeros().scale() > 2)) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "월 예산은 0.01~1,000,000달러로 정해 주세요.");
@@ -159,7 +159,7 @@ public class AiTokenService implements AiTokenUseCase {
 
     @Override
     public void changeActiveProvider(String provider) {
-        if (!LABELS.containsKey(provider)) throw new CustomException(ErrorCode.INVALID_INPUT, "알 수 없는 AI 제공자예요.");
+        if (provider == null || !LABELS.containsKey(provider)) throw new CustomException(ErrorCode.INVALID_INPUT, "알 수 없는 AI 제공자예요.");
         var port = statuses.get();
         if (port == null) throw new CustomException(ErrorCode.AI_STATUS_UNAVAILABLE);
         boolean hasKey;

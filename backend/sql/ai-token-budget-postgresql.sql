@@ -24,3 +24,16 @@ CREATE TABLE IF NOT EXISTS ai_usage_hourly (
     output_tokens bigint NOT NULL,
     PRIMARY KEY (hour_start, provider, task)
 );
+
+-- 모델 선택의 요청 순서를 판별한다. 이미 적용한 설치에도 추가한다.
+ALTER TABLE ai_active_provider ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 0;
+
+-- AI 인스턴스별 누적 사용량의 저장 완료 지점. 기록과 시간별 합계는 같은 트랜잭션에서 갱신한다.
+CREATE TABLE IF NOT EXISTS ai_usage_checkpoints (
+    id varchar(200) PRIMARY KEY,
+    requests bigint NOT NULL,
+    retried bigint NOT NULL,
+    failed bigint NOT NULL,
+    input_tokens bigint NOT NULL,
+    output_tokens bigint NOT NULL
+);

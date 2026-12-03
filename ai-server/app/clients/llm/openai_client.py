@@ -8,6 +8,7 @@ import openai
 from openai import AsyncOpenAI
 
 from app.clients.llm.base import (
+    LLMResponseError,
     LLMResult,
     connection_error,
     invalid_response_error,
@@ -18,6 +19,7 @@ from app.clients.llm.base import (
     timeout_error,
     truncated_output,
 )
+from app.core.errors import AppError
 from app.core.providers import ModelSpec
 from app.domain.schema_builder import StrictSchema
 
@@ -58,20 +60,27 @@ class OpenAIClient:
         except openai.APIError as exc:
             raise invalid_response_error() from exc
 
-        if not response.choices or response.usage is None:
-            raise invalid_response_error()
-        choice = response.choices[0]
-        if choice.finish_reason == "length":
-            raise truncated_output()
-        if choice.message.refusal or choice.finish_reason != "stop":
-            raise schema_violation(f"LLM 출력이 완성되지 않았다({choice.finish_reason})")
-        return LLMResult(
-            data=parse_json_object(choice.message.content),
-            model=response.model,
-            input_tokens=response.usage.prompt_tokens,
-            output_tokens=response.usage.completion_tokens,
-            latency_ms=int((time.monotonic() - started) * 1000),
-        )
+        try:
+            if not response.choices or response.usage is None:
+                raise invalid_response_error()
+            choice = response.choices[0]
+            if choice.finish_reason == "length":
+                raise truncated_output()
+            if choice.message.refusal or choice.finish_reason != "stop":
+                raise schema_violation(f"LLM 출력이 완성되지 않았다({choice.finish_reason})")
+            return LLMResult(
+                data=parse_json_object(choice.message.content),
+                model=response.model,
+                input_tokens=response.usage.prompt_tokens,
+                output_tokens=response.usage.completion_tokens,
+                latency_ms=int((time.monotonic() - started) * 1000),
+            )
+        except AppError as error:
+            raise LLMResponseError(
+                error,
+                (response.usage.prompt_tokens if response.usage else 0),
+                (response.usage.completion_tokens if response.usage else 0),
+            ) from error
 
     async def aclose(self) -> None:
         await self._client.close()
