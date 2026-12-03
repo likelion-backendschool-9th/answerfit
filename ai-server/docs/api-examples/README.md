@@ -76,6 +76,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `LLM_QUOTA_EXCEEDED` | 503 | 제공자 크레딧·사용 한도 소진(Anthropic 402 `billing_error`·크레딧 부족, OpenAI 429 `insufficient_quota`) | 재시도하지 않는다. 관리자 알림은 `/llm-status`로 보낸다 |
 | `AUDIO_FETCH_FAILED` | 502 | 녹음 파일을 받지 못함 | 주소를 다시 발급해 재시도 |
 | `STT_FAILED`, `TTS_FAILED`, `EMBEDDING_FAILED` | 502 | 외부 음성·임베딩 오류 | 재시도 |
+| `STT_REJECTED` | 422 | Azure가 STT 요청을 거절함(키·리전 오류, 읽을 수 없는 녹음. 408·429·5xx 제외) | 재시도하지 않음. AI 서버 로그의 `azure_speech_error` 상태 확인 |
 | `SPEECH_NOT_CONFIGURED` | 503 | AI 서버에 Azure Speech 설정이 없음 | 설정 확인. STT·TTS만 해당 |
 | `INTERNAL_ERROR` | 500 | AI 서버의 예상하지 못한 오류 | 작업 실패 처리 후 알림 |
 
