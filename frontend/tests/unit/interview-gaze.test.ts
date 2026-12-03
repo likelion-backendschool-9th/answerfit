@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { addSample, EMPTY_TALLY, facesFront, gazeScore, headAngles, type GazeSample } from "@/features/interview/gaze";
+import { addMiss, addSample, EMPTY_TALLY, facesFront, GAZE, gazeScore, headAngles, type GazeSample } from "@/features/interview/gaze";
+import { WASM_URL } from "@/features/interview/useGaze";
 
 const front: GazeSample = { yaw: 5, pitch: 5, eyeLook: 0.1 };
 const tally = (samples: GazeSample[]) => samples.reduce(addSample, EMPTY_TALLY);
@@ -41,5 +43,30 @@ describe("시선 점수", () => {
   it("얼굴이 절반 미만으로 잡혔으면 0점이 아니라 측정 없음이다", () => {
     expect(gazeScore(tally([...repeat(front, 9), ...repeat(null, 11)]))).toBeNull();
     expect(gazeScore(tally([...repeat(front, 10), ...repeat(null, 10)]))).toBe(50);
+  });
+});
+
+describe("장면을 읽지 못할 때", () => {
+  const misses = (count: number, start = tally(repeat(front, 15))) => Array.from({ length: count }).reduce<typeof start>((current) => addMiss(current), start);
+
+  it("연달아 maxMisses번 못 읽으면 앞서 잰 정면 값이 있어도 측정 없음이다", () => {
+    expect(gazeScore(misses(GAZE.maxMisses - 1))).toBe(100);
+    expect(gazeScore(misses(GAZE.maxMisses))).toBeNull();
+  });
+
+  it("사이에 한 장면이라도 읽으면 다시 센다", () => {
+    const recovered = addSample(misses(GAZE.maxMisses - 1), front);
+    expect(gazeScore(misses(GAZE.maxMisses - 1, recovered))).toBe(100);
+  });
+
+  it("한 번 멈춘 문항은 다시 읽어도 측정 없음으로 남는다", () => {
+    expect(gazeScore(addSample(misses(GAZE.maxMisses), front))).toBeNull();
+  });
+});
+
+describe("MediaPipe wasm 주소", () => {
+  it("package.json의 @mediapipe/tasks-vision 버전과 같은 버전을 받는다", () => {
+    const version = JSON.parse(readFileSync("package.json", "utf8")).dependencies["@mediapipe/tasks-vision"];
+    expect(WASM_URL).toContain(`@mediapipe/tasks-vision@${version}/`);
   });
 });
