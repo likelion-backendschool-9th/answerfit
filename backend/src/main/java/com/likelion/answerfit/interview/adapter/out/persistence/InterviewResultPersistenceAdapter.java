@@ -9,6 +9,8 @@ import com.likelion.answerfit.interview.domain.model.InterviewResultView.Item;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.KeywordCheck;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Progress;
 import com.likelion.answerfit.interview.domain.model.InterviewResultView.Result;
+import com.likelion.answerfit.interview.domain.model.InterviewResultView.Section;
+import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
@@ -100,9 +102,12 @@ select s from InterviewSession s where s.id = :id and exists
                                 .getResultStream()
                                 .findFirst()
                                 .orElse(null);
+        // 묶은 면접은 섹션마다 Q1부터 센다.
         Map<Long, String> labels = new LinkedHashMap<>();
-        int main = 0;
-        for (var q : questions) if (q.isMain()) labels.put(q.getId(), "Q" + (++main));
+        Map<InterviewType, Integer> mains = new java.util.EnumMap<>(InterviewType.class);
+        for (var q : questions)
+            if (q.isMain())
+                labels.put(q.getId(), "Q" + mains.merge(q.getInterviewType(), 1, Integer::sum));
         Map<Long, Integer> followups = new java.util.HashMap<>();
         var items =
                 questions.stream()
@@ -173,7 +178,8 @@ select s from InterviewSession s where s.id = :id and exists
                                                             || session.getVideoExpiresAt()
                                                                     .isAfter(
                                                                             java.time.Instant
-                                                                                    .now())));
+                                                                                    .now())),
+                                            lower(q.getInterviewType()));
                                 })
                         .toList();
         return Optional.of(
@@ -194,6 +200,22 @@ select s from InterviewSession s where s.id = :id and exists
                                                 .atZone(ZoneId.of("Asia/Seoul"))
                                                 .toLocalDate()
                                                 .toString(),
+                                parts.stream()
+                                        .map(
+                                                part ->
+                                                        new Section(
+                                                                lower(part.getInterviewType()),
+                                                                part.getQuestionCount(),
+                                                                part.getTotalScore() == null
+                                                                        ? null
+                                                                        : part.getTotalScore()
+                                                                                .setScale(
+                                                                                        0,
+                                                                                        java.math
+                                                                                                .RoundingMode
+                                                                                                .HALF_UP)
+                                                                                .intValue()))
+                                        .toList(),
                                 items)));
     }
 
