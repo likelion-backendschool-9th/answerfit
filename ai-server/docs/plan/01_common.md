@@ -372,7 +372,7 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 ```
 - `audio_fetcher`: presigned URL만 받는다(키 없이). 최대 25MB, 허용 형식 화이트리스트, 타임아웃 5초.
 - 녹음 형식은 **이미 구현된 프론트엔드가 정한 형식**(MediaRecorder `mimeType`)을 그대로 받는다. 프론트를 바꾸지 않는다. 그 형식을 Azure가 바로 받는지, 구문 목록(phrase list)을 일괄 인식 방식에서 쓸 수 있는지는 **T01 스파이크로 확인**한다(SDK 연속 인식 vs REST 빠른 전사). 안 되면 ffmpeg로 16kHz mono WAV 변환 후 SDK 사용.
-- (고침 2026-12-03: 유료 관리 부담으로 STT를 Groq Whisper `POST https://api.groq.com/openai/v1/audio/transcriptions`로 바꿨다.) `verbose_json`으로 받아 Whisper 원본 구현의 무음 기준(`no_speech_prob > 0.6`이고 `avg_logprob < -1`)에 걸린 구간을 버린다. 무음에서 지어낸 문장이 답으로 평가되지 않게 하려는 것이다. 무료 등급은 파일 25MB, 분당 20회 한도가 있다.
+- (고침 2026-12-03: 유료 관리 부담으로 STT를 Groq Whisper `POST https://api.groq.com/openai/v1/audio/transcriptions`로 바꿨다.) `verbose_json`으로 받아 무음 확률 `no_speech_prob`이 0.6을 넘는 구간을 버린다. 실제로 재 보니 무음은 길이와 상관없이 0.70에 "감사합니다."를 냈고, 짧은 실제 답("네.", "없습니다.")은 0.12 이하였다. Whisper 원본처럼 `avg_logprob < -1`도 함께 보면 이 환각(-0.31)이 걸러지지 않는다. 무음에서 지어낸 문장이 답으로 평가되지 않게 하려는 것이다. 무료 등급은 파일 25MB, 분당 20회 한도가 있다.
 - `phraseHints`는 Spring이 보낸다(Groq에는 `prompt`로 넣고, 224토큰 한도 때문에 앞에서부터 200자까지만): CS면 그 질문의 `question_keywords` + `_category_map` 용어, 경험이면 질문 생성 때 받은 기술 키워드(선택).
 - 무음이거나 결과가 빈 문자열이면 오류가 아니라 `text: ""`로 반환한다(사전 검사가 처리).
 
