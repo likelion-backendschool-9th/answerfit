@@ -54,7 +54,11 @@ def runner(*data: dict[str, Any]) -> tuple[LLMRunner, FakeLLMClient]:
 def client(llm_runner: LLMRunner) -> TestClient:
     app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     app.state.question_generator = QuestionGenerator(
-        llm_runner, app.state.rubrics, LIMITS, 60, DocumentExcerpter(FakeEmbedder(), LIMITS.document_max_chars)
+        llm_runner,
+        app.state.rubrics,
+        LIMITS,
+        60,
+        DocumentExcerpter(FakeEmbedder(), LIMITS.document_max_chars, 5),
     )
     app.state.public_turn_checker = PublicTurnChecker(llm_runner, app.state.rubrics, 1)
     app.state.public_thread_evaluator = PublicThreadEvaluator(llm_runner, app.state.rubrics, 60)

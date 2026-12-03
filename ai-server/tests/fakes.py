@@ -1,5 +1,6 @@
 """네트워크 없이 쓰는 가짜 클라이언트와 테스트용 설정."""
 
+import asyncio
 from collections.abc import Iterable, Sequence
 
 from pydantic import SecretStr
@@ -63,15 +64,18 @@ class FakeLLMClient:
 
 
 class FakeEmbedder:
-    """keyword가 든 글은 [1, 0], 아니면 [0, 1]로 임베딩한다. 예외를 넣으면 던진다."""
+    """keyword가 든 글은 [1, 0], 아니면 [0, 1]로 임베딩한다. 예외를 넣으면 던지고, delay_s만큼 늦게 답한다."""
 
-    def __init__(self, keyword: str = "트래픽", error: Exception | None = None) -> None:
+    def __init__(self, keyword: str = "트래픽", error: Exception | None = None, delay_s: float = 0) -> None:
         self._keyword = keyword
         self._error = error
+        self._delay_s = delay_s
         self.calls: list[list[str]] = []
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResult:
         self.calls.append(list(texts))
+        if self._delay_s:
+            await asyncio.sleep(self._delay_s)
         if self._error is not None:
             raise self._error
         return EmbeddingResult(

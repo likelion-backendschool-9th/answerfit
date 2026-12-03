@@ -77,13 +77,18 @@ def post(
     token: str = INTERNAL_TOKEN,
     timeout_s: float = 60,
     embedder: FakeEmbedder | None = None,
+    excerpt_timeout_s: float = 5,
     **change: Any,
 ) -> httpx2.Response:
     embedder = embedder or FakeEmbedder()
     app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
     app.state.question_generator = QuestionGenerator(
-        runner, app.state.rubrics, LIMITS, timeout_s, DocumentExcerpter(embedder, LIMITS.document_max_chars)
+        runner,
+        app.state.rubrics,
+        LIMITS,
+        timeout_s,
+        DocumentExcerpter(embedder, LIMITS.document_max_chars, excerpt_timeout_s),
     )
     body = {
         "requestId": REQUEST_ID,
@@ -291,6 +296,31 @@ def test_excerpt_falls_back_to_spread_when_embedding_fails() -> None:
     # 16조각이 들어가 0, 2, 5, … 20, … 37번째 문단을 고른다
     assert all(f"\n…\n{index}번 문단 " in user for index in (2, 20, 37))
     assert "\n…\n1번 문단 " not in user
+
+
+def test_slow_embedding_falls_back_to_spread_within_excerpt_timeout() -> None:
+    """임베딩이 늦으면 발췌 상한에서 끊고 고르게 골라 질문을 만든다."""
+    llm = make_llm(BATCH)
+    embedder = FakeEmbedder(delay_s=5)
+    long = {**PORTFOLIO, "text": "\n\n".join(f"{index}번 문단 " + "가" * 900 for index in range(40))}
+    response = post(llm, embedder=embedder, excerpt_timeout_s=0.05, questionCount=3, documents=[COVER_LETTER, long])
+    assert response.status_code == 200
+    assert response.json()["warnings"] == ["DOCUMENT_EXCERPTED:13"]
+    assert "\n…\n20번 문단 " in llm.prompts[0][1]
+
+
+def test_long_documents_share_one_embedding_request() -> None:
+    """긴 서류가 둘이어도 검색어는 한 번만 넣고 한 번에 임베딩한다."""
+    llm, embedder = make_llm(BATCH), FakeEmbedder()
+    filler = "\n\n".join("가" * 900 for _ in range(20))
+    cover = {**COVER_LETTER, "text": COVER_LETTER["text"] + "\n\n" + filler}
+    long = {**PORTFOLIO, "text": filler}
+    body = post(llm, embedder=embedder, questionCount=3, documents=[cover, long]).json()
+    assert sorted(body["warnings"]) == sorted(
+        [f"DOCUMENT_EXCERPTED:{COVER_LETTER['documentId']}", f"DOCUMENT_EXCERPTED:{PORTFOLIO['documentId']}"]
+    )
+    assert len(embedder.calls) == 1
+    assert sum(text.startswith("이름: 대용량 트래픽") for text in embedder.calls[0]) == 1
 
 
 def test_prompt_contains_data_and_rules() -> None:
