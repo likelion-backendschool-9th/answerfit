@@ -8,7 +8,7 @@ from app.core.errors import AppError, ErrorCode
 from app.main import create_app
 from app.schemas.base import CamelModel
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
 
 HEADERS = {"X-Internal-Token": INTERNAL_TOKEN}
 
@@ -28,7 +28,7 @@ def client() -> TestClient:
             raise AppError(ErrorCode.TRACK_NOT_SUPPORTED, "지원하지 않는 트랙이다")
         return {"questionCount": body.question_count}
 
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     app.include_router(probe, prefix=v1.router.prefix, dependencies=v1.router.dependencies)
     return TestClient(app)
 
@@ -81,7 +81,7 @@ def test_malformed_body_is_400(client: TestClient) -> None:
 
 
 def test_unexpected_error_has_the_same_body_shape() -> None:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
 
     @app.get("/boom")
     async def boom() -> None:
@@ -110,7 +110,7 @@ def test_non_finite_numbers_are_rejected(value: str) -> None:
 
 def test_llm_runner_is_shared_on_app_state() -> None:
     # 서류 분석(#107)처럼 라우터가 앱 상태의 runner를 직접 쓴다.
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     assert isinstance(app.state.llm_runner, LLMRunner)
 
 

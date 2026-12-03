@@ -3,6 +3,7 @@ package com.likelion.answerfit.evaluation.adapter.out.ai;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -11,6 +12,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient;
+import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 
 import tools.jackson.core.JacksonException;
@@ -82,6 +84,32 @@ public final class HttpEvaluationClient implements EvaluationClient {
             for (String key : keys) item.set(key, turn.meta().get(key));
         }
         return post(path, body);
+    }
+
+    @Override
+    public CsJudgment judgeCsTurn(String requestId, CompanyType companyType, Bank bank, List<Turn> turns)
+            throws EvaluationFailure {
+        Turn main = turns.getFirst();
+        List<Turn> followUps = turns.subList(1, turns.size());
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("companyType", companyType.name())
+                .put("followUpCount", followUps.size()).put("sttRetryCount", 0)
+                .put("supplementUsed", followUps.stream()
+                        .anyMatch(turn -> "SUPPLEMENT".equals(turn.meta().path("followUpType").asString(null))));
+        ObjectNode question = body.putObject("mainQuestion").put("questionId", main.questionId())
+                .put("text", main.text()).put("category", bank.category()).put("modelAnswer", bank.modelAnswer());
+        bank.keywords().forEach(question.putArray("keywords")::add);
+        csTurn(body.putObject("currentTurn"), turns.getLast());
+        ArrayNode previous = body.putArray("previousTurns");
+        turns.subList(0, turns.size() - 1).forEach(turn -> csTurn(previous.addObject(), turn));
+        JsonNode response = post("/cs/turn-evaluations", body);
+        JsonNode judgment = response.get("judgment");
+        return new CsJudgment(response.path("precheck").asString(null),
+                judgment == null || judgment.isNull() ? null : judgment, response.path("similarity").get("value"));
+    }
+
+    private static void csTurn(ObjectNode node, Turn turn) {
+        node.put("questionId", turn.questionId()).put("kind", turn.main() ? "MAIN" : "FOLLOW_UP")
+                .put("text", turn.text()).put("answerText", turn.answerText() == null ? "" : turn.answerText());
     }
 
     @Override

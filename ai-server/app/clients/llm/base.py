@@ -18,6 +18,15 @@ class LLMResult:
     latency_ms: int
 
 
+class LLMResponseError(AppError):
+    """응답은 왔지만 출력 검증에 실패한 시도도 사용한 토큰을 보존한다."""
+
+    def __init__(self, error: AppError, input_tokens: int, output_tokens: int) -> None:
+        super().__init__(error.code, error.message, retryable=error.retryable)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
 class LLMClient(Protocol):
     async def generate_json(self, *, spec: ModelSpec, system: str, user: str, schema: StrictSchema) -> LLMResult: ...
 
@@ -35,6 +44,11 @@ def connection_error() -> AppError:
 def status_error(status: int) -> AppError:
     retryable = status == 429 or status >= 500
     return AppError(ErrorCode.LLM_UPSTREAM_ERROR, f"LLM 제공자 오류(HTTP {status})", retryable=retryable)
+
+
+def quota_exceeded() -> AppError:
+    """크레딧·사용 한도 소진. 다시 불러도 실패하므로 재시도하지 않는다."""
+    return AppError(ErrorCode.LLM_QUOTA_EXCEEDED, "LLM 제공자의 크레딧이나 사용 한도가 소진됐다")
 
 
 def invalid_response_error() -> AppError:

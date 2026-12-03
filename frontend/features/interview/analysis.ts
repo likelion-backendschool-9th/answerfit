@@ -9,14 +9,15 @@ export const ANALYSIS_STEPS = [
 const STEP_ENDS = [20, 40, 80, 100];
 export const COMMENT_STEP = 2;
 
-export type AnalysisProgress = { percent: number; step: number; total: number; commented: number; done: boolean };
+/** failed는 자동 재시도 뒤에도 분석에 실패해 다시 분석을 요청해야 하는 상태다 */
+export type AnalysisProgress = { percent: number; step: number; total: number; commented: number; done: boolean; failed: boolean };
 
 /** 비율을 단계와 코멘트 개수로 바꾼다 */
-export function analysisAt(rawPercent: number, total: number): AnalysisProgress {
+export function analysisAt(rawPercent: number, total: number, failed = false): AnalysisProgress {
   const percent = Math.max(0, Math.min(100, Math.floor(rawPercent)));
   const done = percent === 100;
   const step = done ? STEP_ENDS.length : STEP_ENDS.findIndex((end) => percent < end);
   const from = STEP_ENDS[COMMENT_STEP - 1];
   const ratio = (percent - from) / (STEP_ENDS[COMMENT_STEP] - from);
-  return { percent, step, total, commented: Math.max(0, Math.min(total, Math.ceil(ratio * total))), done };
+  return { percent, step, total, commented: Math.max(0, Math.min(total, Math.ceil(ratio * total))), done, failed: failed && !done };
 }

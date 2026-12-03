@@ -58,7 +58,13 @@ public class HttpDocumentAnalyzer implements DocumentAnalyzerPort {
     }
 
     public record Response(
-            String requestId, String text, List<DocumentAnalysisPort.Competency> competencies) {}
+            String requestId,
+            String text,
+            List<DocumentAnalysisPort.Competency> competencies,
+            List<DocumentAnalysisPort.Competency> coreValues) {}
+
+    private static final int MAX_JOB_SKILLS = 20;
+    private static final int MAX_CORE_VALUES = 10;
 
     public DocumentAnalysisPort.Result analyze(DocumentAnalysisPort.Input input) throws Exception {
         String requestId = UUID.randomUUID().toString();
@@ -103,28 +109,35 @@ public class HttpDocumentAnalyzer implements DocumentAnalyzerPort {
                     || result.text() == null
                     || result.text().isBlank()
                     || result.text().length() > 100000
-                    || result.competencies() == null
-                    || result.competencies().size() > 20)
+                    || result.competencies() == null)
                 throw new IllegalArgumentException("invalid analysis");
-            Set<String> names = new HashSet<>();
-            for (var c : result.competencies())
-                if (c == null
-                        || c.name() == null
-                        || c.name().isBlank()
-                        || c.name().length() > 100
-                        || !names.add(c.name().trim())
-                        || c.description() == null
-                        || c.description().isBlank()
-                        || c.description().length() > 2000
-                        || c.evidence() == null
-                        || c.evidence().isBlank()
-                        || c.evidence().length() > 2000
-                        || !result.text().contains(c.evidence()))
-                    throw new IllegalArgumentException("invalid competency");
-            if (!input.type().equals("JOB_DESCRIPTION") && !result.competencies().isEmpty())
+            // 핵심가치가 없는 응답(이전 AI 서버)은 빈 목록으로 본다.
+            var coreValues = result.coreValues() == null ? List.<DocumentAnalysisPort.Competency>of() : result.coreValues();
+            requireValid(result.competencies(), MAX_JOB_SKILLS);
+            requireValid(coreValues, MAX_CORE_VALUES);
+            if (!input.type().equals("JOB_DESCRIPTION") && !(result.competencies().isEmpty() && coreValues.isEmpty()))
                 throw new IllegalArgumentException("unexpected competencies");
-            return new DocumentAnalysisPort.Result(result.text(), result.competencies());
+            return new DocumentAnalysisPort.Result(result.text(), result.competencies(), coreValues);
         }
+    }
+
+    /** 인용이 원문에 있는지는 AI 서버의 공통 추출기가 공백·문장부호를 맞춰 확인한다. 여기서는 저장할 수 있는 값인지만 본다. */
+    private static void requireValid(List<DocumentAnalysisPort.Competency> items, int max) {
+        if (items.size() > max) throw new IllegalArgumentException("too many competencies");
+        Set<String> names = new HashSet<>();
+        for (var c : items)
+            if (c == null
+                    || c.name() == null
+                    || c.name().isBlank()
+                    || c.name().length() > 100
+                    || !names.add(c.name().trim())
+                    || c.description() == null
+                    || c.description().isBlank()
+                    || c.description().length() > 2000
+                    || c.evidence() == null
+                    || c.evidence().isBlank()
+                    || c.evidence().length() > 2000)
+                throw new IllegalArgumentException("invalid competency");
     }
 
     private static final class LimitedBody implements HttpResponse.BodySubscriber<byte[]> {

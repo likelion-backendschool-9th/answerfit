@@ -19,7 +19,7 @@ from app.main import create_app
 from app.rubrics.loader import DATA_DIR, load_bundles
 from app.rubrics.models import RubricBundle
 from app.rubrics.registry import RubricRegistry
-from tests.fakes import EMBEDDING, TASK_MODELS, make_settings
+from tests.fakes import EMBEDDING, PROVIDER_MODELS, make_settings
 
 PRIVATE_TYPES = list(InterviewType)
 
@@ -41,7 +41,10 @@ def data_dir(tmp_path: Path) -> Path:
 
 
 def test_loads_private_rubrics() -> None:
-    assert set(load_bundles()) == {(interview_type, CompanyType.PRIVATE) for interview_type in PRIVATE_TYPES}
+    public = {(InterviewType.EXPERIENCE, CompanyType.PUBLIC), (InterviewType.CS, CompanyType.PUBLIC)}
+    public.add((InterviewType.PERSONALITY, CompanyType.PUBLIC))
+    private = {(interview_type, CompanyType.PRIVATE) for interview_type in PRIVATE_TYPES}
+    assert set(load_bundles()) == private | public
     bundle = load()
     assert bundle.version == "private-v4-2026-12-01/private-experience-v4-2026-12-01"
     assert [unit.unit_id for unit in bundle.task.job_competencies] == ["U1", "U2", "U3", "U4", "U5"]
@@ -68,10 +71,24 @@ def test_reads_only_whitelisted_underscore_keys() -> None:
 def test_unregistered_track_is_422() -> None:
     registry = RubricRegistry(load_bundles())
     assert registry.get(InterviewType.CS, CompanyType.PRIVATE).task.id == "CS-PRIVATE"
-    for interview_type in InterviewType:
-        with pytest.raises(AppError) as caught:
-            registry.get(interview_type, CompanyType.PUBLIC)
-        assert (caught.value.code, caught.value.code.http_status) == (ErrorCode.TRACK_NOT_SUPPORTED, 422)
+    with pytest.raises(AppError) as caught:
+        registry.get(InterviewType.PT, CompanyType.PUBLIC)
+    assert (caught.value.code, caught.value.code.http_status) == (ErrorCode.TRACK_NOT_SUPPORTED, 422)
+
+
+def test_public_uses_private_cs_and_personality() -> None:
+    """공기업 CS·인성 기준이 없어 사기업 기준을 그대로 쓴다."""
+    bundles = load_bundles()
+    for interview_type in (InterviewType.CS, InterviewType.PERSONALITY):
+        assert bundles[interview_type, CompanyType.PUBLIC] is bundles[interview_type, CompanyType.PRIVATE]
+
+
+def test_public_experience_has_ncs_units() -> None:
+    bundle = load_bundles()[InterviewType.EXPERIENCE, CompanyType.PUBLIC]
+    ids = [unit.unit_id for unit in bundle.task.job_competencies]
+    assert ids[0] == "ITO-J01" and "ITD-J15" in ids and len(ids) == 24
+    assert bundle.scoring.level_score["우수"] == 80
+    assert bundle.version.startswith("public-experience/")
 
 
 def test_missing_type_file_is_not_registered(data_dir: Path) -> None:
@@ -115,7 +132,7 @@ def test_invalid_rubric_stops_startup(
 ) -> None:
     edit(data_dir, name, change)
     with pytest.raises(AppError) as caught:
-        create_app(make_settings(), TASK_MODELS, EMBEDDING, data_dir)
+        create_app(make_settings(), PROVIDER_MODELS, EMBEDDING, data_dir)
     assert caught.value.code is ErrorCode.CONFIG_INVALID
     assert expected in caught.value.message
 
