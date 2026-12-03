@@ -91,6 +91,8 @@ def run_case(case: Case, rubric_dir: Path, monkeypatch: pytest.MonkeyPatch) -> d
         assert response.headers["x-request-id"] == case.request["requestId"]
         return {"contentType": "audio/mpeg", "body": "<mp3 바이너리>"}
     body = response.json()
+    if "usageSource" in body:
+        body["usageSource"] = "example-ai-instance"
     if body.get("llm"):
         # 프롬프트 문장만 바뀌었을 때 예시가 달라지지 않게 한다.
         body["llm"]["promptHash"] = "0123456789abcdef"

@@ -91,7 +91,7 @@ async def test_quota_outage_starts_once_and_ends_on_success() -> None:
     assert status(LLMProvider.OPENAI).outage is None
 
 
-async def test_counts_requests_retries_failures_and_tokens_until_drained() -> None:
+async def test_counts_requests_retries_failures_and_tokens_in_snapshots() -> None:
     bad = LLMResult({"wrong": "x"}, "actual-model", 5, 2, 10)
     # 1건: 스키마 위반 뒤 성공(재시도). 2건: 연결 오류 두 번으로 끝내 실패(재시도+실패).
     client = FakeLLMClient([bad, RESULT, connection_error(), connection_error()])
@@ -100,11 +100,11 @@ async def test_counts_requests_retries_failures_and_tokens_until_drained() -> No
     with pytest.raises(AppError):
         await runner.run(LLMTask.THREAD_EVALUATION, PROMPT, SCHEMA, request_id="req-2")
 
-    usage = runner.drain_usage()[(LLMProvider.OPENAI, LLMTask.THREAD_EVALUATION)]
+    usage = runner.usage_snapshot()[(LLMProvider.OPENAI, LLMTask.THREAD_EVALUATION)]
     assert (usage.requests, usage.retried, usage.failed) == (2, 2, 1)
     # 버린 응답의 토큰도 쓴 토큰이라 더한다.
     assert (usage.input_tokens, usage.output_tokens) == (5 + 11, 2 + 7)
-    assert runner.drain_usage() == {}
+    assert runner.usage_snapshot()[(LLMProvider.OPENAI, LLMTask.THREAD_EVALUATION)] == usage
 
 
 async def test_rejects_bad_schema_before_calling() -> None:
@@ -222,3 +222,15 @@ async def test_background_calls_leave_room_for_turns() -> None:
     assert (await runner.run(LLMTask.TURN_CHECK, PROMPT, SCHEMA, request_id="turn")).data == RESULT.data
     gate.set()
     await asyncio.gather(*evaluations)
+
+
+async def test_counts_tokens_when_adapter_rejects_the_response() -> None:
+    from app.clients.llm.base import LLMResponseError, truncated_output
+
+    runner = LLMRunner(
+        {LLMProvider.OPENAI: FakeLLMClient([LLMResponseError(truncated_output(), 9, 4)])}, TASK_MODELS, 2
+    )
+    with pytest.raises(AppError):
+        await runner.run(LLMTask.THREAD_EVALUATION, PROMPT, SCHEMA, request_id="req")
+    usage = runner.usage_snapshot()[(LLMProvider.OPENAI, LLMTask.THREAD_EVALUATION)]
+    assert (usage.requests, usage.failed, usage.input_tokens, usage.output_tokens) == (1, 1, 9, 4)

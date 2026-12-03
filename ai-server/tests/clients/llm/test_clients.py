@@ -168,3 +168,37 @@ async def test_total_timeout(provider: LLMProvider) -> None:
 
     error = await call_error(provider, handler, timeout_s=0.05)
     assert (error.code, error.retryable) == (ErrorCode.LLM_TIMEOUT, False)
+
+
+async def test_claude_enforced_spend_limit_is_not_retried() -> None:
+    caught = await call_error(
+        LLMProvider.ANTHROPIC,
+        lambda _: httpx2.Response(
+            429,
+            json={
+                "error": {
+                    "type": "rate_limit_error",
+                    "message": "usage limit",
+                    "details": {"error_code": "enforced_spend_limit_reached"},
+                }
+            },
+        ),
+    )
+    assert (caught.code, caught.retryable) == (ErrorCode.LLM_QUOTA_EXCEEDED, False)
+
+
+@both_providers
+@pytest.mark.parametrize("mode", ["truncated", "invalid_json", "refusal"])
+async def test_discarded_response_keeps_token_usage(provider: LLMProvider, mode: str) -> None:
+    from app.clients.llm.base import LLMResponseError
+
+    stop = ("length" if provider is LLMProvider.OPENAI else "max_tokens") if mode == "truncated" else None
+    data = body(provider, "not-json" if mode == "invalid_json" else ANSWER, stop)
+    if mode == "refusal":
+        if provider is LLMProvider.OPENAI:
+            data["choices"][0]["message"]["refusal"] = "cannot answer"
+        else:
+            data["stop_reason"] = "refusal"
+    caught = await call_error(provider, lambda _: httpx2.Response(200, json=data))
+    assert isinstance(caught, LLMResponseError)
+    assert (caught.input_tokens, caught.output_tokens) == (11, 7)

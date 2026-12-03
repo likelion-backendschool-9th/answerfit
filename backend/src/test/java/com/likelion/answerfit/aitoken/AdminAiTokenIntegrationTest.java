@@ -36,6 +36,7 @@ class AdminAiTokenIntegrationTest {
     @Autowired private UserPort users;
     @Autowired private AccessTokenPort tokens;
     @Autowired private UsageLedgerPort ledger;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactions;
 
     private String admin;
     private String member;
@@ -103,4 +104,39 @@ class AdminAiTokenIntegrationTest {
                 .andExpect(status().isBadGateway());
         mvc.perform(get("/api/v1/admin/ai-tokens")).andExpect(status().isUnauthorized());
     }
+    @Test
+    void 누적_사용량은_재전송과_역순에도_한_번만_기록한다() {
+        var hour = Instant.parse("2026-12-15T10:00:00Z");
+        var first = List.of(new TaskUsage("openai", "turn_check", 3, 1, 0, 100, 20));
+        var second = List.of(new TaskUsage("openai", "turn_check", 5, 2, 1, 180, 50));
+        ledger.addSnapshot("boot-1", hour, first);
+        ledger.addSnapshot("boot-1", hour, first);
+        ledger.addSnapshot("boot-1", hour, second);
+        ledger.addSnapshot("boot-1", hour, first);
+        assertThat(ledger.rows(hour, hour.plusSeconds(3600))).extracting(HourUsage::usage).containsExactly(second.getFirst());
+    }
+
+    @Test
+    void 제공자_누락과_null은_400이다() throws Exception {
+        for (String body : List.of("{}", "{\"provider\":null}")) {
+            mvc.perform(put("/api/v1/admin/ai-tokens/active-provider").header("Authorization", admin)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void 저장이_롤백되면_같은_누적값을_다시_받아_빠짐없이_기록한다() {
+        var hour = Instant.parse("2026-12-15T10:00:00Z");
+        var usage = List.of(new TaskUsage("openai", "turn_check", 3, 1, 0, 100, 20));
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tx.executeWithoutResult(status -> {
+            ledger.addSnapshot("rollback-source", hour, usage);
+            status.setRollbackOnly();
+        });
+        assertThat(ledger.rows(hour, hour.plusSeconds(3600))).isEmpty();
+        ledger.addSnapshot("rollback-source", hour, usage);
+        assertThat(ledger.rows(hour, hour.plusSeconds(3600))).extracting(HourUsage::usage).containsExactly(usage.getFirst());
+    }
+
 }

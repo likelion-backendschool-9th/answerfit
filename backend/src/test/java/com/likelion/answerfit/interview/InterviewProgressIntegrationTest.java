@@ -57,7 +57,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"answerfit.question.seed-enabled=false", "answerfit.interview.ai.enabled=true",
-        "answerfit.ai-token.alert-enabled=false",
+        "answerfit.ai-token.alert-enabled=false", "answerfit.ai-token.poll-enabled=false",
         "answerfit.interview.ai.token=test-token"})
 @AutoConfigureMockMvc
 class InterviewProgressIntegrationTest {

@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 class HttpLlmStatusTest {
 
     private static final String BODY = """
-            {"requestId":"r","activeProvider":"openai","providers":[
+            {"usageSource":"source-1","requestId":"r","activeProvider":"openai","providers":[
              {"provider":"openai","models":["gpt-model"],"keyConfigured":true,"quotaExhausted":false,"outageId":null,"outageSince":null},
              {"provider":"anthropic","models":["claude-a","claude-b"],"keyConfigured":false,"quotaExhausted":true,"outageId":"abc",
               "outageSince":"2026-12-02T00:00:00Z"}],
@@ -37,6 +37,7 @@ class HttpLlmStatusTest {
         var sent = new AtomicReference<String>();
         List<TaskUsage> saved = new ArrayList<>();
         var status = new AtomicInteger(200);
+        var rejectUsage = new java.util.concurrent.atomic.AtomicBoolean(false);
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/internal/v1/llm-status", exchange -> {
             token.set(exchange.getRequestHeaders().getFirst("X-Internal-Token"));
@@ -49,15 +50,24 @@ class HttpLlmStatusTest {
         server.start();
         try {
             var client = new HttpLlmStatus(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"), "secret",
-                    JsonMapper.builder().build(), () -> "openai",
-                    saved::addAll);
+                    JsonMapper.builder().build(), () -> new com.likelion.answerfit.aitoken.application.port.out.ActiveProviderPort.Selection("openai", 7),
+                    (source, usage) -> {
+                        if (rejectUsage.get()) throw new IllegalStateException("temporary DB error");
+                        saved.addAll(usage);
+                    });
             assertThat(client.statuses()).containsExactly(
                     new ProviderStatus("openai", List.of("gpt-model"), null, true, true),
                     new ProviderStatus("anthropic", List.of("claude-a", "claude-b"), "abc", false, false));
             assertThat(token.get()).isEqualTo("secret");
             assertThat(sent.get()).contains("\"activeProvider\":\"openai\"");
+            assertThat(sent.get()).contains("\"providerVersion\":7");
             assertThat(saved).containsExactly(new TaskUsage("openai", "turn_check", 3, 1, 0, 300, 40));
 
+            rejectUsage.set(true);
+            assertThat(client.statuses()).anyMatch(item -> "abc".equals(item.outageId()));
+            rejectUsage.set(false);
+            client.statuses();
+            assertThat(saved).hasSize(2);
             status.set(500);
             assertThatThrownBy(client::statuses).isInstanceOf(LlmStatusUnavailable.class);
         } finally {

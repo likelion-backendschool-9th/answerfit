@@ -107,3 +107,18 @@ def test_missing_settings_stop_startup_without_leaking_keys(monkeypatch, tmp_pat
     assert caught.value.code is ErrorCode.CONFIG_INVALID
     assert "INTERNAL_TOKEN" in caught.value.message and "LLM_MAX_CONCURRENCY" in caught.value.message
     assert "sk-secret-value" not in f"{caught.value}{caught.value.__cause__}"
+
+
+def test_older_provider_selection_cannot_override_newer_one() -> None:
+    app = create_app(make_settings(), BOTH, EMBEDDING)
+    client = TestClient(app, headers={"X-Internal-Token": INTERNAL_TOKEN})
+    for provider, version, expected in [
+        ("openai", 5, "openai"),
+        ("anthropic", 4, "openai"),
+        ("anthropic", 6, "anthropic"),
+    ]:
+        body = client.post(
+            "/internal/v1/llm-status",
+            json={"requestId": REQUEST_ID, "activeProvider": provider, "providerVersion": version},
+        ).json()
+        assert body["activeProvider"] == expected

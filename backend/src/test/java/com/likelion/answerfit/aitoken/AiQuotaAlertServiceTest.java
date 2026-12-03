@@ -58,4 +58,26 @@ class AiQuotaAlertServiceTest {
         assertThat(sent).hasSize(6);
         assertThat(sent.get(5).targetId()).isEqualTo(2L);
     }
+    @Test
+    void 저장_실패한_장애는_다음_확인에서_다시_알린다() {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var retrying = new AiQuotaAlertService(() -> List.of(claude("retry")), () -> List.of(1L), event -> {
+            if (attempts.incrementAndGet() == 1) throw new IllegalStateException("DB unavailable");
+        }, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemUTC());
+        org.assertj.core.api.Assertions.assertThatThrownBy(retrying::check).isInstanceOf(IllegalStateException.class);
+        assertThat(retrying.check()).isEqualTo(1);
+        assertThat(attempts.get()).isEqualTo(2);
+    }
+
+    @Test
+    void 알림을_꺼도_상태_동기화는_계속한다() {
+        var polls = new java.util.concurrent.atomic.AtomicInteger();
+        var syncing = new AiQuotaAlertService(() -> { polls.incrementAndGet(); return List.of(claude("off")); },
+                () -> List.of(1L), event -> sent.add(event.get()), new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemUTC());
+        assertThat(syncing.check(false)).isZero();
+        assertThat(polls.get()).isEqualTo(1);
+        assertThat(sent).isEmpty();
+        assertThat(syncing.check(true)).isEqualTo(1);
+    }
+
 }

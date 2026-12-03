@@ -68,6 +68,8 @@ class AiTokenServiceTest {
             usage.forEach(item -> rows.add(new HourUsage(hour, item)));
         }
 
+        @Override public void addSnapshot(String source, Instant hour, List<TaskUsage> usage) { add(hour, usage); }
+
         @Override public List<HourUsage> rows(Instant from, Instant to) {
             return rows.stream().filter(row -> !row.hour().isBefore(from) && row.hour().isBefore(to)).toList();
         }
@@ -113,7 +115,7 @@ class AiTokenServiceTest {
         assertThat(anthropic.active()).isTrue();
         assertThat(anthropic.spentUsd()).isEqualByComparingTo("12.50");
         assertThat(anthropic.remainingUsd()).isEqualByComparingTo("87.50");
-        assertThat(claude.calls).contains("cost 2026-12-01T00:00:00Z " + NOW, "cost 2026-12-08T10:30:00Z " + NOW);
+        assertThat(claude.calls).contains("cost 2026-12-01T00:00:00Z " + NOW, "cost 2026-12-08T15:00:00Z " + NOW);
 
         // 관리자 키가 없으면 제공자를 부르지 않고 비용·남은 한도를 비운다.
         var openai = providers.get(1);
@@ -203,4 +205,21 @@ class AiTokenServiceTest {
         assertThatThrownBy(() -> service.changeBudget("openai", new BigDecimal("1.234"))).isInstanceOf(CustomException.class);
         assertThatThrownBy(() -> service.changeBudget("gemini", BigDecimal.ONE)).isInstanceOf(CustomException.class);
     }
+    @Test
+    void 주간_합계와_한국_날짜별_합계는_같은_경계다() {
+        ledger.add(Instant.parse("2026-12-08T11:00:00Z"), List.of(new TaskUsage("openai", "turn_check", 10, 0, 0, 1, 1)));
+        ledger.add(Instant.parse("2026-12-08T15:00:00Z"), List.of(new TaskUsage("openai", "turn_check", 3, 0, 0, 1, 1)));
+        var usage = service.overview(Range.WEEK).usage();
+        assertThat(usage.providers().stream().mapToLong(ProviderUsage::requests).sum()).isEqualTo(3);
+        assertThat(usage.days().stream().flatMap(day -> day.requests().values().stream()).mapToLong(Long::longValue).sum()).isEqualTo(3);
+    }
+
+    @Test
+    void 제공자_누락은_입력_오류다() {
+        assertThatThrownBy(() -> service.changeActiveProvider(null)).isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> service.changeBudget(null, BigDecimal.ONE)).isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
 }
