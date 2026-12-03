@@ -18,6 +18,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.application.service.InterviewProgressService;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.UsageUseCase;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,10 +34,10 @@ class InterviewProgressConfiguration {
 
     @Bean
     InterviewProgressUseCase interviewProgressUseCase(InterviewStore store, ObjectProvider<InterviewAi> ai,
-            MemberUseCase members, BlobStoragePort files,
+            MemberUseCase members, UsageUseCase usages, BlobStoragePort files,
             @Value("${answerfit.interview.tts-voice:ko-KR-InJoonNeural}") String male,
             @Value("${answerfit.interview.tts-voice-female:ko-KR-SunHiNeural}") String female) {
-        return new InterviewProgressService(store, ai::getIfAvailable, members, files,
+        return new InterviewProgressService(store, ai::getIfAvailable, members, usages, files,
                 Map.of(SpeechVoice.MALE, male, SpeechVoice.FEMALE, female), Clock.systemUTC());
     }
 }

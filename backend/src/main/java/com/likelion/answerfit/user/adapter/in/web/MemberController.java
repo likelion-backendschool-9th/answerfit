@@ -29,7 +29,7 @@ public class MemberController {
         return ApiResponse.ok(MemberResponse.from(memberUseCase.getMe(Long.valueOf(jwt.getSubject()))));
     }
 
-    /** 오늘 남은 면접 횟수. docs/backend/user/daily-limit.md */
+    /** 남은 면접 횟수(계정당). docs/backend/user/interview-limit.md */
     @GetMapping("/me/usage")
     public ApiResponse<UsageUseCase.UsageView> usage(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.ok(usageUseCase.getUsage(Long.valueOf(jwt.getSubject())));

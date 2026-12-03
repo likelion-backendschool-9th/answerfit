@@ -21,6 +21,15 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
     @Query("select u from UserJpaEntity u where u.id = :id")
     Optional<UserJpaEntity> findActiveByIdForUpdate(Long id);
 
+    /** 인증 단계에서 읽은 관리 엔티티 대신 DB의 최신 한도 열을 읽는다. */
+    @Query("select u.interviewLimit as custom, u.interviewUnlimited as unlimited from UserJpaEntity u where u.id = :id")
+    Optional<InterviewLimitRow> findActiveInterviewLimit(Long id);
+
+    interface InterviewLimitRow {
+        Integer getCustom();
+        boolean isUnlimited();
+    }
+
     Optional<UserJpaEntity> findFirstByEmailIgnoreCaseOrderByIdAsc(String email);
 
     boolean existsByEmailIgnoreCase(String email);
@@ -33,6 +42,6 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
 
     /** 바꾼 뒤 같은 트랜잭션에서 회원을 다시 읽어도 새 한도가 보이게 영속성 컨텍스트를 비운다 */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update UserJpaEntity u set u.dailyInterviewLimit = :limit where u.id = :id")
-    void updateDailyInterviewLimit(Long id, Integer limit);
+    @Query("update UserJpaEntity u set u.interviewLimit = :limit, u.interviewUnlimited = :unlimited where u.id = :id")
+    void updateInterviewLimit(Long id, Integer limit, boolean unlimited);
 }

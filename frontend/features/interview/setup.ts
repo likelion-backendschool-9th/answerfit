@@ -42,11 +42,10 @@ export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today
   if (!Object.hasOwn(TYPE_LABEL, setup.type)) return "면접 유형을 골라 주세요.";
   if (!COUNTS.includes(setup.count)) return "질문 수를 3~8개 중에서 골라 주세요.";
   if (!Object.hasOwn(VOICE_LABEL, setup.voice) || !Object.hasOwn(SPEED_LABEL, setup.speed)) return "면접관 목소리와 속도를 골라 주세요.";
-  if (setup.deleteAfter !== null) {
-    if (!isDate(setup.deleteAfter)) return "영상 보관 날짜가 올바르지 않아요.";
-    if (setup.deleteAfter < today) return "영상 보관 날짜는 오늘부터 고를 수 있어요.";
-    if (setup.deleteAfter > lastKeepDate(today)) return `영상은 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`;
-  }
+  if (setup.deleteAfter === null) return "영상 보관 기간을 골라 주세요.";
+  if (!isDate(setup.deleteAfter)) return "영상 보관 날짜가 올바르지 않아요.";
+  if (setup.deleteAfter < today) return "영상 보관 날짜는 오늘부터 고를 수 있어요.";
+  if (setup.deleteAfter > lastKeepDate(today)) return `영상은 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`;
   if (!needsDocuments(setup.type)) return undefined;
   const group = groups.find(({ id }) => id === setup.groupId);
   if (!group) return "서류 그룹을 골라 주세요.";

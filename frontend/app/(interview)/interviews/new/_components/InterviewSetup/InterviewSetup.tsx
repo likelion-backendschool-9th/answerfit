@@ -14,7 +14,7 @@ import styles from "./InterviewSetup.module.css";
 type Props = { initial: Setup; groups: DocumentGroup[]; gazeReady: boolean; today: string; usage: Usage };
 
 export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Props) {
-  const used = usage.remainingToday <= 0;
+  const used = usage.remaining !== null && usage.remaining <= 0;
   const [step, setStep] = useState<1 | 2>(1);
   const [setup, setSetup] = useState(initial);
   const [error, setError] = useState<string>();
@@ -60,7 +60,11 @@ export function InterviewSetup({ initial, groups, gazeReady, today, usage }: Pro
       </h1>
       <p className={styles.description}>두 단계만 확인하면 바로 시작해요.</p>
       <p className={used ? styles.usageOut : styles.usage} role="status">
-        {used ? `오늘은 면접을 더 볼 수 없어요. 하루 ${usage.dailyLimit}회까지 볼 수 있고, 00:00에 다시 열려요.` : `오늘 남은 면접 ${usage.remainingToday}회 (하루 ${usage.dailyLimit}회)`}
+        {usage.remaining === null
+          ? "면접 횟수 제한 없이 볼 수 있어요."
+          : used
+            ? `면접을 더 볼 수 없어요. 계정당 ${usage.interviewLimit}회까지 볼 수 있어요. 더 보려면 관리자에게 문의해 주세요.`
+            : `남은 면접 ${usage.remaining}회 (계정당 ${usage.interviewLimit}회)`}
       </p>
       <div className={styles.steps}>
         <StepBar steps={["면접 정보", "환경 점검"]} current={step} />

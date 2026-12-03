@@ -179,7 +179,7 @@ public class InterviewSession {
     }
 
     // 실제 면접일 다음 날 0시(KST)
-    // shortcut: 면접일이 없으면 NULL(보관 기간 미정). 기본 보관 기간이 정해지면 여기서 채운다.
+    // 면접 생성 API가 보관 날짜를 받아야 만들므로 NULL은 그 전에 만든 회차뿐이다. 그런 회차는 영상 업로드 때 기본 기한을 쓴다.
     private static Instant calculateVideoExpiresAt(LocalDate interviewDate) {
         if (interviewDate == null) {
             return null;

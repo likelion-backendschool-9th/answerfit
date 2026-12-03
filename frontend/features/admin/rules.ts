@@ -190,17 +190,20 @@ export const PERIODS = { week: { label: "7일", days: 7 }, month: { label: "30�
 export type SuspendPeriod = keyof typeof PERIODS;
 export const REASON_MAX = 300;
 
-/** 하루 면접 한도로 정할 수 있는 범위. 백엔드와 같다 (docs/backend/user/daily-limit.md) */
-export const DAILY_LIMIT_MIN = 0;
-export const DAILY_LIMIT_MAX = 20;
+/** 계정당 면접 한도로 정할 수 있는 범위. 백엔드와 같다 (docs/backend/user/interview-limit.md) */
+export const INTERVIEW_LIMIT_MIN = 0;
+export const INTERVIEW_LIMIT_MAX = 100;
+
+/** 회원별 한도 설정. null은 기본값, "unlimited"는 무제한 */
+export type LimitSetting = number | null | "unlimited";
 
 /** 비우면 기본값(null). 정수가 아니거나 범위 밖이면 오류 문장 */
-export function readDailyLimit(raw: string): { value: number | null } | { error: string } {
+export function readInterviewLimit(raw: string): { value: number | null } | { error: string } {
   const text = raw.trim();
   if (text === "") return { value: null };
   if (!/^\d+$/.test(text)) return { error: "숫자로 써 주세요." };
   const value = Number(text);
-  if (value < DAILY_LIMIT_MIN || value > DAILY_LIMIT_MAX) return { error: `하루 한도는 ${DAILY_LIMIT_MIN}~${DAILY_LIMIT_MAX}회로 정해 주세요.` };
+  if (value < INTERVIEW_LIMIT_MIN || value > INTERVIEW_LIMIT_MAX) return { error: `면접 한도는 ${INTERVIEW_LIMIT_MIN}~${INTERVIEW_LIMIT_MAX}회로 정해 주세요.` };
   return { value };
 }
 

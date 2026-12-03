@@ -19,6 +19,7 @@ public class LearningPersistenceAdapter implements LearningPort {
                 from AnswerEvaluation e join e.question q join q.session s
                 join Question bank on bank.id = q.bankQuestionId join bank.category c
                 where e.status = com.likelion.answerfit.evaluation.entity.EvaluationStatus.DONE
+                  and e.totalScore is not null
                   and q.interviewType = com.likelion.answerfit.interview.entity.InterviewType.CS
                   and s.status = com.likelion.answerfit.interview.entity.SessionStatus.COMPLETED
                   and exists (select i.id from Interview i where i.session = s and i.usersId = :memberId)

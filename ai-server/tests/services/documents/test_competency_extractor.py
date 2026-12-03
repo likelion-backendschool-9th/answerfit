@@ -15,7 +15,7 @@ from app.main import create_app
 from app.prompts.documents import competency_schema
 from app.services.documents.competency_extractor import CompetencyExtractor
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 SYMBOLS = "R&D와 List<String> 사용 경험"
@@ -39,7 +39,7 @@ def make_llm(job_skills: list[dict[str, str]], core_values: list[dict[str, str]]
 
 
 def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, timeout_s: float = 120, **change: Any) -> httpx2.Response:
-    app = create_app(make_settings(), TASK_MODELS, EMBEDDING)
+    app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
     app.state.competency_extractor = CompetencyExtractor(runner, app.state.rubrics, timeout_s)
     body = {
@@ -137,11 +137,10 @@ def test_empty_text_is_422_without_llm(text: str) -> None:
     assert llm.calls == 0
 
 
-def test_public_track_is_422_without_llm() -> None:
+def test_public_track_uses_private_rubric() -> None:
+    """서류 역량 추출은 공기업 기준이 따로 없어 사기업(인성) 기준을 쓴다."""
     llm = make_llm([], [])
-    response = post(llm, companyType="PUBLIC")
-    assert (response.status_code, response.json()["code"]) == (422, "TRACK_NOT_SUPPORTED")
-    assert llm.calls == 0
+    assert post(llm, companyType="PUBLIC").status_code == 200
 
 
 @pytest.mark.parametrize(
