@@ -120,13 +120,13 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private String transcribe(long memberId, long sessionId, long questionId) {
         InterviewAi client = ai.get();
         if (client == null) return null;
-        var key = store.unansweredVideoKey(memberId, sessionId, questionId);
+        var key = store.unansweredRecordingKey(memberId, sessionId, questionId);
         if (key.isEmpty()) return null;
         byte[] audio;
         String mediaType;
         try {
             var blob = files.find(key.get()).orElse(null);
-            // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
+            // 25MB는 STT API 한도다. 따로 녹음한 음성은 업로드할 때 이 크기로 막는다.
             if (blob == null || blob.size() > MAX_STT_BYTES) return null;
             mediaType = blob.mediaType();
             try (var stream = files.open(key.get())) {

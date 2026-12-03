@@ -226,7 +226,7 @@ public class InterviewProgressPersistence implements InterviewStore {
     }
 
     @Override
-    public Optional<String> unansweredVideoKey(long memberId, long sessionId, long questionId) {
+    public Optional<String> unansweredRecordingKey(long memberId, long sessionId, long questionId) {
         return transaction.execute(status -> {
             if (section(memberId, sessionId) == null) throw new CustomException(ErrorCode.FORBIDDEN);
             var question = em.find(InterviewQuestion.class, questionId);
@@ -234,7 +234,9 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            return question.getAnsweredAt() == null ? Optional.ofNullable(question.getVideoKey()) : Optional.<String>empty();
+            if (question.getAnsweredAt() != null) return Optional.<String>empty();
+            // 따로 녹음한 음성이 영상보다 작고 STT가 바로 읽는 형식이다.
+            return Optional.ofNullable(question.getAudioKey() != null ? question.getAudioKey() : question.getVideoKey());
         });
     }
 
