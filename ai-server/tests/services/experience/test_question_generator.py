@@ -9,16 +9,26 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.clients.llm.base import LLMResult, timeout_error
+from app.core.errors import AppError, ErrorCode
 from app.core.providers import LLMProvider
 from app.domain.schema_builder import assert_strict
 from app.enums import CompanyType, InterviewType
 from app.main import create_app
 from app.prompts.experience import question_schema
 from app.rubrics.loader import load_bundles
+from app.services.experience.document_excerpts import DocumentExcerpter
 from app.services.experience.question_generator import QuestionGenerator
 from app.services.experience.question_validator import QuestionLimits
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import (
+    EMBEDDING,
+    INTERNAL_TOKEN,
+    PROVIDER_MODELS,
+    TASK_MODELS,
+    FakeEmbedder,
+    FakeLLMClient,
+    make_settings,
+)
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 LIMITS = QuestionLimits(15000, 150, 10, 0.6, 2, 2, 2)
@@ -62,10 +72,19 @@ def make_llm(*batches: list[dict[str, Any]]) -> FakeLLMClient:
     )
 
 
-def post(llm: FakeLLMClient, token: str = INTERNAL_TOKEN, timeout_s: float = 60, **change: Any) -> httpx2.Response:
+def post(
+    llm: FakeLLMClient,
+    token: str = INTERNAL_TOKEN,
+    timeout_s: float = 60,
+    embedder: FakeEmbedder | None = None,
+    **change: Any,
+) -> httpx2.Response:
+    embedder = embedder or FakeEmbedder()
     app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
     runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
-    app.state.question_generator = QuestionGenerator(runner, app.state.rubrics, LIMITS, timeout_s)
+    app.state.question_generator = QuestionGenerator(
+        runner, app.state.rubrics, LIMITS, timeout_s, DocumentExcerpter(embedder, LIMITS.document_max_chars)
+    )
     body = {
         "requestId": REQUEST_ID,
         "companyType": "PRIVATE",
@@ -238,13 +257,40 @@ def test_needs_internal_token() -> None:
     assert post(make_llm(), token="wrong").status_code == 401
 
 
-@pytest.mark.parametrize(("length", "warnings"), [(15000, []), (15001, ["DOCUMENT_TRUNCATED:13"])])
-def test_long_document_is_truncated_with_warning(length: int, warnings: list[str]) -> None:
-    llm = make_llm(BATCH)
-    long = {**PORTFOLIO, "text": "힣" * length}
-    body = post(llm, questionCount=3, documents=[COVER_LETTER, long]).json()
-    assert body["warnings"] == warnings
+def test_document_within_limit_goes_whole() -> None:
+    llm, embedder = make_llm(BATCH), FakeEmbedder()
+    body = post(
+        llm, embedder=embedder, questionCount=3, documents=[COVER_LETTER, {**PORTFOLIO, "text": "힣" * 15000}]
+    ).json()
+    assert body["warnings"] == []
     assert llm.prompts[0][1].count("힣") == 15000
+    assert embedder.calls == []
+
+
+def test_long_document_keeps_parts_close_to_competency() -> None:
+    """한도를 넘으면 직무역량(트래픽)과 가까운 문단만 싣고, 빠진 곳은 …로 표시한다."""
+    filler = ["가" * 900] * 30
+    paragraphs = [*filler[:15], "트래픽이 몰린 날 캐시를 붙였습니다" + "나" * 800, *filler[15:]]
+    llm, embedder = make_llm(BATCH), FakeEmbedder()
+    long = {**PORTFOLIO, "text": "\n\n".join(paragraphs)}
+    body = post(llm, embedder=embedder, questionCount=3, documents=[COVER_LETTER, long]).json()
+    user = llm.prompts[0][1]
+    assert body["warnings"] == ["DOCUMENT_EXCERPTED:13"]
+    assert "트래픽이 몰린 날 캐시를 붙였습니다" in user
+    assert "\n…\n" in user
+    assert embedder.calls[0][0].startswith("이름: 대용량 트래픽")
+
+
+def test_excerpt_falls_back_to_spread_when_embedding_fails() -> None:
+    llm = make_llm(BATCH)
+    embedder = FakeEmbedder(error=AppError(ErrorCode.EMBEDDING_FAILED, "실패"))
+    long = {**PORTFOLIO, "text": "\n\n".join(f"{index}번 문단 " + "가" * 900 for index in range(40))}
+    response = post(llm, embedder=embedder, questionCount=3, documents=[COVER_LETTER, long])
+    assert response.status_code == 200
+    user = llm.prompts[0][1]
+    # 16조각이 들어가 0, 2, 5, … 20, … 37번째 문단을 고른다
+    assert all(f"\n…\n{index}번 문단 " in user for index in (2, 20, 37))
+    assert "\n…\n1번 문단 " not in user
 
 
 def test_prompt_contains_data_and_rules() -> None:
