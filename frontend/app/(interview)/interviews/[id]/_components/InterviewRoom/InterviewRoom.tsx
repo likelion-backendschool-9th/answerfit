@@ -103,7 +103,7 @@ export function InterviewRoom({ interview }: { interview: Interview }) {
   return (
     <div className={styles.room}>
       <CameraStage stream={stream} dimmed={phase === "choosing"} className={styles.stage} />
-      {replay && <video key={replay} ref={playReplay} className={styles.replay} src={replay} loop playsInline aria-label="내 답변 영상" />}
+      {replay && <video key={replay} ref={playReplay} className={styles.replay} src={replay} playsInline aria-label="내 답변 영상" />}
       <div className={styles.status}>
         <p className={styles.chip} role={analyzing ? "status" : undefined}>
           <span className={cn(styles.dot, dotStyle)} /> {statusLabel}
