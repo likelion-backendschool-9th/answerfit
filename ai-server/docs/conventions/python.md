@@ -11,7 +11,7 @@ Spring 쪽 규칙 문서와 같은 원칙(재사용 우선, 범위 밖 수정 �
 
 ## 1. 환경
 - Python 3.12, 의존성 관리는 `uv` (`pyproject.toml` + `uv.lock`).
-- 주요 라이브러리: FastAPI, Pydantic v2, pydantic-settings, httpx2, openai, anthropic, jinja2, pytest, pytest-asyncio. Azure Speech는 SDK 없이 REST로 부르고, HTTP 모킹은 `httpx2.MockTransport`를 쓴다.
+- 주요 라이브러리: FastAPI, Pydantic v2, pydantic-settings, httpx2, openai, anthropic, jinja2, pytest, pytest-asyncio. Groq STT와 Azure TTS는 SDK 없이 REST로 부르고, HTTP 모킹은 `httpx2.MockTransport`를 쓴다.
 - 린트·포맷: `ruff check`, `ruff format`. 타입 검사: `pyright`(basic). CI 없이도 커밋 전에 셋 다 통과시킨다.
 
 ## 2. 패키지 구조와 의존 방향
@@ -25,7 +25,7 @@ app/
 ├── domain/            # 순수 로직: 사전 검사, 근거 검증, 점수 계산, 꼬리질문 정책, 스키마 빌더
 ├── prompts/           # 프롬프트 템플릿과 Structured Outputs 스키마 생성
 ├── rubrics/           # 평가 기준 JSON 로딩·검증·레지스트리 + data/
-└── clients/           # 외부 API 어댑터 (LLM, 임베딩, Azure Speech, 오디오 다운로드)
+└── clients/           # 외부 API 어댑터 (LLM, 임베딩, Groq STT, Azure TTS, 오디오 다운로드)
 ```
 - 의존 방향: `api → services → (domain, prompts, rubrics, clients)`. `domain`은 표준 라이브러리만 쓴다(FastAPI·Pydantic·httpx2·SDK import 금지).
 - `api`는 `services`만 호출한다. `services`는 FastAPI를 import하지 않는다.
