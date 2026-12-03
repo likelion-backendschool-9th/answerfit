@@ -25,7 +25,12 @@ import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.T
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.Turn;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationJobs;
 import com.likelion.answerfit.evaluation.entity.AnswerEvaluation;
+import com.likelion.answerfit.evaluation.entity.AnswerExperienceFit;
 import com.likelion.answerfit.evaluation.entity.EvaluationStatus;
+import com.likelion.answerfit.experience.application.port.out.ExperiencePort;
+import com.likelion.answerfit.interview.adapter.out.persistence.InterviewProgressPersistence;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
+import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
@@ -51,13 +56,15 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
     private final EntityManager em;
     private final TransactionTemplate transaction;
     private final JsonMapper json;
+    private final ExperiencePort experiences;
 
     public AnswerEvaluationJobs(NamedParameterJdbcTemplate jdbc, EntityManager em,
-            PlatformTransactionManager transactions, JsonMapper json) {
+            PlatformTransactionManager transactions, JsonMapper json, ExperiencePort experiences) {
         this.jdbc = jdbc;
         this.em = em;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
+        this.experiences = experiences;
     }
 
     @Override
@@ -113,7 +120,15 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 """, Long.class).setParameter("group", section.getDocumentGroupId())
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
-                turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList());
+                turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList(), registeredExperiences(main, section));
+    }
+
+    /** 경험 적합도는 사기업 경험 면접에서 등록 경험이 있는 회원만 본다(#140). */
+    private List<RegisteredExperience> registeredExperiences(InterviewQuestion main, Interview section) {
+        if (section == null || main.getInterviewType() != InterviewType.EXPERIENCE
+                || main.getSession().getCompanyType() != CompanyType.PRIVATE) return List.of();
+        return experiences.findRecentByUserId(section.getUsersId(), InterviewProgressPersistence.MAX_EXPERIENCES)
+                .stream().map(InterviewProgressPersistence::registered).toList();
     }
 
     /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치(#108). 인성 판정이 가치 정합을 볼 때 쓴다. */
@@ -141,13 +156,13 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
     }
 
     @Override
-    public void complete(ThreadClaim claim, JsonNode result) {
-        complete(claim, result, NO_ANSWER, false);
+    public void complete(ThreadClaim claim, JsonNode result, JsonNode fit) {
+        complete(claim, result, fit, NO_ANSWER, false);
     }
 
     @Override
     public void skip(ThreadClaim claim, String message) {
-        complete(claim, null, message, true);
+        complete(claim, null, null, message, true);
     }
 
     @Override
@@ -165,7 +180,7 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
     }
 
     /** result가 null이면 점수 없이 message를 남긴다. */
-    private void complete(ThreadClaim claim, JsonNode result, String message, boolean missingJudgment) {
+    private void complete(ThreadClaim claim, JsonNode result, JsonNode fit, String message, boolean missingJudgment) {
         transaction.executeWithoutResult(status -> {
             if (!owns(claim)) return;
             var main = em.find(AnswerEvaluation.class, claim.mainQuestionId());
@@ -178,6 +193,7 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 ObjectNode stored = ((ObjectNode) result.deepCopy());
                 stored.remove("requestId");
                 main.recordThreadResult(result.path("rubricVersion").asString(null), json.writeValueAsString(stored));
+                if (fit != null) recordFit(main.getQuestion(), fit);
             }
             for (var question : followUps(claim.mainQuestionId())) {
                 var evaluation = em.find(AnswerEvaluation.class, question.getId());
@@ -196,6 +212,33 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 }
             }
         });
+    }
+
+    private void recordFit(InterviewQuestion question, JsonNode fit) {
+        // 판정하는 동안 경험을 지웠으면 그 ID는 비운다.
+        List<Long> sent = new ArrayList<>();
+        for (String key : new String[] {"usedExperienceId", "recommendedExperienceId"}) {
+            if (fit.path(key).isNumber()) sent.add(fit.path(key).asLong());
+        }
+        List<Long> existing = sent.isEmpty() ? List.of() : jdbc.queryForList(
+                "select id from experiences where id in (:ids)", Map.of("ids", sent), Long.class);
+        var row = em.find(AnswerExperienceFit.class, question.getId());
+        if (row == null) {
+            row = new AnswerExperienceFit(question);
+            em.persist(row);
+        }
+        row.record(existingId(fit.path("usedExperienceId"), existing), fit.path("fitLevel").asString(null),
+                existingId(fit.path("recommendedExperienceId"), existing), blankToNull(fit.path("fitComment")),
+                blankToNull(fit.path("mismatchComment")));
+    }
+
+    private static Long existingId(JsonNode value, List<Long> existing) {
+        return value.isNumber() && existing.contains(value.asLong()) ? value.asLong() : null;
+    }
+
+    private static String blankToNull(JsonNode value) {
+        String text = value.asString("");
+        return text.isBlank() ? null : text;
     }
 
     private static void complete(AnswerEvaluation evaluation, JsonNode result, boolean main) {

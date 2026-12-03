@@ -84,7 +84,7 @@ class QuestionGenerator:
         has_job_posting = bool(request.competencies) or len(readable) > len(sources)
 
         competencies = [(skill.competency_id, _skill_text(skill)) for skill in request.competencies]
-        experiences = [(item.experience_id, _experience_text(item)) for item in request.experiences]
+        experiences = [(item.experience_id, experience_text(item)) for item in request.experiences]
         # 한도를 넘는 서류는 직무역량과 등록 경험에 가까운 부분만 싣는다(#139).
         queries = [text for _, text in competencies] + [item.title for item in request.experiences]
         excerpts = await self._excerpter.excerpt(
@@ -174,7 +174,7 @@ def _skill_text(skill: JobSkill) -> str:
     return _lines([("이름", skill.name), ("설명", skill.description), ("공고 원문", skill.evidence)])
 
 
-def _experience_text(experience: RegisteredExperience) -> str:
+def experience_text(experience: RegisteredExperience) -> str:
     details = [
         pair
         for detail in experience.details

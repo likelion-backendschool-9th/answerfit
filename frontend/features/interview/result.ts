@@ -2,6 +2,18 @@ import type { CompanyType, InterviewMode, RecordType } from "./types";
 
 export type KeywordCheck = { keyword: string; said: boolean };
 
+/**
+ * 경험 면접 메인 질문의 경험 적합도(#140). 점수에는 넣지 않는다.
+ * usedTitle·level은 답변에서 등록 경험을 찾지 못했으면 null이고, comment·mismatch는 없으면 빈 문자열이다.
+ */
+export type ExperienceFit = {
+  level: "GOOD" | "FAIR" | "POOR" | null;
+  usedTitle: string | null;
+  recommendedTitle: string | null;
+  comment: string;
+  mismatch: string;
+};
+
 /** 백엔드 형식은 모두 미확정 */
 export type ResultItem = {
   id: string;
@@ -27,6 +39,8 @@ export type ResultItem = {
   tip: string;
   transcript: string;
   videoAvailable?: boolean;
+  /** 경험 면접에서 등록 경험이 있을 때만 있다 */
+  experienceFit?: ExperienceFit | null;
   /** 질문이 속한 섹션의 유형. 없으면 면접의 type이다 */
   type?: RecordType;
 };
@@ -65,6 +79,17 @@ export function rateScore(score: number | null): Rating {
   if (score >= 60) return { label: "준수", tone: "neutral" };
   return { label: "노력 필요", tone: "bad" };
 }
+
+const FIT_RATING: Record<NonNullable<ExperienceFit["level"]>, Rating> = {
+  GOOD: { label: "잘 맞음", tone: "good" },
+  FAIR: { label: "조금 맞음", tone: "neutral" },
+  POOR: { label: "덜 맞음", tone: "bad" },
+};
+export const rateFit = (level: ExperienceFit["level"]): Rating | null => (level ? FIT_RATING[level] : null);
+
+/** 보여 줄 내용이 하나도 없으면 칸을 그리지 않는다 */
+export const hasExperienceFit = (fit: ExperienceFit | null | undefined): fit is ExperienceFit =>
+  !!fit && !!(fit.usedTitle || fit.recommendedTitle || fit.comment);
 
 export const FAST_UNDER = 60;
 export const SLOW_OVER = 150;

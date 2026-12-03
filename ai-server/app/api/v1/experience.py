@@ -5,6 +5,8 @@ from fastapi import APIRouter, FastAPI, Request
 from app.api.deps import Deps
 from app.enums import CompanyType
 from app.schemas.experience import (
+    ExperienceFitRequest,
+    ExperienceFitResponse,
     ExperienceThreadRequest,
     QuestionSetRequest,
     QuestionSetResponse,
@@ -12,6 +14,7 @@ from app.schemas.experience import (
 )
 from app.schemas.threads import ThreadEvaluationResponse, TurnCheckRequest
 from app.services.experience.document_excerpts import DocumentExcerpter
+from app.services.experience.experience_fit import ExperienceFitJudge
 from app.services.experience.public import PublicThreadEvaluator, PublicTurnChecker
 from app.services.experience.question_generator import QuestionGenerator
 from app.services.experience.question_validator import QuestionLimits
@@ -46,6 +49,9 @@ def install(app: FastAPI, deps: Deps) -> None:
     app.state.thread_evaluator = ExperienceThreadEvaluator(
         deps.llm_runner, deps.rubrics, settings.thread_evaluation_timeout_s
     )
+    app.state.experience_fit_judge = ExperienceFitJudge(
+        deps.llm_runner, deps.rubrics, settings.thread_evaluation_timeout_s
+    )
     # 공기업은 질문 생성만 사기업 생성기를 같이 쓰고, 답변 점검과 판정은 공기업 프롬프트로 한다.
     app.state.public_turn_checker = PublicTurnChecker(deps.llm_runner, deps.rubrics, settings.max_stt_retries)
     app.state.public_thread_evaluator = PublicThreadEvaluator(
@@ -75,3 +81,9 @@ async def evaluate_thread(body: ExperienceThreadRequest, request: Request) -> Th
         return await public.evaluate(body)
     service: ExperienceThreadEvaluator = request.app.state.thread_evaluator
     return await service.evaluate(body)
+
+
+@router.post("/experience-fits")
+async def judge_experience_fit(body: ExperienceFitRequest, request: Request) -> ExperienceFitResponse:
+    service: ExperienceFitJudge = request.app.state.experience_fit_judge
+    return await service.judge(body)

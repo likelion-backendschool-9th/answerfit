@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
 
 import tools.jackson.databind.JsonNode;
 
@@ -14,6 +15,8 @@ public interface EvaluationClient {
 
     JsonNode scoreSection(SectionInput input) throws EvaluationFailure;
 
+    /** 경험 적합도(#140). input.experiences()가 비어 있지 않을 때만 부른다. */
+    JsonNode judgeExperienceFit(ThreadInput input) throws EvaluationFailure;
     /** turns의 마지막 턴을 CS 턴 판정으로 다시 판정한다. 앞의 턴은 같은 스레드의 이전 턴이다. */
     CsJudgment judgeCsTurn(String requestId, CompanyType companyType, Bank bank, List<Turn> turns) throws EvaluationFailure;
 
@@ -26,8 +29,10 @@ public interface EvaluationClient {
     /** CS 메인 질문의 문제은행 값 */
     record Bank(String category, String modelAnswer, List<String> keywords) {}
 
+    /** experiences는 경험 적합도에 쓰는 회원의 최근 등록 경험이다. 사기업 경험 면접이 아니면 비어 있다. */
     record ThreadInput(String requestId, InterviewType type, CompanyType companyType, long mainQuestionId,
-                       String intent, List<Turn> turns, Bank bank, boolean hasJobDescription, List<String> coreValues) {}
+                       String intent, List<Turn> turns, Bank bank, boolean hasJobDescription, List<String> coreValues,
+                       List<RegisteredExperience> experiences) {}
 
     /** threads는 저장한 스레드 판정 응답들이다. */
     record SectionInput(String requestId, InterviewType type, CompanyType companyType, String rubricVersion,

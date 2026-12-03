@@ -1,7 +1,9 @@
 package com.likelion.answerfit.evaluation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -32,6 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.likelion.answerfit.auth.adapter.out.token.JwtTokenAdapter;
 import com.likelion.answerfit.evaluation.application.port.in.AnswerEvaluationUseCase;
 import com.likelion.answerfit.evaluation.entity.AnswerEvaluation;
+import com.likelion.answerfit.evaluation.entity.AnswerExperienceFit;
 import com.likelion.answerfit.evaluation.entity.EvaluationStatus;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.Interview;
@@ -135,6 +138,66 @@ class AnswerEvaluationIntegrationTest {
         assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
         assertThat(session(ids.session()).getTotalScore()).isEqualByComparingTo("75.25");
         assertThat(sectionOf(ids.session()).getAvgAnswerSeconds()).isEqualByComparingTo("75.0");
+    }
+
+    @Test
+    void 등록_경험이_있으면_스레드_판정_뒤에_경험_적합도를_판정해_메인_질문에_저장한다() throws Exception {
+        long festival = registeredExperience("축제 예매 서비스");
+        long search = registeredExperience("캠퍼스 검색 개선");
+        REPLY.set(call -> call.path().endsWith("/section-scores") ? new Reply(200, section(80.0))
+                : call.path().endsWith("/experience-fits") ? fit(call, festival, search) : thread(call, 80.0, 82.0));
+        var ids = experience(true);
+
+        drain();
+
+        assertThat(CALLS).extracting(Call::path).containsExactly("/internal/v1/experience/thread-evaluations",
+                "/internal/v1/experience/experience-fits", "/internal/v1/section-scores");
+        JsonNode body = CALLS.get(1).body();
+        assertThat(body.path("experiences")).extracting(node -> node.path("title").asString())
+                .containsExactlyInAnyOrder("축제 예매 서비스", "캠퍼스 검색 개선");
+        assertThat(body.at("/thread/turns/1/answerText").asString()).isEqualTo("쿼리 수 테스트를 추가했습니다.");
+        var saved = fitOf(ids.main());
+        assertThat(saved.getUsedExperienceId()).isEqualTo(festival);
+        assertThat(saved.getFitLevel()).isEqualTo("FAIR");
+        assertThat(saved.getRecommendedExperienceId()).isEqualTo(search);
+        assertThat(saved.getFitComment()).isEqualTo("검색 개선 경험도 잘 맞아요.");
+        assertThat(saved.getMismatchComment()).isNull();
+        assertThat(fitOf(ids.followUp())).isNull();
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
+
+        mvc.perform(get("/api/v1/interviews/" + ids.session() + "/result")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(member, Role.USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.result.score").value(80))
+                .andExpect(jsonPath("$.data.result.sections[0].type").value("experience"))
+                .andExpect(jsonPath("$.data.result.items[0].type").value("experience"))
+                .andExpect(jsonPath("$.data.result.items[0].experienceFit.level").value("FAIR"))
+                .andExpect(jsonPath("$.data.result.items[0].experienceFit.usedTitle").value("축제 예매 서비스"))
+                .andExpect(jsonPath("$.data.result.items[0].experienceFit.recommendedTitle").value("캠퍼스 검색 개선"))
+                .andExpect(jsonPath("$.data.result.items[0].experienceFit.mismatch").value(""))
+                .andExpect(jsonPath("$.data.result.items[1].experienceFit").doesNotExist());
+    }
+
+    @Test
+    void 판정하는_동안_지운_경험은_비우고_경험_적합도_실패는_결과를_막지_않는다() {
+        long festival = registeredExperience("축제 예매 서비스");
+        REPLY.set(call -> call.path().endsWith("/section-scores") ? new Reply(200, section(80.0))
+                : call.path().endsWith("/experience-fits") ? fit(call, festival, 987_654_321L) : thread(call, 80.0, 82.0));
+        var deleted = experience(true);
+        drain();
+        var saved = fitOf(deleted.main());
+        assertThat(saved.getUsedExperienceId()).isEqualTo(festival);
+        assertThat(saved.getRecommendedExperienceId()).isNull();
+
+        CALLS.clear();
+        REPLY.set(call -> call.path().endsWith("/section-scores") ? new Reply(200, section(80.0))
+                : call.path().endsWith("/experience-fits") ? new Reply(503, "{}") : thread(call, 80.0, 82.0));
+        var failed = experience(true);
+        drain();
+        assertThat(CALLS).filteredOn(call -> call.path().endsWith("/experience-fits")).hasSize(1);
+        assertThat(fitOf(failed.main())).isNull();
+        assertThat(evaluation(failed.main()).getStatus()).isEqualTo(EvaluationStatus.DONE);
+        assertThat(session(failed.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
     }
 
     @Test
@@ -581,6 +644,10 @@ class AnswerEvaluationIntegrationTest {
         return tx.execute(s -> em.find(AnswerEvaluation.class, questionId));
     }
 
+    private AnswerExperienceFit fitOf(long questionId) {
+        return tx.execute(s -> em.find(AnswerExperienceFit.class, questionId));
+    }
+
     private InterviewSession session(long id) {
         return tx.execute(s -> em.find(InterviewSession.class, id));
     }
@@ -604,6 +671,22 @@ class AnswerEvaluationIntegrationTest {
                    "studyKeywords":["N+1"]}%s,
                  "llm":{"model":"m","promptVersion":"v1"}}
                 """.formatted(call.body().path("requestId").asString(), mainId, status, job, job, total, tip, keywords));
+    }
+
+    private long registeredExperience(String title) {
+        jdbc.update("insert into experiences (users_id, title, activity_type, created_at, updated_at)"
+                + " values (?, ?, 'PROJECT', current_timestamp, current_timestamp)", member, title);
+        return jdbc.queryForObject("select max(id) from experiences where users_id = ? and title = ?", Long.class,
+                member, title);
+    }
+
+    private static Reply fit(Call call, long used, long recommended) {
+        return new Reply(200, """
+                {"requestId":"%s","mainQuestionId":%d,"usedExperienceId":%d,"fitLevel":"FAIR",
+                 "recommendedExperienceId":%d,"fitComment":"검색 개선 경험도 잘 맞아요.","mismatchComment":"",
+                 "warnings":[],"llm":{"model":"m","promptVersion":"v1"}}
+                """.formatted(call.body().path("requestId").asString(), call.body().at("/thread/mainQuestionId").asLong(),
+                used, recommended));
     }
 
     private static String section(double total) {

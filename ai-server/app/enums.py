@@ -74,6 +74,14 @@ class ObservedLevel(StrEnum):
     NOT_OBSERVED = "not_observed"
 
 
+class FitLevel(StrEnum):
+    """답변에 쓴 경험이 질문 의도에 맞는 정도(경험 적합도). 점수에 넣지 않는다."""
+
+    GOOD = "GOOD"
+    FAIR = "FAIR"
+    POOR = "POOR"
+
+
 class AnswerBasis(StrEnum):
     ACTUAL = "ACTUAL"
     HYPOTHETICAL = "HYPOTHETICAL"

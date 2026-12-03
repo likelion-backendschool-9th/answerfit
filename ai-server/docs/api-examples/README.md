@@ -28,6 +28,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `/experience/question-sets` | [ok](experience-question-sets/ok.json) | 65초 |
 | `/experience/turn-checks` | [꼬리질문](experience-turn-checks/follow-up.json), [다음 질문](experience-turn-checks/next-main.json), [회피](experience-turn-checks/evasive.json), [STT 재요청](experience-turn-checks/retry-stt.json) | 10초 |
 | `/experience/thread-evaluations` | [정상](experience-thread-evaluations/ok.json), [회피 0점](experience-thread-evaluations/evasive.json), [평가 불가](experience-thread-evaluations/not-assessable.json) | 95초 |
+| `/experience/experience-fits` | [정상](experience-fits/ok.json) | 95초 |
 | `/cs/turn-evaluations` | [메인 답변](cs-turn-evaluations/supplement.json), [꼬리 답변](cs-turn-evaluations/follow-up-answer.json), [회피](cs-turn-evaluations/evasive.json) | 10초 |
 | `/cs/thread-feedbacks` | [정상](cs-thread-feedbacks/ok.json), [회피 0점](cs-thread-feedbacks/evasive.json) | 95초 |
 | `/personality/question-sets` | [정상](personality-question-sets/ok.json) | 5초 |

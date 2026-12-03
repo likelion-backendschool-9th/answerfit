@@ -67,7 +67,8 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private static final String EXPERIENCE_CATEGORY = "경험 면접";
     // 질문 생성 프롬프트가 길어지지 않게 최근에 등록한 경험만 보낸다.
-    private static final int MAX_EXPERIENCES = 10;
+    /** 질문 생성과 경험 적합도에 보내는 최근 등록 경험 수 */
+    public static final int MAX_EXPERIENCES = 10;
     private static final int EXPERIENCE_TEXT_BUDGET = 15_000;
 
     private final EntityManager em;
@@ -110,7 +111,7 @@ public class InterviewProgressPersistence implements InterviewStore {
         });
     }
 
-    private static RegisteredExperience registered(Experience experience) {
+    public static RegisteredExperience registered(Experience experience) {
         // 최근 10개의 메타데이터·키워드·본문·성과를 합쳐 최대 15,000자다. 원본 저장값은 바꾸지 않는다.
         var budget = new TextBudget(EXPERIENCE_TEXT_BUDGET / MAX_EXPERIENCES);
         var profile = experience.getProfile();

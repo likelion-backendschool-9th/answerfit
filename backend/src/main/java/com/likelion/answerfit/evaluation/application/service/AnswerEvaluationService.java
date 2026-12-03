@@ -18,9 +18,12 @@ import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.JsonNode;
 
 import tools.jackson.databind.node.ObjectNode;
 
+@Slf4j
 public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
 
     static final int MAX_ATTEMPTS = 3;
@@ -61,7 +64,7 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             return;
         }
         if (claim.input() == null) {
-            jobs.complete(claim, null);
+            jobs.complete(claim, null, null);
             return;
         }
         ThreadInput input;
@@ -78,13 +81,25 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
         }
         if (input == null) return;
         try {
-            jobs.complete(claim, client.evaluateThread(input));
+            JsonNode result = client.evaluateThread(input);
+            jobs.complete(claim, result, experienceFit(input, result, client));
         } catch (EvaluationFailure failure) {
             if (failure.retryable() && claim.attempt() < MAX_ATTEMPTS) {
                 jobs.retryAt(claim, clock.instant().plusSeconds(RETRY_DELAY_SECONDS * claim.attempt()));
             } else {
                 jobs.fail(claim, failure.getMessage());
             }
+        }
+    }
+
+    /** 점수에 넣지 않으므로 실패해도 다시 시도하지 않고 적합도 없이 결과를 저장한다. 판정한 스레드만 본다. */
+    private JsonNode experienceFit(ThreadInput input, JsonNode result, EvaluationClient client) {
+        if (input.experiences().isEmpty() || !"DONE".equals(result.path("status").asString(null))) return null;
+        try {
+            return client.judgeExperienceFit(input);
+        } catch (EvaluationFailure failure) {
+            log.warn("경험 적합도를 판정하지 못했어요. questionId={} reason={}", input.mainQuestionId(), failure.getMessage());
+            return null;
         }
     }
 
@@ -112,7 +127,7 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             changed = true;
         }
         return changed ? new ThreadInput(input.requestId(), input.type(), input.companyType(), input.mainQuestionId(),
-                input.intent(), turns, input.bank(), input.hasJobDescription(), input.coreValues()) : input;
+                input.intent(), turns, input.bank(), input.hasJobDescription(), input.coreValues(), input.experiences()) : input;
     }
 
     /** 기록했거나 회차를 실패로 바꿨으면 true, 일시 오류로 다음 주기에 다시 할 일이면 false */

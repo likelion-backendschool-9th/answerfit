@@ -11,7 +11,8 @@ from app.domain.schema_builder import (
     strict_object,
     strict_schema,
 )
-from app.enums import ClaimType, QuestionKind
+from app.domain.text import escape_data
+from app.enums import ClaimType, FitLevel, QuestionKind
 from app.prompts.base import RenderedPrompt
 from app.prompts.blocks import (
     EVIDENCE_RULE,
@@ -35,6 +36,9 @@ TURN_CHECK_PROMPT_VERSION = "v1"
 THREAD_EVALUATION_PROMPT_ID = "exp_thread_evaluation"
 THREAD_EVALUATION_PROMPT_VERSION = "v1"
 NO_COMPETENCY = "NONE"
+EXPERIENCE_FIT_PROMPT_ID = "exp_experience_fit"
+EXPERIENCE_FIT_PROMPT_VERSION = "v1"
+NO_EXPERIENCE = "NONE"
 _QUESTION_TAGS = ("document", "experience", "competency", "selected_question", "rejected_question")
 
 
@@ -177,4 +181,63 @@ def thread_evaluation_prompt(
         purpose="경험 면접에서 메인 질문 하나의 대화를 최종 판정합니다. 과거에 실제로 한 행동을 봅니다.",
         input_rule="서류에 우수한 경험이 적혀 있더라도 이 대화의 답변만 근거로 판정하십시오.",
         is_retry=is_retry,
+    )
+
+
+def experience_fit_prompt(
+    bundle: RubricBundle,
+    conversation: Sequence[tuple[QuestionKind, str, str]],
+    experiences: Sequence[tuple[int, str]],
+    intent: str,
+) -> RenderedPrompt:
+    """conversation은 (질문 종류, 질문, 답변), experiences는 (경험 ID, 등록 경험 원문)이다. 서류는 넣지 않는다."""
+    rules = bundle.type_rubric.rules["_experience_fit_rules"]
+    purpose = (
+        "경험 면접에서 지원자가 답변에 쓴 경험이 질문에 잘 맞았는지, 등록해 둔 다른 경험이 더 맞았는지 알려 줍니다. "
+        "점수에는 넣지 않고 다음 연습에서 경험을 고르는 데 씁니다."
+    )
+    extra = [
+        "판정 근거는 이 대화의 답변과 <experience> 원문뿐입니다. 답변에 없는 내용을 짐작하지 마십시오.",
+        "애매하면 사용 경험을 확인하지 못한 것으로 하고, 추천하지 마십시오.",
+    ]
+    system = f"""\
+{persona(bundle.profile, purpose, judging=False, extra=extra)}
+{data_rules(("answer", "experience"))}
+# 질문 의도
+{escape_data(intent)}
+
+# 필드 작성 규칙
+- used_experience_reasoning: 답변이 어느 등록 경험을 말했는지. {REASONING_RULE}
+- used_experience_id: {rules["used_experience_id"]}. 없으면 "{NO_EXPERIENCE}".
+- used_answer_quote: 그 경험임을 보여 주는 답변 문장을 **글자 그대로** 인용. 없으면 빈 문자열.
+- fit_level: {rules["fit_level"]}
+- recommended_experience_id: {rules["recommended_experience_id"]}. 없으면 "{NO_EXPERIENCE}".
+- recommended_experience_quote: 추천한 경험이 더 맞는 근거가 되는 그 <experience>의 문장을 **글자 그대로** 인용.
+  추천하지 않으면 빈 문자열.
+- fit_comment: {rules["fit_comment"]}
+- mismatch_comment: {rules["mismatch_comment"]}
+  자소서는 보지 않으므로 등록 경험과 다른 부분만 씁니다.
+  "거짓", "허위" 같은 단정 표현은 쓰지 마십시오. 다른 부분이 없으면 빈 문자열.
+- 점수·등급을 나타내는 표현은 쓰지 마십시오.
+
+{OUTPUT_RULE}"""
+    blocks = [data_block("experience", text, id=experience_id) for experience_id, text in experiences]
+    user = "\n".join([*blocks, conversation_block(conversation)])
+    return RenderedPrompt(EXPERIENCE_FIT_PROMPT_ID, EXPERIENCE_FIT_PROMPT_VERSION, system, user, bundle.version)
+
+
+def experience_fit_schema(experience_ids: Iterable[int]) -> StrictSchema:
+    ids = [*map(str, experience_ids), NO_EXPERIENCE]
+    return strict_schema(
+        EXPERIENCE_FIT_PROMPT_ID,
+        {
+            "used_experience_reasoning": STR,
+            "used_experience_id": enum(ids),
+            "used_answer_quote": STR,
+            "fit_level": enum(FitLevel),
+            "recommended_experience_id": enum(ids),
+            "recommended_experience_quote": STR,
+            "fit_comment": STR,
+            "mismatch_comment": STR,
+        },
     )

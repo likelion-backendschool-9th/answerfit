@@ -87,6 +87,34 @@ public final class HttpEvaluationClient implements EvaluationClient {
     }
 
     @Override
+    public JsonNode judgeExperienceFit(ThreadInput input) throws EvaluationFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
+                .put("companyType", input.companyType().name());
+        ObjectNode thread = body.putObject("thread").put("mainQuestionId", input.mainQuestionId())
+                .put("intent", input.intent() == null ? "" : input.intent());
+        thread.set("rubricMeta", input.turns().getFirst().meta().get("rubricMeta"));
+        ArrayNode turns = thread.putArray("turns");
+        for (var turn : input.turns()) {
+            turns.addObject().put("questionId", turn.questionId()).put("kind", turn.main() ? "MAIN" : "FOLLOW_UP")
+                    .put("text", turn.text()).put("answerText", turn.answerText())
+                    .put("precheck", turn.precheck() == null ? "VALID" : turn.precheck());
+        }
+        ArrayNode experiences = body.putArray("experiences");
+        for (var experience : input.experiences()) {
+            ObjectNode node = experiences.addObject().put("experienceId", experience.experienceId())
+                    .put("title", experience.title()).put("activityType", experience.activityType())
+                    .put("organizationName", experience.organization()).put("myPosition", experience.role());
+            ArrayNode details = node.putArray("details");
+            experience.details().forEach(detail -> {
+                ObjectNode item = details.addObject().put("content", detail.content())
+                        .put("performance", detail.performance());
+                detail.keywords().forEach(item.putArray("keyword")::add);
+            });
+        }
+        return post("/experience/experience-fits", body);
+    }
+
+    @Override
     public CsJudgment judgeCsTurn(String requestId, CompanyType companyType, Bank bank, List<Turn> turns)
             throws EvaluationFailure {
         Turn main = turns.getFirst();

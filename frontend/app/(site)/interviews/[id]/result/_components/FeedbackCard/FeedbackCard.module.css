@@ -36,6 +36,53 @@
   line-height: var(--leading-sm);
 }
 
+.fit {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-md);
+}
+
+.fitRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.fitRow dt {
+  min-width: 8.5rem;
+  color: var(--color-text-muted);
+}
+
+.fitRow dd {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.mismatch {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-md);
+}
+
+.mismatch svg {
+  flex-shrink: 0;
+  margin-top: var(--space-px-2);
+}
+
+.mismatch strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 .tipLabel {
   color: var(--color-warning);
 }

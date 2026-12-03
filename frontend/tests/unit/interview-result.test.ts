@@ -1,9 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { FeedbackCard } from "@/app/(site)/interviews/[id]/result/_components/FeedbackCard/FeedbackCard";
 import { ScoreCard } from "@/app/(site)/interviews/[id]/result/_components/ScoreCard/ScoreCard";
 import { describe, expect, it } from "vitest";
 import { analysisAt } from "@/features/interview/analysis";
-import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, itemsOf, overallScore, rateScore, scoreAverageLabel, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
+import { addDays, daysUntil, defaultTitle, duration, followUpOf, hasExperienceFit, rateFit, itemNumber, itemsOf, overallScore, rateScore, scoreAverageLabel, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
 
 const item = (id: string, score: number, gaze = 50, seconds = 100) => ({ id, score, gaze, seconds, parentId: null }) as ResultItem;
 
@@ -125,4 +126,32 @@ it("실패한 평가는 0점 대신 평가하지 못함으로 표시한다", () 
   const html = renderToStaticMarkup(createElement(ScoreCard, { item: failed }));
   expect(html).toContain("평가하지 못함");
   expect(html).not.toContain("100점 중 0점");
+});
+
+describe("경험 적합도", () => {
+  const fit = { level: "FAIR" as const, usedTitle: "축제 예매", recommendedTitle: "검색 개선", comment: "검색 개선 경험도 잘 맞아요.", mismatch: "" };
+  const card = (experienceFit: ResultItem["experienceFit"]) =>
+    renderToStaticMarkup(createElement(FeedbackCard, { item: { ...item("1", 70), comment: "", keywordChecks: [], keywords: [], tip: "", experienceFit }, related: {} }));
+
+  it("적합도 등급을 배지 문구로 바꾼다", () => {
+    expect([rateFit("GOOD")?.label, rateFit("FAIR")?.label, rateFit("POOR")?.label, rateFit(null)]).toEqual(["잘 맞음", "조금 맞음", "덜 맞음", null]);
+  });
+
+  it("답한 경험·추천 경험·코멘트를 보여 주고, 다른 부분은 있을 때만 보여 준다", () => {
+    const html = card(fit);
+    expect(html).toContain("경험 적합도");
+    expect(html).toContain("축제 예매");
+    expect(html).toContain("조금 맞음");
+    expect(html).toContain("검색 개선");
+    expect(html).not.toContain("등록한 내용과 다르게 말한 부분");
+    expect(card({ ...fit, mismatch: "기간이 달라요." })).toContain("등록한 내용과 다르게 말한 부분");
+  });
+
+  it("답변에서 경험을 찾지 못했으면 그렇게 알리고, 보여 줄 내용이 없으면 칸을 그리지 않는다", () => {
+    expect(card({ ...fit, level: null, usedTitle: null })).toContain("등록한 경험 중에서 찾지 못했어요");
+    const empty = { level: null, usedTitle: null, recommendedTitle: null, comment: "", mismatch: "" };
+    expect(hasExperienceFit(empty)).toBe(false);
+    expect(card(empty)).not.toContain("경험 적합도");
+    expect(card(undefined)).not.toContain("경험 적합도");
+  });
 });

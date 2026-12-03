@@ -1,4 +1,4 @@
-import { duration, mainItems, overallScore, rateScore, rateTime, startedLabel, summarize, timeNote, type InterviewResult } from "@/features/interview/result";
+import { duration, hasExperienceFit, mainItems, overallScore, rateScore, rateTime, startedLabel, summarize, timeNote, type InterviewResult } from "@/features/interview/result";
 import { RECORD_LABEL, recordTypeLabel } from "@/features/interview/records";
 import { MODE_LABEL } from "@/features/interview/setup";
 import styles from "./PrintReport.module.css";
@@ -53,6 +53,11 @@ export function PrintReport({ result }: { result: InterviewResult }) {
           <h3>총평</h3>
           <p>{item.comment}</p>
           {item.keywordChecks.length > 0 && <p>핵심 키워드: {item.keywordChecks.map(({ keyword, said }) => `${said ? "✓" : "✗"} ${keyword}`).join(", ")}</p>}
+          {hasExperienceFit(item.experienceFit) && (
+            <p>
+              경험 적합도: {[item.experienceFit.usedTitle && `답한 경험 ${item.experienceFit.usedTitle}`, item.experienceFit.recommendedTitle && `더 맞을 수 있는 경험 ${item.experienceFit.recommendedTitle}`, item.experienceFit.comment, item.experienceFit.mismatch && `등록한 내용과 다르게 말한 부분: ${item.experienceFit.mismatch}`].filter(Boolean).join(" · ")}
+            </p>
+          )}
           <p>심화 학습 키워드: {item.keywords.join(", ")}</p>
           <p>면접관 팁: {item.tip}</p>
           <p>
