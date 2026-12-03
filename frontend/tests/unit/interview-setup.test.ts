@@ -11,7 +11,11 @@ const check = (change: Partial<InterviewSetup>) => setupError({ ...setup, ...cha
 describe("setupError", () => {
   it("맞는 설정은 통과한다", () => expect(check({})).toBeUndefined());
   it.each([2, 9, 3.5])("질문 수 %s는 막는다", (count) => expect(check({ count })).toBeDefined());
-  it.each(["experience", "personality"] as const)("%s 면접은 서류 그룹이 필요하다", (type) => expect(check({ type, groupId: null })).toBeDefined());
+  it("경험 면접은 서류 그룹이 필요하다", () => expect(check({ groupId: null })).toBeDefined());
+  it("인성 면접은 서류 없이 볼 수 있지만, 고른 그룹은 확인한다", () => {
+    expect(check({ type: "personality", groupId: null })).toBeUndefined();
+    expect(check({ type: "personality", groupId: "bad" })).toBeDefined();
+  });
   it("스캔에 실패한 그룹은 막는다", () => expect(check({ groupId: "bad" })).toBeDefined());
   it.each(["cs", "pt"] as const)("%s 면접은 서류 그룹이 필요 없다", (type) => expect(check({ type, groupId: null })).toBeUndefined());
   it("보관 날짜를 비울 수 있다", () => expect(check({ deleteAfter: null })).toBeUndefined());
