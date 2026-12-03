@@ -2,6 +2,7 @@ package com.likelion.answerfit.interview.application.port.in;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
@@ -28,9 +29,14 @@ public interface InterviewProgressUseCase {
     byte[] sampleSpeech(long memberId, SpeechVoice voice, SpeechRate rate);
 
     /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
-    /** voice·rate는 질문을 읽는 목소리와 속도다. */
+    /** coreValues는 인성 면접에서 직접 입력한 회사 핵심가치다. 앞뒤 공백과 빈 값·중복을 뺀다. */
     record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter,
-                 SpeechVoice voice, SpeechRate rate) {}
+                 SpeechVoice voice, SpeechRate rate, List<String> coreValues) {
+        public Setup {
+            coreValues = coreValues == null ? List.of() : coreValues.stream().filter(Objects::nonNull)
+                    .map(String::strip).filter(value -> !value.isEmpty()).distinct().toList();
+        }
+    }
 
     record QuestionView(long id, String category, String text, String hint) {}
 

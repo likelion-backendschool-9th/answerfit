@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -112,7 +113,7 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 """, Long.class).setParameter("group", section.getDocumentGroupId())
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
-                turns, bank, hasJobDescription, coreValues(section));
+                turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList());
     }
 
     /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치(#108). 인성 판정이 가치 정합을 볼 때 쓴다. */

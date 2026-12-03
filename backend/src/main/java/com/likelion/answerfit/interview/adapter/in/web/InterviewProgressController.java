@@ -47,7 +47,7 @@ public class InterviewProgressController {
     /** 값은 프론트 형식(소문자)이다. */
     /** voice(male·female)와 speed(slow·normal·fast)는 비우면 남성·보통이다. */
     public record SetupRequest(String company, String mode, String type, Integer count, String groupId, LocalDate deleteAfter,
-                               String voice, String speed) {}
+                               String voice, String speed, List<String> coreValues) {}
 
     public record AnswerRequest(Integer seconds, String transcript) {}
 
@@ -69,7 +69,7 @@ public class InterviewProgressController {
         var setup = new Setup(parse(CompanyType.class, request.company()), parse(RunMode.class, request.mode()),
                 parse(InterviewType.class, request.type()), request.count() == null ? 0 : request.count(),
                 request.groupId() == null ? null : id(request.groupId()), request.deleteAfter(),
-                voice(request.voice()), rate(request.speed()));
+                voice(request.voice()), rate(request.speed()), request.coreValues());
         return ApiResponse.ok(new Created(String.valueOf(interviews.create(member(jwt), setup))));
     }
 

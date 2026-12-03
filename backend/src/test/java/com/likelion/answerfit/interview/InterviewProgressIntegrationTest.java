@@ -504,6 +504,42 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 인성_면접은_직접_입력한_핵심가치를_정리해_회차에_저장하고_질문_생성에_보낸다() throws Exception {
+        personalityBank(4);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,"
+                + "\"deleteAfter\":\"" + KEEP + "\",\"coreValues\":[\" 고객 중심 \",\"도전\",\"도전\",\"\"]}");
+
+        JsonNode plan = CALLS.getFirst().body();
+        assertThat(plan.at("/coreValues").size()).isEqualTo(2);
+        assertThat(plan.at("/coreValues/0/name").asString()).isEqualTo("고객 중심");
+        assertThat(plan.at("/coreValues/0/coreValueId").isMissingNode()).isTrue();
+        assertThat(plan.at("/coreValues/1/name").asString()).isEqualTo("도전");
+        List<String> saved = tx.execute(s -> em.find(InterviewSession.class, Long.parseLong(id)).getCoreValues());
+        assertThat(saved).containsExactly("고객 중심", "도전");
+        var generated = question(firstQuestion(id));
+        assertThat(generated.getBankQuestionId()).isNull();
+        assertThat(generated.getQuestionText()).contains("고객 중심");
+        assertThat(mainQuestions(id)).hasSize(3);
+        assertThat(mainQuestions(id).stream().skip(1).map(this::question))
+                .allSatisfy(question -> assertThat(question.getBankQuestionId()).isNotNull());
+    }
+
+    @Test
+    void 핵심가치는_인성_면접에서_5개까지_각_30자_이내만_받는다() throws Exception {
+        personalityBank(4);
+        String six = "[\"가\",\"나\",\"다\",\"라\",\"마\",\"바\"]";
+        String tooLong = "[\"" + "가".repeat(31) + "\"]";
+        for (String body : List.of(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"coreValues\":" + six + "}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"coreValues\":" + tooLong + "}",
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"coreValues\":[\"도전\"]}")) {
+            call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(body.substring(0, body.length() - 1) + ",\"deleteAfter\":\"" + KEEP + "\"}"), member)
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(CALLS).isEmpty();
+    }
+
+    @Test
     void 인성_질문은_보낸_후보만_받고_문장은_문제은행_값을_쓴다() throws Exception {
         personalityBank(4);
         String body = "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}";
@@ -549,6 +585,15 @@ class InterviewProgressIntegrationTest {
         assertThat(value.getBankQuestionId()).isNull();
         assertThat(value.getQuestionText()).contains("고객 중심");
         call(get(INTERVIEWS + "/" + id), member).andExpect(jsonPath("$.data.questions.length()").value(3));
+
+        CALLS.clear();
+        create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"personality\",\"count\":3,"
+                + "\"groupId\":\"" + group + "\",\"deleteAfter\":\"" + KEEP
+                + "\",\"coreValues\":[\"도전\",\"고객 중심\"]}");
+        JsonNode combined = CALLS.getFirst().body().path("coreValues");
+        assertThat(combined.size()).isEqualTo(2);
+        assertThat(combined.get(0).path("name").asString()).isEqualTo("도전");
+        assertThat(combined.get(1).path("name").asString()).isEqualTo("고객 중심");
 
         // 보내지 않은 가치의 질문은 받지 않는다. 그래서 개수가 모자라 실패한다.
         REPLY.set(call -> rewrite(reply(call), "\"coreValueId\":999999"));
@@ -801,10 +846,10 @@ class InterviewProgressIntegrationTest {
             int first = 0;
             if (!value.isMissingNode()) {
                 questions.append("""
-                        {"order":1,"source":"GENERATED","bankQuestionId":null,"coreValueId":%d,
+                        {"order":1,"source":"GENERATED","bankQuestionId":null,"coreValueId":%s,
                          "text":"우리 회사의 핵심가치인 '%s'를 실천한 경험을 말씀해 주세요.","hint":null,
                          "targetUnitIds":["U4"],"targetCriteriaIds":["U4-C1"],"intent":"가치 정합"}"""
-                        .formatted(value.path("coreValueId").asLong(), value.path("name").asString()));
+                        .formatted(value.path("coreValueId").isNumber() ? value.path("coreValueId").asString() : "null", value.path("name").asString()));
                 first = 1;
             }
             for (int index = first; index < call.body().path("questionCount").asInt(); index++) {
