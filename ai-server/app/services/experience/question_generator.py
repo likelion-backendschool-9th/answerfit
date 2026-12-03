@@ -87,13 +87,12 @@ class QuestionGenerator:
         experiences = [(item.experience_id, _experience_text(item)) for item in request.experiences]
         # 한도를 넘는 서류는 직무역량과 등록 경험에 가까운 부분만 싣는다(#139).
         queries = [text for _, text in competencies] + [item.title for item in request.experiences]
+        excerpts = await self._excerpter.excerpt(
+            [document.text for document in readable], queries, str(request.request_id)
+        )
         documents = [
-            (
-                document.document_id,
-                document.doc_type,
-                await self._excerpter.excerpt(document.text, queries, str(request.request_id)),
-            )
-            for document in readable
+            (document.document_id, document.doc_type, excerpt)
+            for document, excerpt in zip(readable, excerpts, strict=True)
         ]
         max_chars = self._limits.document_max_chars
         warnings = [

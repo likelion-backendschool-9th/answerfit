@@ -37,7 +37,8 @@ def install(app: FastAPI, deps: Deps) -> None:
         deps.rubrics,
         limits,
         settings.exp_question_set_timeout_s,
-        DocumentExcerpter(deps.embedding_client, settings.exp_document_max_chars),
+        # 발췌는 임베딩 시간 초과 한 번만큼만 기다린다.
+        DocumentExcerpter(deps.embedding_client, settings.exp_document_max_chars, settings.embedding_timeout_s),
     )
     app.state.turn_checker = TurnChecker(
         deps.llm_runner, deps.rubrics, settings.max_probes_per_main, settings.max_stt_retries

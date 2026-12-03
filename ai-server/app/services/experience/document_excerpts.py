@@ -3,6 +3,7 @@
 조각과 벡터는 저장하지 않고 요청마다 만든다. 이 서버는 DB에 연결하지 않는다.
 """
 
+import asyncio
 import logging
 import math
 import re
@@ -69,32 +70,53 @@ class Embedder(Protocol):
 
 
 class DocumentExcerpter:
-    def __init__(self, embedder: Embedder, limit: int) -> None:
+    """timeout_s는 발췌 단계 전체의 상한이다. 넘으면 검색 없이 고르게 골라 질문 생성 시간을 남긴다."""
+
+    def __init__(self, embedder: Embedder, limit: int, timeout_s: float) -> None:
         self._embedder = embedder
         self._limit = limit
+        self._timeout_s = timeout_s
 
-    async def excerpt(self, text: str, queries: Sequence[str], request_id: str) -> str:
-        """한도 안이면 그대로, 넘으면 고른 조각을 GAP으로 이어 돌려준다."""
-        if len(text) <= self._limit:
-            return text
-        chunks = split_chunks(text)
+    async def excerpt(self, texts: Sequence[str], queries: Sequence[str], request_id: str) -> list[str]:
+        """서류마다 한도 안이면 그대로, 넘으면 고른 조각을 GAP으로 이어 돌려준다.
+
+        긴 서류가 여럿이어도 검색어와 모든 조각을 한 번에 임베딩한다. 서류마다 차례로 부르면
+        임베딩이 느릴 때 시간 초과를 서류 수만큼 기다리게 된다.
+        """
+        long = [index for index, text in enumerate(texts) if len(text) > self._limit]
+        if not long:
+            return list(texts)
+        chunks = {index: split_chunks(texts[index]) for index in long}
         scores = await self._scores(chunks, queries, request_id) if queries else None
-        return GAP.join(chunks[index] for index in pick(chunks, scores, self._limit))
+        excerpts = list(texts)
+        for index, pieces in chunks.items():
+            picked = pick(pieces, None if scores is None else scores[index], self._limit)
+            excerpts[index] = GAP.join(pieces[position] for position in picked)
+        return excerpts
 
-    async def _scores(self, chunks: Sequence[str], queries: Sequence[str], request_id: str) -> list[float] | None:
-        texts = [*queries, *chunks]
+    async def _scores(
+        self, chunks: dict[int, list[str]], queries: Sequence[str], request_id: str
+    ) -> dict[int, list[float]] | None:
+        texts = [*queries, *(chunk for pieces in chunks.values() for chunk in pieces)]
+        batches = [texts[start : start + _BATCH] for start in range(0, len(texts), _BATCH)]
         try:
-            vectors = [
-                vector
-                for start in range(0, len(texts), _BATCH)
-                for vector in (await self._embedder.embed(texts[start : start + _BATCH])).vectors
-            ]
-        except AppError:
+            async with asyncio.timeout(self._timeout_s):
+                results = await asyncio.gather(*(self._embedder.embed(batch) for batch in batches))
+        except (AppError, TimeoutError):
             # 검색을 못 해도 질문은 만든다. 서류 전체에서 고르게 고른다.
-            logger.warning("exp_excerpt_embedding_failed requestId=%s chunks=%d", request_id, len(chunks))
+            logger.warning("exp_excerpt_embedding_failed requestId=%s chunks=%d", request_id, len(texts) - len(queries))
             return None
-        query_vectors, chunk_vectors = vectors[: len(queries)], vectors[len(queries) :]
-        return [max(_cosine(chunk, query) for query in query_vectors) for chunk in chunk_vectors]
+        vectors = [vector for result in results for vector in result.vectors]
+        query_vectors = vectors[: len(queries)]
+        scores: dict[int, list[float]] = {}
+        position = len(queries)
+        for index, pieces in chunks.items():
+            scores[index] = [
+                max(_cosine(chunk, query) for query in query_vectors)
+                for chunk in vectors[position : position + len(pieces)]
+            ]
+            position += len(pieces)
+        return scores
 
 
 def _cosine(left: Sequence[float], right: Sequence[float]) -> float:
