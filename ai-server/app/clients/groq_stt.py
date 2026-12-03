@@ -1,5 +1,6 @@
 """Groq Whisper STT 어댑터. OpenAI 호환 전사 API를 쓴다."""
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -8,7 +9,11 @@ import httpx2
 
 from app.core.errors import AppError, ErrorCode
 
+logger = logging.getLogger(__name__)
+
 _URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+# 이 응답은 잠시 뒤 다시 보내면 성공할 수 있다. 나머지 4xx는 키·녹음 문제라 다시 보내도 같다.
+_TRANSIENT = frozenset({408, 429})
 # Groq는 파일 이름의 확장자로 형식을 가린다.
 _EXTENSIONS = {
     "audio/webm": "webm",
@@ -41,6 +46,7 @@ class GroqSttClient:
 
     def require_configured(self) -> None:
         if not self._key:
+            logger.warning("groq_stt_not_configured")
             raise AppError(ErrorCode.SPEECH_NOT_CONFIGURED, "Groq API 키가 설정되지 않았다")
 
     async def transcribe(
@@ -65,13 +71,30 @@ class GroqSttClient:
                 data=data,
             )
         except httpx2.HTTPError as exc:
+            logger.warning("groq_stt_unreachable error=%s", type(exc).__name__)
             raise AppError(ErrorCode.STT_FAILED, "Groq에 연결하지 못했다") from exc
-        if response.status_code != 200:
-            raise AppError(ErrorCode.STT_FAILED, f"Groq STT 오류(HTTP {response.status_code})")
+        status = response.status_code
+        if status != 200:
+            # 원인을 찾을 수 있게 상태와 오류 종류만 남긴다. 본문 message에는 요청 내용이 섞일 수 있다.
+            logger.warning("groq_stt_error status=%d type=%s", status, _error_type(response))
+            rejected = 400 <= status < 500 and status not in _TRANSIENT
+            raise AppError(
+                ErrorCode.STT_REJECTED if rejected else ErrorCode.STT_FAILED, f"Groq STT 오류(HTTP {status})"
+            )
         try:
             return _read(response.json())
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise AppError(ErrorCode.STT_FAILED, "Groq STT 응답을 읽지 못했다") from exc
+
+
+def _error_type(response: httpx2.Response) -> str:
+    """Groq 오류 본문의 error.code나 error.type(예: invalid_request_error). 없으면 하이픈."""
+    try:
+        error = response.json().get("error")
+    except (ValueError, AttributeError):
+        return "-"
+    value = (error.get("code") or error.get("type")) if isinstance(error, dict) else None
+    return value if isinstance(value, str) and len(value) <= 64 else "-"
 
 
 def _prompt(phrase_hints: Sequence[str]) -> str:
