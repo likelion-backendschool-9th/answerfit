@@ -37,16 +37,12 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
             <ChoiceCard compact name="company" icon="building" title={COMPANY_LABEL.private} description="대기업 · 중견기업 · 스타트업" checked={setup.company === "private"} onSelect={() => set({ company: "private" })} />
           </div>
         </Section>
-      </div>
-      <div className={styles.group}>
         <Section title="진행 방식">
           <div className={styles.modes} role="radiogroup" aria-label="진행 방식">
             <ChoiceCard compact name="mode" icon="bulb" title="연습 모드" description="시간 제한 없음 · 힌트 보기 · 꼬리 질문 직접 선택" checked={setup.mode === "practice"} onSelect={() => set({ mode: "practice", sections: chooseMode(sections, "practice") })} />
             <ChoiceCard compact name="mode" icon="timer" title="실전 모드" description="답변당 1~2분 · 힌트 없음 · 꼬리 질문 자동 진행" checked={setup.mode === "real"} onSelect={() => set({ mode: "real", sections: chooseMode(sections, "real") })} />
           </div>
         </Section>
-      </div>
-      <div className={styles.group}>
         <Section
           title="면접 유형"
           description={real ? `실전 모드는 ${MAX_SECTIONS}개까지 골라 한 번에 볼 수 있어요. 누른 순서대로 진행해요(PT 제외).` : "어떤 면접을 연습할지 골라 주세요."}
@@ -67,6 +63,8 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
             ))}
           </div>
         </Section>
+      </div>
+      <div className={styles.group}>
         <Section title="질문 수" description={`${bundled ? "유형마다 " : ""}3~8개 중에서 골라 주세요. 꼬리 질문은 개수에 포함되지 않아요.`}>
           <div className={styles.countRows}>
             {sections.map(({ type, count: chosen }, index) => (
@@ -88,8 +86,6 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
             ))}
           </div>
         </Section>
-      </div>
-      <div className={styles.group}>
         <Section title="면접관 목소리" description="질문을 읽어 줄 목소리와 빠르기예요. 다음 단계에서 미리 들어 볼 수 있어요.">
           <div className={styles.voice}>
             <div className={styles.counts} role="radiogroup" aria-label="목소리">
