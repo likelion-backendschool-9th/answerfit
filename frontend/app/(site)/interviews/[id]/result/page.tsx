@@ -38,7 +38,7 @@ async function Result({ params }: Props) {
   const found = await getResult(id);
   if (!found) notFound();
   if (found.state === "inProgress") redirect(PATHS.interview(id));
-  if (found.state === "analyzing") redirect(PATHS.interviewAnalyzing(id));
+  if (found.state === "analyzing" || found.state === "failed") redirect(PATHS.interviewAnalyzing(id));
   if (found.result.items.length === 0) notFound();
   const missed = found.result.items.flatMap(({ keywordChecks }) => keywordChecks.filter(({ said }) => !said).map(({ keyword }) => keyword));
   const [likedIds, related] = await Promise.all([likedAnswerIds(), getRelatedQuestions(missed)]);

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.Bank;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.SectionInput;
@@ -110,9 +111,18 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 and d.deletedAt is null
                 """, Long.class).setParameter("group", section.getDocumentGroupId())
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
-        // shortcut: 핵심가치는 서류 분석 교체(#108) 전까지 저장된 곳이 없어 빈 목록을 보낸다.
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
-                turns, bank, hasJobDescription, List.of());
+                turns, bank, hasJobDescription, coreValues(section));
+    }
+
+    /** 서류 그룹의 직무기술서에서 뽑은 회사 핵심가치(#108). 인성 판정이 가치 정합을 볼 때 쓴다. */
+    private List<String> coreValues(Interview section) {
+        if (section == null || section.getDocumentGroupId() == null) return List.of();
+        return em.createQuery("""
+                select c.name from DocumentCompetency c where c.document.documentGroup.id = :group
+                and c.document.deletedAt is null and c.kind = :kind order by c.document.id, c.sortOrder
+                """, String.class).setParameter("group", section.getDocumentGroupId())
+                .setParameter("kind", CompetencyKind.CORE_VALUE).getResultList().stream().distinct().toList();
     }
 
     private Turn turn(InterviewQuestion question) {

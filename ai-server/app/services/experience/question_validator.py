@@ -110,22 +110,27 @@ def conflict(candidate: Candidate, chosen: Sequence[Candidate], limits: Question
     return None
 
 
-def has_required_unit(chosen: Sequence[Candidate]) -> bool:
-    return any(candidate.target_unit_ids[0] == REQUIRED_UNIT for candidate in chosen)
+def has_required_unit(chosen: Sequence[Candidate], required: str | None = REQUIRED_UNIT) -> bool:
+    """required가 None이면(공기업) 꼭 넣을 능력단위가 없다."""
+    return required is None or any(candidate.target_unit_ids[0] == required for candidate in chosen)
 
 
 def select(
-    passed: Sequence[Candidate], count: int, prior: Sequence[Candidate], limits: QuestionLimits
+    passed: Sequence[Candidate],
+    count: int,
+    prior: Sequence[Candidate],
+    limits: QuestionLimits,
+    required: str | None = REQUIRED_UNIT,
 ) -> list[Candidate]:
     """prior에 더해 count개가 되도록 새로 고른 질문을 LLM 순서로 돌려준다. 모자랄 수 있다."""
     picked = _fill(passed, count, prior, limits)
-    if has_required_unit([*prior, *picked]):
+    if has_required_unit([*prior, *picked], required):
         return picked
     # U2 후보가 먼저 고른 질문과 겹쳐 밀렸을 수 있어 U2를 먼저 놓고 다시 고른다.
     retries = [
         _fill(passed, count, prior, limits, seed)
         for seed in passed
-        if has_required_unit([seed]) and conflict(seed, prior, limits) is None
+        if has_required_unit([seed], required) and conflict(seed, prior, limits) is None
     ]
     if retries:
         return max(retries, key=len)

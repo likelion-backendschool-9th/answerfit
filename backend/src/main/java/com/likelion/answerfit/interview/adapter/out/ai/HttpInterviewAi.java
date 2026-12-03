@@ -69,7 +69,18 @@ public final class HttpInterviewAi implements InterviewAi {
         input.competencies().forEach(competency -> competencies.addObject()
                 .put("competencyId", competency.competencyId()).put("name", competency.name())
                 .put("description", competency.description()).put("evidence", competency.evidence()));
-        // shortcut: 경험 정리(experiences)는 보내지 않는다. 질문 품질을 높이려면 경험 도메인을 함께 보낸다.
+        ArrayNode experiences = body.putArray("experiences");
+        input.experiences().forEach(experience -> {
+            ObjectNode node = experiences.addObject().put("experienceId", experience.experienceId())
+                    .put("title", experience.title()).put("activityType", experience.activityType())
+                    .put("organizationName", experience.organization()).put("myPosition", experience.role());
+            ArrayNode details = node.putArray("details");
+            experience.details().forEach(detail -> {
+                ObjectNode item = details.addObject().put("content", detail.content())
+                        .put("performance", detail.performance());
+                detail.keywords().forEach(item.putArray("keyword")::add);
+            });
+        });
         JsonNode response = post(generation, "/experience/question-sets", body, "면접 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         List<GeneratedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
@@ -91,25 +102,34 @@ public final class HttpInterviewAi implements InterviewAi {
         ArrayNode candidates = body.putArray("bankCandidates");
         input.candidates().forEach(candidate -> candidates.addObject().put("bankQuestionId", candidate.bankQuestionId())
                 .put("unitId", candidate.unitId()).put("text", candidate.text()).put("hint", candidate.hint()));
-        // shortcut: 회사 핵심가치는 서류 분석 교체(#108) 뒤에 보낸다. 그 전에는 가치 질문 없이 은행 질문만 나온다.
-        body.putArray("coreValues");
+        ArrayNode coreValues = body.putArray("coreValues");
+        input.coreValues().forEach(value -> coreValues.addObject().put("coreValueId", value.id()).put("name", value.name()));
         input.excludedBankQuestionIds().forEach(body.putArray("excludedBankQuestionIds")::add);
         JsonNode response = post(turns, "/personality/question-sets", body, "인성 면접 질문을 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         // 보낸 후보만 받고 문장·힌트는 DB 값을 쓴다. AI가 고친 문장이나 모르는 ID는 저장하지 않는다.
         Map<Long, BankCandidate> sent = new HashMap<>();
         input.candidates().forEach(candidate -> sent.put(candidate.bankQuestionId(), candidate));
+        Map<Long, CoreValue> values = new HashMap<>();
+        input.coreValues().forEach(value -> values.put(value.id(), value));
         List<PlannedQuestion> questions = new ArrayList<>();
         for (JsonNode question : response.path("questions")) {
-            // 핵심가치를 보내지 않으므로 은행 질문만 온다.
-            if (!question.path("bankQuestionId").isNumber()) continue;
-            BankCandidate candidate = sent.remove(question.path("bankQuestionId").asLong());
-            if (candidate == null) continue;
             ObjectNode meta = json.createObjectNode();
             ObjectNode rubric = meta.putObject("rubricMeta");
             rubric.set("targetUnitIds", question.path("targetUnitIds"));
             rubric.set("targetCriteriaIds", question.path("targetCriteriaIds"));
-            questions.add(new PlannedQuestion(candidate.bankQuestionId(), candidate.text(), candidate.hint(),
-                    question.path("intent").asString(null), meta));
+            String intent = question.path("intent").asString(null);
+            if ("GENERATED".equals(question.path("source").asString())) {
+                // 가치 질문은 AI 서버가 정해 둔 틀에 값 이름을 넣어 만든다. 보낸 값마다 한 번만 받는다.
+                CoreValue value = question.path("coreValueId").isNumber() ? values.remove(question.path("coreValueId").asLong()) : null;
+                String text = question.path("text").asString("").strip();
+                if (value == null || text.isEmpty() || text.length() > 500 || !text.contains(value.name())) continue;
+                questions.add(new PlannedQuestion(null, text, null, intent, meta));
+                continue;
+            }
+            if (!question.path("bankQuestionId").isNumber()) continue;
+            BankCandidate candidate = sent.remove(question.path("bankQuestionId").asLong());
+            if (candidate == null) continue;
+            questions.add(new PlannedQuestion(candidate.bankQuestionId(), candidate.text(), candidate.hint(), intent, meta));
         }
         // 후보가 요청 개수 이상일 때만 부르므로, 모자라면 AI 응답이 잘못된 것이다.
         if (questions.size() < input.questionCount()) throw new AiFailure("인성 면접 질문을 고르지 못했어요.");

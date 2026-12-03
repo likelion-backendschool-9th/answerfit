@@ -25,7 +25,7 @@ public class AdminMemberReadAdapter implements AdminMemberReadPort {
     public List<MemberRow> findAllActive() {
         return jdbc.query("""
                 select u.id, u.nickname, u.email, u.password_hash, u.created_at, u.last_login_at, u.status,
-                       u.suspended_reason, u.suspended_until, u.daily_interview_limit,
+                       u.suspended_reason, u.suspended_until, u.interview_limit, u.interview_unlimited,
                        (select a.provider from user_social_accounts a where a.user_id = u.id order by a.id limit 1) as provider
                 from users u
                 where u.deleted_at is null
@@ -38,7 +38,8 @@ public class AdminMemberReadAdapter implements AdminMemberReadPort {
                     rs.getString("password_hash") != null, provider == null ? null : SocialProvider.valueOf(provider),
                     rs.getTimestamp("created_at").toInstant(), lastLogin == null ? null : lastLogin.toInstant(),
                     UserStatus.valueOf(rs.getString("status")), rs.getString("suspended_reason"),
-                    until == null ? null : until.toLocalDate(), rs.getObject("daily_interview_limit", Integer.class));
+                    until == null ? null : until.toLocalDate(), rs.getObject("interview_limit", Integer.class),
+                    rs.getBoolean("interview_unlimited"));
         });
     }
 

@@ -454,6 +454,40 @@ class AnswerEvaluationIntegrationTest {
         });
     }
 
+    @Test
+    void 인성_스레드는_서류_그룹의_핵심가치를_보낸다() {
+        var ids = tx.execute(s -> {
+            var group = com.likelion.answerfit.document.entity.DocumentGroup.builder().userId(member).name("지원 서류").build();
+            em.persist(group);
+            var jd = com.likelion.answerfit.document.entity.Document.createFromText(member, group,
+                    com.likelion.answerfit.document.entity.DocType.JOB_DESCRIPTION, "공고", "우리는 고객에서 출발합니다.");
+            em.persist(jd);
+            em.persist(com.likelion.answerfit.document.entity.DocumentCompetency.builder().document(jd).name("고객 중심")
+                    .description("고객에서 출발").evidence("고객에서 출발합니다").sortOrder(0)
+                    .kind(com.likelion.answerfit.document.entity.CompetencyKind.CORE_VALUE).build());
+            em.persist(com.likelion.answerfit.document.entity.DocumentCompetency.builder().document(jd).name("Java")
+                    .description("개발").evidence("고객").sortOrder(0).build());
+            var session = InterviewSession.builder().runMode(RunMode.PRACTICE).companyType(CompanyType.PRIVATE).build();
+            em.persist(session);
+            em.persist(Interview.builder().session(session).usersId(member).sectionOrder((short) 1)
+                    .interviewType(InterviewType.PERSONALITY).questionCount((short) 3).documentGroupId(group.getId()).build());
+            var main = InterviewQuestion.createGenerated(session, InterviewType.PERSONALITY, (short) 1,
+                    "팀원과 의견이 달랐던 경험을 말해 주세요.", "협업", null, null);
+            main.recordAnswer("근거를 모아 설득했습니다.", null, null, (short) 60, null);
+            main.recordAiMeta("VALID", "{\"rubricMeta\":{\"targetUnitIds\":[\"U1\"],\"targetCriteriaIds\":[\"U1-C1\"]}}");
+            em.persist(main);
+            session.startAnalyzing();
+            return new Ids(session.getId(), main.getId(), main.getId());
+        });
+
+        drain();
+
+        assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/personality/thread-evaluations");
+        assertThat(CALLS.getFirst().body().path("coreValues").size()).isEqualTo(1);
+        assertThat(CALLS.getFirst().body().at("/coreValues/0").asString()).isEqualTo("고객 중심");
+        assertThat(session(ids.session()).getStatus()).isEqualTo(SessionStatus.COMPLETED);
+    }
+
     private static final String JUDGMENT = "\"judgment\":{\"criteria\":[],\"keywords\":null,\"delivery\":[],"
             + "\"misconceptions\":[],\"offTopic\":false}";
 
