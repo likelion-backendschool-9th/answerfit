@@ -224,7 +224,7 @@ class InterviewSttIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"{\"code\":\"SPEECH_NOT_CONFIGURED\"}", "{\"code\":\"STT_REJECTED\"}"})
-    void Azure_설정이_없거나_Azure가_거절하면_다시_시도하게_하지_않고_글자_없이_넘어간다(String body) throws Exception {
+    void STT_키가_없거나_STT가_녹음을_거절하면_다시_시도하게_하지_않고_글자_없이_넘어간다(String body) throws Exception {
         String id = create();
         long question = firstQuestion(id);
         uploadVideo(id, question);

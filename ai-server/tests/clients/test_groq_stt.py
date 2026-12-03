@@ -61,7 +61,28 @@ async def test_drops_segments_whisper_made_up_in_silence() -> None:
         # Groq가 무음 5초에 실제로 준 값(no_speech_prob 0.70, avg_logprob -0.31)과 짧은 답 "네."의 값(0.115)
         "segments": [segment(" 네.", 0.115, -0.48), segment(" 감사합니다.", 0.7006836, -0.31, 9.5)],
     }
-    assert await transcribe(lambda _: httpx2.Response(200, json=body)) == Transcription("네.", 9.5)
+    result = await transcribe(lambda _: httpx2.Response(200, json=body))
+    assert result == Transcription("네.", 9.5)
+    assert result.dropped == 1
+
+
+async def test_keeps_quiet_real_answer_even_if_silence_is_likely() -> None:
+    """무음 확률만 높고 확신도가 괜찮은 실제 답(작게 말한 답)은 버리지 않는다."""
+    body = {
+        "segments": [segment(" 트랜잭션 격리 수준은", 0.72, -0.4), segment(" 네 단계가 있습니다.", 0.65, -0.5, 4.0)]
+    }
+    result = await transcribe(lambda _: httpx2.Response(200, json=body))
+    assert result == Transcription("트랜잭션 격리 수준은 네 단계가 있습니다.", 4.0)
+    assert result.dropped == 0
+
+
+@pytest.mark.parametrize(
+    "made_up",
+    [segment(" 시청해 주셔서 감사합니다!", 0.8, -0.3), segment(" 음 그러니까", 0.7, -1.2)],
+)
+async def test_drops_known_hallucination_or_low_confidence_silence(made_up: dict[str, Any]) -> None:
+    body = {"segments": [segment(" 네.", 0.1, -0.4), made_up]}
+    assert (await transcribe(lambda _: httpx2.Response(200, json=body))).text == "네."
 
 
 @pytest.mark.parametrize("body", [{"text": "", "duration": 0}, {"text": "  ", "segments": []}])
@@ -88,15 +109,52 @@ async def test_failures(response: httpx2.Response) -> None:
     assert "원문" not in caught.value.message
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 404, 413])
+@pytest.mark.parametrize("status", [400, 404, 413])
 async def test_rejected_is_not_retryable(status: int, caplog: pytest.LogCaptureFixture) -> None:
-    """키 오류나 읽을 수 없는 녹음은 다시 보내도 같아서 STT_REJECTED(422)로 알린다."""
+    """읽을 수 없는 녹음은 다시 보내도 같아서 STT_REJECTED(422)로 알린다."""
     body = {"error": {"message": "원문", "type": "invalid_request_error"}}
     with caplog.at_level("WARNING"), pytest.raises(AppError) as caught:
         await transcribe(lambda _: httpx2.Response(status, json=body))
     assert caught.value.code is ErrorCode.STT_REJECTED
     assert f"status={status}" in caplog.text and "type=invalid_request_error" in caplog.text
     assert "원문" not in caplog.text and "원문" not in caught.value.message
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_rejected_key_is_config_error_logged_as_error(status: int, caplog: pytest.LogCaptureFixture) -> None:
+    """키가 틀리거나 만료되면 모든 답이 비므로 녹음 거절과 나눠 설정 오류로 알리고 ERROR로 남긴다."""
+    body = {"error": {"message": "원문", "code": "invalid_api_key"}}
+    with caplog.at_level("WARNING"), pytest.raises(AppError) as caught:
+        await transcribe(lambda _: httpx2.Response(status, json=body))
+    assert caught.value.code is ErrorCode.SPEECH_NOT_CONFIGURED
+    assert [record.levelname for record in caplog.records] == ["ERROR"]
+    assert "type=invalid_api_key" in caplog.text and "원문" not in caplog.text
+
+
+async def test_prompt_rejected_retries_once_without_hints() -> None:
+    """한국어 용어가 prompt 한도를 넘어 400이 나도 힌트 없이 다시 보내 답을 살린다."""
+    sent: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.content.decode())
+        if 'name="prompt"' in sent[-1]:
+            return httpx2.Response(400, json={"error": {"type": "invalid_request_error"}})
+        return httpx2.Response(200, json={"text": "뮤텍스는 락입니다", "duration": 3})
+
+    assert (await transcribe(handler, ("뮤텍스",))).text == "뮤텍스는 락입니다"
+    assert len(sent) == 2 and 'name="prompt"' not in sent[1]
+
+
+async def test_bad_request_without_hints_is_not_resent() -> None:
+    calls: list[int] = []
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        calls.append(1)
+        return httpx2.Response(400, json={"error": {"type": "invalid_request_error"}})
+
+    with pytest.raises(AppError) as caught:
+        await transcribe(handler)
+    assert caught.value.code is ErrorCode.STT_REJECTED and len(calls) == 1
 
 
 async def test_connection_error() -> None:
