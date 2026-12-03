@@ -23,5 +23,8 @@
 
 ## 참고
 
-- 알림은 `answerfit.notification.enabled=true`일 때만 저장된다. 알림 주기는 `answerfit.ai-token.alert-delay-ms`(기본 60000), 끄려면 `answerfit.ai-token.alert-enabled=false`다.
+- 알림은 `answerfit.notification.enabled=true`일 때만 저장된다. 알림 주기는 `answerfit.ai-token.alert-delay-ms`(기본 60000), 끄려면 `answerfit.ai-token.alert-enabled=false`다. 알림을 꺼도 상태·모델 선택·사용량 폴링은 계속한다. 폴링 자체를 멈추는 `answerfit.ai-token.poll-enabled=false`는 AI를 쓰지 않는 테스트·점검에만 사용한다.
 - Anthropic 오류 형식: [Errors](https://platform.claude.com/docs/en/api/errors)(402 `billing_error`). OpenAI는 크레딧·월 한도 소진을 429와 `insufficient_quota` 코드로 알린다.
+
+- outbox 저장이나 커밋이 실패한 장애는 완료로 표시하지 않고 다음 폴링에서 다시 알린다.
+- Anthropic 429의 `error.details.error_code=enforced_spend_limit_reached`는 일시 속도 제한과 구분해 재시도하지 않고 소진 알림 대상으로 처리한다.

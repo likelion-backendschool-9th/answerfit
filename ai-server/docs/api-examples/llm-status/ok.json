@@ -8,6 +8,7 @@
   "status": 200,
   "response": {
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "usageSource": "example-ai-instance",
     "activeProvider": "openai",
     "providers": [
       {
