@@ -77,13 +77,13 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `AUDIO_FETCH_FAILED` | 502 | 녹음 파일을 받지 못함 | 주소를 다시 발급해 재시도 |
 | `STT_FAILED`, `TTS_FAILED`, `EMBEDDING_FAILED` | 502 | 외부 음성·임베딩 오류 | 재시도 |
 | `STT_REJECTED` | 422 | Groq가 STT 요청을 거절함(키 오류, 읽을 수 없는 녹음. 408·429·5xx 제외) | 재시도하지 않음. AI 서버 로그의 `groq_stt_error` 상태 확인 |
-| `SPEECH_NOT_CONFIGURED` | 503 | AI 서버에 음성 설정이 없음(STT는 `GROQ_API_KEY`, TTS는 Azure 키·리전) | 설정 확인. STT·TTS만 해당 |
+| `SPEECH_NOT_CONFIGURED` | 503 | AI 서버에 `GROQ_API_KEY`가 없음 | 설정 확인. STT만 해당 |
 | `INTERNAL_ERROR` | 500 | AI 서버의 예상하지 못한 오류 | 작업 실패 처리 후 알림 |
 
 ## 아직 맞지 않는 것
 
 - 녹음은 S3 presigned URL로 받는다. 25MB 이하이고 형식은 `audio/webm`, `video/webm`, `audio/ogg`, `audio/wav`, `audio/mpeg`, `audio/flac`이다. MP4 녹화는 400이다. 녹음 방식은 프론트와 정해야 한다.
-- TTS 제공자는 Azure로 구현했다. 이슈 #48에는 OpenAI로 적혀 있어 확정이 필요하다.
+- TTS 제공자는 키가 필요 없는 Edge 소리 내어 읽기(`edge-tts`, 비공식)다. 이슈 #48에는 OpenAI로 적혀 있다.
 
 ## 예시 다시 만들기
 

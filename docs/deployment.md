@@ -3,7 +3,7 @@
 ## 서버 준비
 
 1. 워크플로의 `DEPLOY_PATH`가 가리키는 서버 디렉터리에 `compose.prod.yaml`, `nginx/server.conf`, `backend/sql/`을 저장소와 같은 상대 경로로 배치한다. 이 설정 파일을 바꿀 때도 서버에 반영한다.
-2. `.env.prod.example`을 서버 디렉터리의 `.env`로 복사해 권한을 `600`으로 제한한다. 할당된 `TEAM_PORT`와 공개 HTTPS 주소 `SITE_URL`, DB 비밀번호 두 개, 32바이트 이상 `JWT_SECRET`, 백엔드와 AI 서버가 공유할 `INTERNAL_TOKEN`, 두 LLM 제공자 키를 채운다. 소셜 로그인, 답변 STT(`GROQ_API_KEY`), 질문 음성(Azure Speech)을 쓸 때는 해당 설정도 채운다.
+2. `.env.prod.example`을 서버 디렉터리의 `.env`로 복사해 권한을 `600`으로 제한한다. 할당된 `TEAM_PORT`와 공개 HTTPS 주소 `SITE_URL`, DB 비밀번호 두 개, 32바이트 이상 `JWT_SECRET`, 백엔드와 AI 서버가 공유할 `INTERNAL_TOKEN`, 두 LLM 제공자 키를 채운다. 소셜 로그인과 답변 STT(`GROQ_API_KEY`)를 쓸 때는 해당 설정도 채운다. 질문 음성(TTS)은 키가 필요 없다.
 3. 호스트 Nginx에서 공개 HTTPS 요청을 `127.0.0.1:${TEAM_PORT}`로 전달한다. 호스트 Nginx는 공개 `Host`와 `X-Forwarded-Proto: https`를 전달하고, 스트리밍 버퍼링과 업로드 크기 제한을 컨테이너 Nginx에 맞춘다.
 4. GHCR 이미지가 비공개라면 배포 서버의 SSH 계정으로 GHCR 읽기 인증을 설정한다. GitHub Actions의 `production` 환경에 `DEPLOY_PATH`, `DEPLOY_SSH_FINGERPRINT` 변수와 `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` 시크릿을 준비한다. 서버 준비가 끝나면 저장소 변수 `PRODUCTION_DEPLOY_ENABLED`를 `true`로 설정한다.
 

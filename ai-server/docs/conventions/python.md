@@ -11,7 +11,7 @@ Spring 쪽 규칙 문서와 같은 원칙(재사용 우선, 범위 밖 수정 �
 
 ## 1. 환경
 - Python 3.12, 의존성 관리는 `uv` (`pyproject.toml` + `uv.lock`).
-- 주요 라이브러리: FastAPI, Pydantic v2, pydantic-settings, httpx2, openai, anthropic, jinja2, pytest, pytest-asyncio. Groq STT와 Azure TTS는 SDK 없이 REST로 부르고, HTTP 모킹은 `httpx2.MockTransport`를 쓴다.
+- 주요 라이브러리: FastAPI, Pydantic v2, pydantic-settings, httpx2, openai, anthropic, jinja2, pytest, pytest-asyncio. Groq STT는 SDK 없이 REST로, Edge TTS는 `edge-tts` 패키지로 부르고, HTTP 모킹은 `httpx2.MockTransport`를 쓴다.
 - 린트·포맷: `ruff check`, `ruff format`. 타입 검사: `pyright`(basic). CI 없이도 커밋 전에 셋 다 통과시킨다.
 
 ## 2. 패키지 구조와 의존 방향
@@ -25,11 +25,11 @@ app/
 ├── domain/            # 순수 로직: 사전 검사, 근거 검증, 점수 계산, 꼬리질문 정책, 스키마 빌더
 ├── prompts/           # 프롬프트 템플릿과 Structured Outputs 스키마 생성
 ├── rubrics/           # 평가 기준 JSON 로딩·검증·레지스트리 + data/
-└── clients/           # 외부 API 어댑터 (LLM, 임베딩, Groq STT, Azure TTS, 오디오 다운로드)
+└── clients/           # 외부 API 어댑터 (LLM, 임베딩, Groq STT, Edge TTS, 오디오 다운로드)
 ```
 - 의존 방향: `api → services → (domain, prompts, rubrics, clients)`. `domain`은 표준 라이브러리만 쓴다(FastAPI·Pydantic·httpx2·SDK import 금지).
 - `api`는 `services`만 호출한다. `services`는 FastAPI를 import하지 않는다.
-- 외부 SDK(openai, anthropic, azure)는 `clients/` 밖에서 import하지 않는다.
+- 외부 SDK(openai, anthropic, edge_tts)는 `clients/` 밖에서 import하지 않는다.
 - 전역 가변 상태 금지. 평가 기준은 시작 시 한 번 읽어 불변 객체로 레지스트리에 둔다.
 
 ## 3. 코드 스타일
@@ -66,7 +66,7 @@ app/
 - `# TODO: 사유`, 알고 남긴 한계는 `# shortcut: 한계, 고칠 시점`.
 
 ## 8. 테스트
-- `tests/`는 `app/` 구조를 따른다. 단위 테스트는 네트워크를 쓰지 않는다. LLM·임베딩·Azure는 가짜 클라이언트(`tests/fakes.py`)나 `httpx2.MockTransport`로 대체한다.
+- `tests/`는 `app/` 구조를 따른다. 단위 테스트는 네트워크를 쓰지 않는다. LLM·임베딩·음성은 가짜 클라이언트(`tests/fakes.py`)나 `httpx2.MockTransport`로 대체한다.
 - `domain/`은 경계값 테스트를 반드시 둔다(점수 등급 경계, 하향 정책, 미측정 제외, 0점 규칙).
 - 평가 기준 JSON은 실제 파일로 로딩 테스트를 한다(키 누락·가중치 합·ID 중복을 시작 시 잡는지).
 - 실제 API를 부르는 스모크 테스트는 `@pytest.mark.live`로 표시하고 기본 실행에서 제외한다.

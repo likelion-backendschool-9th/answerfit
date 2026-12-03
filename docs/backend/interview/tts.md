@@ -14,9 +14,9 @@
 
 ## 정한 것
 
-- 제공자는 AI 서버에 구현된 Azure AI Speech다. 이슈 본문의 OpenAI 대신 쓴다. (#48, 2026-12-02)
-- 목소리는 남성 `ko-KR-InJoonNeural`과 여성 `ko-KR-SunHiNeural` 중에서 고른다. Azure 이름은 Spring 설정 `answerfit.interview.tts-voice`(남성), `answerfit.interview.tts-voice-female`(여성)로 바꾼다. (#48, 2026-12-02) (고침 #134: 남성 하나로 고정하던 것을 고르게 함)
-- 속도는 AI 서버가 SSML `prosody rate`로 바꾼다. 느리게 -15%, 빠르게 +15%이고 보통은 `prosody` 없이 읽는다. 차이가 들리되 질문을 알아듣기 어렵지 않은 폭으로 정했다. (#134, 2026-12-03)
+- 제공자는 AI 서버에 구현된 Azure AI Speech다. 이슈 본문의 OpenAI 대신 쓴다. (#48, 2026-12-02) (고침 2026-12-03: 유료 관리 부담 때문에 키가 필요 없는 Edge 소리 내어 읽기(`edge-tts`)로 바꿨다. Azure와 같은 신경망 음성이라 목소리 이름과 이미 저장한 음성은 그대로 쓴다. 공식 API가 아니어서 막히면 브라우저 음성으로 읽는다)
+- 목소리는 남성 `ko-KR-InJoonNeural`과 여성 `ko-KR-SunHiNeural` 중에서 고른다. 음성 이름은 Spring 설정 `answerfit.interview.tts-voice`(남성), `answerfit.interview.tts-voice-female`(여성)로 바꾼다. (#48, 2026-12-02) (고침 #134: 남성 하나로 고정하던 것을 고르게 함)
+- 속도는 AI 서버가 음성 속도(`rate`)로 바꾼다. 느리게 -15%, 빠르게 +15%이고 보통은 `prosody` 없이 읽는다. 차이가 들리되 질문을 알아듣기 어렵지 않은 폭으로 정했다. (#134, 2026-12-03)
 - 고른 목소리·속도는 면접 회차(`interview_sessions.speech_voice`, `speech_rate`)에 저장한다. 면접 중 질문과 꼬리질문이 모두 같은 값을 쓰게 하려는 것이다. 값이 없는 예전 회차는 남성·보통으로 읽는다. (#134, 2026-12-03)
 - 음성은 `question_speeches`에 목소리·속도·문장의 SHA-256을 키로 저장한다. 실패한 음성은 저장하지 않는다. (#48, 2026-12-02) (고침 #134: 속도마다 소리가 달라 따로 저장함)
 - 보통 속도는 키에 속도를 넣지 않는다. #134 전에 저장한 음성(모두 보통 속도)을 그대로 다시 쓰기 위해서다. (#134, 2026-12-03)
@@ -35,7 +35,7 @@
 
 ## 설정
 
-- AI 서버의 `AZURE_TTS_VOICES`에 `ko-KR-InJoonNeural`과 `ko-KR-SunHiNeural`이 있어야 한다. 없는 목소리는 400이 나고 브라우저 음성으로 읽는다.
+- AI 서버의 `TTS_VOICES`(기본값)에 `ko-KR-InJoonNeural`과 `ko-KR-SunHiNeural`이 있어야 한다. 키는 필요 없다. 없는 목소리는 400이 나고 브라우저 음성으로 읽는다.
 - PostgreSQL에는 `backend/sql/question-speech-postgresql.sql`과 `backend/sql/question-speech-choice-postgresql.sql`을 먼저 적용한다.
 
 ## 범위 밖

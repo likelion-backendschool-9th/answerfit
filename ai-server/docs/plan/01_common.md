@@ -8,7 +8,7 @@
 app/
 ├── main.py
 ├── core/
-│   ├── settings.py          # pydantic-settings: 키, Azure 리전, 타임아웃, 동시성, 내부 토큰
+│   ├── settings.py          # pydantic-settings: 키, 음성 목록, 타임아웃, 동시성, 내부 토큰
 │   ├── providers.py         # ★ LLM·임베딩 제공자 선택 enum 파일 (개발자가 여기서 바꿈)
 │   ├── errors.py            # ErrorCode, AppError, 예외 핸들러
 │   ├── security.py          # X-Internal-Token 검증 dependency
@@ -47,7 +47,7 @@ app/
 └── clients/
     ├── llm/{base.py, openai_client.py, anthropic_client.py, factory.py}
     ├── embedding_client.py
-    ├── azure_speech.py
+    ├── edge_speech.py
     ├── groq_stt.py
     └── audio_fetcher.py     # presigned URL 다운로드 (크기·형식 제한)
 tests/  (app 구조를 따름) + tests/fakes.py + tests/fixtures/
@@ -353,7 +353,7 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 - 회피 스레드 0점이 섹션 평균에 포함됨
 - 직무만 있고 전달력 없음 → partial=true
 
-## 11. 음성 (STT: Groq Whisper, TTS: Azure AI Speech)
+## 11. 음성 (STT: Groq Whisper, TTS: Edge 소리 내어 읽기)
 
 ### 11-1. STT — `POST /internal/v1/transcriptions`
 요청
@@ -377,7 +377,7 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 - 무음이거나 결과가 빈 문자열이면 오류가 아니라 `text: ""`로 반환한다(사전 검사가 처리).
 
 ### 11-2. TTS — `POST /internal/v1/speech-syntheses`
-요청 `{requestId, text, voice}` → 응답 `audio/mpeg` 바이너리. `voice`는 settings의 허용 목록(기획서: 1~2종) 중 하나. Spring이 S3에 캐시한다(은행 질문은 재사용).
+요청 `{requestId, text, voice}` → 응답 `audio/mpeg` 바이너리. `voice`는 settings의 허용 목록(기획서: 1~2종) 중 하나. Spring이 S3에 캐시한다(은행 질문은 재사용). (고침 2026-12-03: 유료 관리 부담으로 Azure 대신 키 없는 `edge-tts`를 쓴다. 같은 신경망 음성이고 공식 API가 아니라 막힐 수 있다. 실패하면 화면이 브라우저 음성으로 읽는다.)
 
 ## 12. 임베딩 — `POST /internal/v1/embeddings`
 요청 `{requestId, texts: [..최대 100개], purpose: "MODEL_ANSWER" | "QUESTION" | "ANSWER"}` → 응답 `{model, dimension, vectors: [[...]]}`. 저장은 Spring(pgvector). Python은 벡터를 저장하지 않는다.
@@ -397,7 +397,7 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 | LLM_QUOTA_EXCEEDED | 503 | 크레딧·사용 한도 소진. 재시도하지 않고 `/llm-status`에 장애로 남긴다(#125) | 작업 FAILED, 관리자 알림 |
 | AUDIO_FETCH_FAILED | 502 | presigned URL 다운로드 실패 | URL 재발급 후 재시도 |
 | STT_FAILED / TTS_FAILED / EMBEDDING_FAILED | 502 | 외부 음성·임베딩 오류 | 재시도 |
-| STT_REJECTED | 422 | Azure가 STT 요청을 거절함(키·리전 오류, 읽을 수 없는 녹음) | 재시도하지 않음 |
+| STT_REJECTED | 422 | Groq가 STT 요청을 거절함(키 오류, 읽을 수 없는 녹음) | 재시도하지 않음 |
 | CONFIG_INVALID | — | 시작 시 설정 오류(서버가 뜨지 않음) | — |
 
 ## 14. 보안·운영
