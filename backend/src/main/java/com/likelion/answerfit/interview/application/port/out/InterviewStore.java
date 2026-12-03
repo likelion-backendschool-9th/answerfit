@@ -48,6 +48,14 @@ public interface InterviewStore {
     /** 다른 요청이 같은 음성을 먼저 저장했으면 그대로 둔다. */
     void saveSpeech(String speechKey, String voice, byte[] audio);
 
+    /** 임베딩이 없거나 임베딩한 뒤 모범답안이 바뀐 승인 CS 질문. 최대 limit개 */
+    List<ModelAnswer> staleModelAnswers(int limit);
+
+    /** embeddings.vectors()는 answers와 순서가 같다. */
+    void saveModelAnswerEmbeddings(List<ModelAnswer> answers, InterviewAi.Embeddings embeddings);
+
+    record ModelAnswer(long questionId, String text) {}
+
     /** cutoff 전에 만든 질문 음성을 지우고 지운 개수를 돌려준다. */
     int deleteSpeechesBefore(Instant cutoff);
 
