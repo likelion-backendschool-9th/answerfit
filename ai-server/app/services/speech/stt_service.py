@@ -32,6 +32,7 @@ class SttService:
                     request.request_id, audio, content_type, request.locale, request.phrase_hints
                 )
         except TimeoutError as exc:
+            logger.warning("stt_timeout requestId=%s timeoutSec=%.0f", request.request_id, self._timeout_s)
             raise AppError(ErrorCode.STT_FAILED, "STT 시간이 초과되었다") from exc
 
     async def transcribe_audio(
@@ -46,6 +47,7 @@ class SttService:
             async with asyncio.timeout(self._timeout_s):
                 return await self._transcribe(request_id, audio, content_type, locale, phrase_hints)
         except TimeoutError as exc:
+            logger.warning("stt_timeout requestId=%s bytes=%d timeoutSec=%.0f", request_id, len(audio), self._timeout_s)
             raise AppError(ErrorCode.STT_FAILED, "STT 시간이 초과되었다") from exc
 
     def _content_type(self, value: str) -> str:

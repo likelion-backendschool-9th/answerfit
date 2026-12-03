@@ -397,6 +397,7 @@ LLM 없음. 스레드 판정 응답의 `scores`를 Spring이 모아 그대로 �
 | LLM_QUOTA_EXCEEDED | 503 | 크레딧·사용 한도 소진. 재시도하지 않고 `/llm-status`에 장애로 남긴다(#125) | 작업 FAILED, 관리자 알림 |
 | AUDIO_FETCH_FAILED | 502 | presigned URL 다운로드 실패 | URL 재발급 후 재시도 |
 | STT_FAILED / TTS_FAILED / EMBEDDING_FAILED | 502 | 외부 음성·임베딩 오류 | 재시도 |
+| STT_REJECTED | 422 | Azure가 STT 요청을 거절함(키·리전 오류, 읽을 수 없는 녹음) | 재시도하지 않음 |
 | CONFIG_INVALID | — | 시작 시 설정 오류(서버가 뜨지 않음) | — |
 
 ## 14. 보안·운영

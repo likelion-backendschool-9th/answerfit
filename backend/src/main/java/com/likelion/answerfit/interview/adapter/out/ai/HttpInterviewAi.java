@@ -20,12 +20,14 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.QuestionSpeech;
 
+import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+@Slf4j
 public final class HttpInterviewAi implements InterviewAi {
 
     // AI 서버 personality/probe_policy.py의 가정형 꼬리질문 ID
@@ -35,6 +37,8 @@ public final class HttpInterviewAi implements InterviewAi {
 
     private final String base;
     private final JsonMapper json;
+    /** AI 서버에 Azure Speech 키·리전이 없을 때의 오류 코드 */
+    private static final String NOT_CONFIGURED = "SPEECH_NOT_CONFIGURED";
     // AI 서버는 질문 생성을 60초, 턴 점검을 8초 안에 끝낸다.
     private final RestClient generation;
     private final RestClient turns;
@@ -235,11 +239,26 @@ public final class HttpInterviewAi implements InterviewAi {
             return json.readTree(response).path("text").asString("");
         } catch (RestClientResponseException failure) {
             int status = failure.getStatusCode().value();
-            throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", status == 408 || status == 429 || status >= 500);
+            String code = errorCode(failure);
+            // Azure 설정이 없으면 다시 보내도 같다. 다시 시도하게 하면 면접이 그 질문에서 멈춘다.
+            boolean retryable = (status == 408 || status == 429 || status >= 500) && !NOT_CONFIGURED.equals(code);
+            log.warn("답변 음성 STT 실패: status={}, code={}, retryable={}", status, code, retryable);
+            throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", retryable);
         } catch (RestClientException failure) {
+            log.warn("답변 음성 STT를 위해 AI 서버에 연결하지 못함: {}", failure.getClass().getSimpleName());
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", true);
         } catch (JacksonException failure) {
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요.");
+        }
+    }
+
+    /** AI 서버 오류 응답의 code. 읽지 못하면 "-" */
+    private String errorCode(RestClientResponseException failure) {
+        try {
+            String code = json.readTree(failure.getResponseBodyAsString()).path("code").asString("-");
+            return code.length() <= 64 ? code : "-";
+        } catch (JacksonException unreadable) {
+            return "-";
         }
     }
 
