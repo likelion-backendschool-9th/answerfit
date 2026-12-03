@@ -39,6 +39,7 @@ export function AdminSide({ nickname, email, count }: Props) {
           {item(PATHS.adminQuestions, "질문 관리", "message", count)}
           {item(PATHS.adminMembers, "회원 관리", "users")}
           {item(PATHS.adminAiTokens, "AI 토큰 관리", "chart")}
+          {item(PATHS.adminErrorLogs, "오류 로그", "alert")}
         </ul>
       </nav>
       <div className={styles.bottom}>

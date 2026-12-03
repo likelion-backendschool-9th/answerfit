@@ -1,6 +1,7 @@
 """오류 코드, 공통 예외, 예외 핸들러."""
 
 import json
+import logging
 from enum import StrEnum
 
 from fastapi import FastAPI, Request
@@ -8,6 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.schemas.base import ErrorResponse
+
+logger = logging.getLogger(__name__)
 
 
 class ErrorCode(StrEnum):
@@ -80,6 +83,8 @@ async def _handle_validation_error(request: Request, exc: Exception) -> JSONResp
 
 async def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """예상하지 못한 오류도 같은 형식으로 알린다. 이 시점에는 본문을 다시 읽을 수 없어 requestId가 없다."""
+    # 관리자 오류 로그에서 찾을 수 있게 남긴다. 기록은 예외 종류와 호출 위치만 남긴다(app/core/logging.py).
+    logger.error("unhandled_error path=%s type=%s", request.url.path, type(exc).__name__, exc_info=exc)
     body = ErrorResponse(code=ErrorCode.INTERNAL_ERROR, message="처리하지 못한 오류가 났다", request_id=None)
     return JSONResponse(body.model_dump(by_alias=True), status_code=ErrorCode.INTERNAL_ERROR.http_status)
 
