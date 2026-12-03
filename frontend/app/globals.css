@@ -131,6 +131,9 @@
   --space-fit-md: clamp(0.5rem, 1.8dvh, 1.25rem);
   --space-flow: 8.75rem;
   --space-closing: 11.25rem;
+  /* 페이지 본문 최대 너비와 양옆 여백. 홈·푸터와 같은 폭을 써서 PC에서 화면을 넉넉히 쓴다 */
+  --page-width: 100rem;
+  --page-gutter: var(--space-10);
 
   --font-mono: var(--font-code), ui-monospace, monospace;
   --font-sans: var(--font-noto), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -402,5 +405,11 @@ html:active-view-transition-type(result-next, result-previous)::view-transition-
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --page-gutter: var(--space-5);
   }
 }
