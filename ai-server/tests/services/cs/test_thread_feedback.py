@@ -349,8 +349,9 @@ def test_invalid_request(change: dict[str, Any]) -> None:
     assert llm.calls == 0
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_public_track_uses_private_rubric() -> None:
+    """공기업 CS 기준이 없어 사기업 기준으로 진행·평가한다."""
+    assert post(make_llm(), companyType="PUBLIC").status_code == 200
 
 
 def test_needs_internal_token() -> None:

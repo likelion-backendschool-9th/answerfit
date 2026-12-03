@@ -406,10 +406,6 @@ def test_invalid_request(change: dict[str, Any]) -> None:
     assert llm.calls == 0
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
-
-
 def test_needs_internal_token() -> None:
     assert post(make_llm(), token="wrong").status_code == 401
 

@@ -1,7 +1,5 @@
 import base64
 import io
-import json
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -9,10 +7,14 @@ from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
+from app.clients.llm.base import LLMResult
 from app.core.errors import AppError
+from app.core.providers import LLMProvider
 from app.main import create_app
 from app.services import document_sources as sources
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, make_settings
+from app.services.documents.competency_extractor import CompetencyExtractor
+from app.services.llm_runner import LLMRunner
+from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
 
 
 def pdf(text: str | None = "real PDF text", encrypted: bool = False) -> bytes:
@@ -130,18 +132,28 @@ def test_redirects_and_large_responses_fail(monkeypatch, response):
     assert len(calls) == 2
 
 
+def item(name: str, quote: str) -> dict[str, str]:
+    return {"name": name, "description": f"{name} 설명", "source_document_id": "1", "source_quote": quote}
+
+
+LLM_OUTPUT = {
+    "reasoning": "",
+    "job_skills": [item("Java", "Java 개발자"), item("Kotlin", "본문에 없는 근거")],
+    "core_values": [item("고객 중심", "고객에서 출발합니다")],
+}
+
+
 @pytest.fixture
-def client():
+def llm():
+    return FakeLLMClient([LLMResult(LLM_OUTPUT, "m", 1, 1, 1)] * 3)
+
+
+@pytest.fixture
+def client(llm):
     app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
-
-    class Runner:
-        async def run(self, task, prompt, schema, **kwargs):
-            assert "document" in json.loads(prompt.user)
-            return SimpleNamespace(
-                data={"competencies": [{"name": "Java", "description": "Java 개발", "evidence": "Java"}]}
-            )
-
-    app.state.llm_runner = Runner()
+    # 공고 역량 추출 API와 같은 추출기를 쓰므로 그 추출기의 LLM만 가짜로 바꾼다.
+    runner = LLMRunner({LLMProvider.OPENAI: llm}, TASK_MODELS, 2)
+    app.state.competency_extractor = CompetencyExtractor(runner, app.state.rubrics, 120)
     return TestClient(app)
 
 
@@ -160,15 +172,21 @@ def test_internal_auth_required(client):
     assert client.post("/internal/v1/document-analysis", json={}).status_code == 401
 
 
-def test_text_jd_competencies_and_source_evidence(client):
-    response = post(client)
+def test_text_jd_competencies_core_values_and_source_evidence(client, llm):
+    response = post(client, text="Java 개발자를 채용합니다. 우리는 고객에서 출발합니다.")
     assert response.status_code == 200
-    assert response.json()["competencies"][0]["evidence"] == "Java"
-    assert post(client, text="본문에 없는 근거").status_code == 502
+    body = response.json()
+    # 인용이 본문에 없는 역량만 빠지고 나머지는 남는다.
+    assert body["competencies"] == [{"name": "Java", "description": "Java 설명", "evidence": "Java 개발자"}]
+    assert body["coreValues"] == [
+        {"name": "고객 중심", "description": "고객 중심 설명", "evidence": "고객에서 출발합니다"}
+    ]
+    assert "<document" in llm.prompts[0][1]
 
 
-def test_non_jd_text_and_pdf_need_no_llm(client):
-    assert post(client, docType="COVER_LETTER").json()["competencies"] == []
+def test_non_jd_text_and_pdf_need_no_llm(client, llm):
+    response = post(client, docType="COVER_LETTER")
+    assert (response.json()["competencies"], response.json()["coreValues"], llm.calls) == ([], [], 0)
     response = post(client, source="FILE", pdfBase64=base64.b64encode(pdf()).decode(), docType="COVER_LETTER")
     assert response.status_code == 200
     assert response.json()["text"] == "real PDF text"

@@ -39,7 +39,8 @@ class AnthropicClient:
                 response = await self._client.messages.create(
                     model=spec.model,
                     max_tokens=spec.max_output_tokens,
-                    system=system,
+                    # 공기업 원본 프롬프트는 사용자 메시지 하나로 보내 system이 비어 있다.
+                    system=system or anthropic.omit,
                     messages=[{"role": "user", "content": user}],
                     output_config={
                         "effort": spec.effort,

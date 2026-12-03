@@ -59,8 +59,15 @@ export async function finishInterview(id: string) {
 export async function getProgress(id: string): Promise<AnalysisProgress | null> {
   await requireMember();
   if ((await getDataMode()) === "mock") return demoProgress(id);
-  const progress = await orNull(call<{ percent: number; total: number }>(`${interviewPath(id)}/analysis`));
-  return progress && analysisAt(progress.percent, progress.total);
+  const progress = await orNull(call<{ percent: number; total: number; failed?: boolean }>(`${interviewPath(id)}/analysis`));
+  return progress && analysisAt(progress.percent, progress.total, progress.failed ?? false);
+}
+
+/** 분석에 실패한 면접을 다시 분석한다. 예시 면접은 실패하지 않는다 */
+export async function retryAnalysis(id: string) {
+  await requireMember();
+  if ((await getDataMode()) === "mock") return;
+  await call(`${interviewPath(id)}/analysis/retry`, {});
 }
 
 export async function getResult(id: string): Promise<ResultState | null> {

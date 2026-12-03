@@ -218,11 +218,6 @@ def test_no_readable_source_is_422_without_llm(documents: list[dict[str, Any]]) 
     assert llm.calls == 0
 
 
-def test_public_track_is_422() -> None:
-    response = post(make_llm(), companyType="PUBLIC")
-    assert (response.status_code, response.json()["code"]) == (422, "TRACK_NOT_SUPPORTED")
-
-
 @pytest.mark.parametrize(
     "change",
     [

@@ -36,7 +36,10 @@ class OpenAIClient:
             async with asyncio.timeout(spec.timeout_s):
                 response = await self._client.chat.completions.create(
                     model=spec.model,
-                    messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                    messages=[
+                        *([{"role": "system", "content": system}] if system else []),
+                        {"role": "user", "content": user},
+                    ],
                     response_format={
                         "type": "json_schema",
                         "json_schema": {

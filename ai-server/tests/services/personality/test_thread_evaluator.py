@@ -203,8 +203,9 @@ def test_scores_can_be_sent_to_section_scores() -> None:
     assert ok(section)["sectionTotal"] == body["scores"]["totalScore"]
 
 
-def test_public_track_is_422() -> None:
-    assert post(make_llm(), companyType="PUBLIC").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_public_track_uses_private_rubric() -> None:
+    """공기업 인성 기준이 없어 사기업 기준으로 진행·평가한다."""
+    assert post(make_llm(make_data({"U1-C1": judged("full")})), companyType="PUBLIC").status_code == 200
 
 
 def test_needs_internal_token() -> None:

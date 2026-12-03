@@ -43,11 +43,11 @@ def body(provider: LLMProvider, text: str = ANSWER, stop: str | None = None) -> 
     }
 
 
-async def call(provider: LLMProvider, handler: Handler, timeout_s: float = 5):
+async def call(provider: LLMProvider, handler: Handler, timeout_s: float = 5, system: str = "시스템"):
     client = CLIENTS[provider]("key", httpx2.AsyncClient(transport=httpx2.MockTransport(handler)))
     spec = ModelSpec(provider, "requested-model", "low", 800, timeout_s)
     try:
-        return await client.generate_json(spec=spec, system="시스템", user="사용자", schema=SCHEMA)
+        return await client.generate_json(spec=spec, system=system, user="사용자", schema=SCHEMA)
     finally:
         await client.aclose()
 
@@ -85,6 +85,20 @@ async def test_sends_schema_and_effort(provider: LLMProvider) -> None:
     assert sent[0]["response_format"] == {"type": "json_schema", "json_schema": SCHEMA}
     assert sent[0]["messages"][0] == {"role": "system", "content": "시스템"}
     assert sent[0]["reasoning_effort"] == "low"
+
+
+@both_providers
+async def test_empty_system_is_not_sent(provider: LLMProvider) -> None:
+    """공기업 원본 프롬프트는 사용자 메시지 하나로 보낸다."""
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=body(provider))
+
+    await call(provider, handler, system="")
+    assert "system" not in sent[0]
+    assert sent[0]["messages"] == [{"role": "user", "content": "사용자"}]
 
 
 @pytest.mark.parametrize(
