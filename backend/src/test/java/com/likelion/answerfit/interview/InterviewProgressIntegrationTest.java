@@ -370,6 +370,29 @@ class InterviewProgressIntegrationTest {
         assertThat(CALLS).hasSize(1);
         assertThat(CALLS.getFirst().path()).isEqualTo("/internal/v1/speech-syntheses");
         assertThat(CALLS.getFirst().body().path("voice").asString()).isEqualTo("ko-KR-InJoonNeural");
+        assertThat(CALLS.getFirst().body().path("rate").asString()).isEqualTo("normal");
+    }
+
+    @Test
+    void 고른_목소리와_속도로_질문을_읽고_속도가_다르면_따로_저장한다() throws Exception {
+        jdbc.update("delete from question_speeches");
+        bank(3);
+        String fast = create(member, "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,"
+                + "\"voice\":\"female\",\"speed\":\"fast\"}");
+        long question = firstQuestion(fast);
+        call(get(INTERVIEWS + "/" + fast + "/questions/" + question + "/speech"), member).andExpect(status().isOk());
+
+        assertThat(CALLS.getFirst().body().path("voice").asString()).isEqualTo("ko-KR-SunHiNeural");
+        assertThat(CALLS.getFirst().body().path("rate").asString()).isEqualTo("fast");
+        // 같은 문장도 보통 속도로 들으면 새로 만든다.
+        call(get(INTERVIEWS + "/speech-sample?voice=female&speed=normal"), member).andExpect(status().isOk());
+        call(get(INTERVIEWS + "/speech-sample?voice=female&speed=slow"), member).andExpect(status().isOk());
+        assertThat(CALLS).hasSize(3);
+        assertThat(CALLS.get(2).body().path("rate").asString()).isEqualTo("slow");
+        call(get(INTERVIEWS + "/speech-sample?voice=robot"), member).andExpect(status().isBadRequest());
+        call(post(INTERVIEWS).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"company\":\"private\",\"mode\":\"real\",\"type\":\"cs\",\"count\":3,\"speed\":\"turbo\"}"), member)
+                .andExpect(status().isBadRequest());
     }
 
     @Test
