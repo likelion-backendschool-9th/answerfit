@@ -299,6 +299,22 @@ class InterviewProgressIntegrationTest {
     }
 
     @Test
+    void 시선_점수는_0에서_100만_받고_없으면_측정_없음으로_둔다() throws Exception {
+        bank(3);
+        String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
+        var questions = mainQuestions(id);
+
+        answer(id, questions.get(0), "{\"seconds\":30,\"gazeScore\":101}").andExpect(status().isBadRequest());
+        answer(id, questions.get(0), "{\"seconds\":30,\"gazeScore\":-1}").andExpect(status().isBadRequest());
+        assertThat(question(questions.get(0)).getAnsweredAt()).isNull();
+
+        answer(id, questions.get(0), "{\"seconds\":30,\"gazeScore\":72}").andExpect(status().isOk());
+        answer(id, questions.get(1), "{\"seconds\":30,\"gazeScore\":null}").andExpect(status().isOk());
+        assertThat(question(questions.get(0)).getGazeScore()).isEqualTo((short) 72);
+        assertThat(question(questions.get(1)).getGazeScore()).isNull();
+    }
+
+    @Test
     void 종료하면_묻지_않은_꼬리질문을_지우고_분석을_시작한다() throws Exception {
         bank(3);
         String id = create(member, "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}");
