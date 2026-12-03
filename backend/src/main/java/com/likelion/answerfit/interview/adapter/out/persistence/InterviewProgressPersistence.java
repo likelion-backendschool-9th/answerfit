@@ -309,13 +309,24 @@ public class InterviewProgressPersistence implements InterviewStore {
                 throw new CustomException(ErrorCode.FORBIDDEN);
             }
             if (question.getSession().getStatus() != SessionStatus.IN_PROGRESS) throw finished();
-            if (question.getAnsweredAt() != null || question.getVideoKey() == null) return Optional.<UnansweredVideo>empty();
+            if (question.getAnsweredAt() != null) return Optional.<UnansweredVideo>empty();
+            // 따로 녹음한 음성이 영상보다 작고 STT가 바로 읽는 형식이다.
+            String key = question.getAudioKey() != null ? question.getAudioKey() : question.getVideoKey();
+            if (key == null) return Optional.<UnansweredVideo>empty();
             var main = question.isMain() ? question : question.getMainQuestion();
             List<String> hints = main.getInterviewType() == InterviewType.CS && main.getBankQuestionId() != null
                     ? em.createQuery("select k.keyword from QuestionKeyword k where k.question.id = :id order by k.sortOrder",
                             String.class).setParameter("id", main.getBankQuestionId()).getResultList()
                     : List.of();
-            return Optional.of(new UnansweredVideo(question.getVideoKey(), hints));
+            return Optional.of(new UnansweredVideo(key, hints));
+        });
+    }
+
+    @Override
+    public void clearAudio(long questionId, String audioKey) {
+        transaction.executeWithoutResult(status -> {
+            var question = em.find(InterviewQuestion.class, questionId);
+            if (question != null) question.clearAudio(audioKey);
         });
     }
 
@@ -333,11 +344,13 @@ public class InterviewProgressPersistence implements InterviewStore {
             if (question.getAnsweredAt() != null) {
                 // 같은 답을 다시 보내면 처음 만든 꼬리질문을 돌려준다.
                 QuestionView existing = question.isMain() && !followUps.isEmpty() ? view(followUps.getFirst()) : null;
-                return new AnswerRecord(true, existing, null);
+                return new AnswerRecord(true, existing, null, null);
             }
             // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
-            question.recordAnswer(transcript, null, null, seconds, null);
-            if (transcript == null) return new AnswerRecord(false, null, null);
+            // 음성 키는 파일을 지운 뒤 clearAudio로 지운다. 먼저 지우면 삭제에 실패한 파일을 다시 찾지 못한다.
+            String audioKey = question.getAudioKey();
+            question.recordAnswer(transcript, audioKey, null, seconds, null);
+            if (transcript == null) return new AnswerRecord(false, null, null, audioKey);
             List<Turn> previous = new ArrayList<>();
             if (!question.isMain() && main.getAnswerText() != null) previous.add(turn(main));
             followUps.stream().filter(q -> q != question && q.getAnswerText() != null && q.getSeq() < question.getSeq())
@@ -345,7 +358,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             Bank bank = main.getInterviewType() == InterviewType.CS ? bank(main.getBankQuestionId()) : null;
             var input = new TurnInput(UUID.randomUUID().toString(), main.getInterviewType(), session.getCompanyType(),
                     turn(main), meta(main), bank, turn(question), previous, followUps.stream().map(this::meta).toList());
-            return new AnswerRecord(false, null, input);
+            return new AnswerRecord(false, null, input, audioKey);
         });
     }
 

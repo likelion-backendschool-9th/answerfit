@@ -121,6 +121,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
+        if (record.audioKey() != null) discardAudio(questionId, record.audioKey());
         if (record.replay()) return record.existingFollowUp();
         InterviewAi client = ai.get();
         if (record.input() == null || client == null) return null;
@@ -130,6 +131,19 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
             // 턴 점검이 실패해도 면접은 다음 질문으로 이어 간다. 평가는 사전 검사를 VALID로 보고 진행한다.
             return null;
         }
+    }
+
+    /** 지우지 못하면 키를 남긴다. 나가기나 영상 보관 만료가 영상과 같이 다시 지운다. */
+    private void discardAudio(long questionId, String key) {
+        try {
+            files.delete(key);
+        } catch (IOException failure) {
+            // 녹음 키는 로그에 남기지 않는다(stt.md 시나리오 8).
+            log.warn("글자로 바꾼 답변 음성을 지우지 못함: questionId={}, error={}", questionId,
+                    failure.getClass().getSimpleName());
+            return;
+        }
+        store.clearAudio(questionId, key);
     }
 
     /** 저장된 녹화를 글자로 바꾼다. 녹화가 없거나 바꿀 수 없는 녹화면 null, 무음이면 빈 문자열이다. */
@@ -142,7 +156,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         String mediaType;
         try {
             var blob = files.find(video.key()).orElse(null);
-            // shortcut: 25MB가 넘는 긴 녹화는 글자로 바꾸지 않는다. 음성만 따로 녹음하면 없앨 수 있다.
+            // 25MB는 STT API 한도다. 따로 녹음한 음성은 업로드할 때 이 크기로 막는다.
             if (blob == null || blob.size() > MAX_STT_BYTES) return null;
             mediaType = blob.mediaType();
             try (var stream = files.open(video.key())) {

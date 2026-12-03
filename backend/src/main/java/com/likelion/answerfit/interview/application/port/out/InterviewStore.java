@@ -51,7 +51,7 @@ public interface InterviewStore {
     /** cutoff 전에 만든 질문 음성을 지우고 지운 개수를 돌려준다. */
     int deleteSpeechesBefore(Instant cutoff);
 
-    /** 아직 답하지 않은 본인 문항에 저장된 녹화. 답했거나 녹화가 없으면 비어 있다. */
+    /** 아직 답하지 않은 본인 문항에 저장된 녹화. 따로 녹음한 음성이 있으면 그 키다. 답했거나 녹화가 없으면 비어 있다. */
     Optional<UnansweredVideo> unansweredVideo(long memberId, long sessionId, long questionId);
 
     /** sttHints는 CS 질문(꼬리질문은 메인 질문)의 문제은행 키워드다. 다른 유형이면 비어 있다. */
@@ -66,6 +66,10 @@ public interface InterviewStore {
     /** 묻지 않은 꼬리질문을 지우고 분석을 시작한다. 이미 분석 중이면 그대로 둔다. */
     void finish(long memberId, long sessionId);
 
+    /** 음성 파일을 지운 뒤 문항의 음성 키를 지운다. 키가 그사이 바뀌었으면 그대로 둔다. */
+    void clearAudio(long questionId, String audioKey);
+
     /** input이 null이면 AI를 부르지 않는다(답변 텍스트 없음, 재전송). */
-    record AnswerRecord(boolean replay, QuestionView existingFollowUp, TurnInput input) {}
+    /** audioKey는 다 쓴 글자 변환용 음성이다. 호출한 쪽이 파일을 지운 뒤 clearAudio를 부른다. */
+    record AnswerRecord(boolean replay, QuestionView existingFollowUp, TurnInput input, String audioKey) {}
 }
