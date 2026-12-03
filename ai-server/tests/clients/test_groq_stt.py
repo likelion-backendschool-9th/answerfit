@@ -57,10 +57,11 @@ async def test_hints_are_optional_and_cut_whole_within_limit() -> None:
 
 async def test_drops_segments_whisper_made_up_in_silence() -> None:
     body = {
-        "text": "답변입니다. 시청해 주셔서 감사합니다.",
-        "segments": [segment(" 답변입니다."), segment(" 시청해 주셔서 감사합니다.", 0.9, -1.5, 9.5)],
+        "text": "네. 감사합니다.",
+        # Groq가 무음 5초에 실제로 준 값(no_speech_prob 0.70, avg_logprob -0.31)과 짧은 답 "네."의 값(0.115)
+        "segments": [segment(" 네.", 0.115, -0.48), segment(" 감사합니다.", 0.7006836, -0.31, 9.5)],
     }
-    assert await transcribe(lambda _: httpx2.Response(200, json=body)) == Transcription("답변입니다.", 9.5)
+    assert await transcribe(lambda _: httpx2.Response(200, json=body)) == Transcription("네.", 9.5)
 
 
 @pytest.mark.parametrize("body", [{"text": "", "duration": 0}, {"text": "  ", "segments": []}])
