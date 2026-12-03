@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ScoreCard } from "@/app/(site)/interviews/[id]/result/_components/ScoreCard/ScoreCard";
 import { describe, expect, it } from "vitest";
 import { analysisAt } from "@/features/interview/analysis";
-import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, rateScore, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
+import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, itemsOf, overallScore, rateScore, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
 
 const item = (id: string, score: number, gaze = 50, seconds = 100) => ({ id, score, gaze, seconds, parentId: null }) as ResultItem;
 
@@ -59,6 +59,27 @@ it("제목 길이를 검사한다", () => {
   expect(titleError("")).toBeDefined();
   expect(titleError("가".repeat(40))).toBeUndefined();
   expect(titleError("가".repeat(41))).toBeDefined();
+});
+
+describe("묶은 면접 결과", () => {
+  const items = [{ ...item("e1", 70), type: "experience" }, { ...item("p1", 90), type: "personality" }, item("e2", 80)] as ResultItem[];
+  const sections = [
+    { type: "experience" as const, count: 2, score: 75 },
+    { type: "personality" as const, count: 1, score: 90 },
+  ];
+
+  it("섹션 탭은 그 유형의 질문만 보여 주고, 유형이 없는 질문은 면접의 유형으로 본다", () => {
+    expect(itemsOf({ type: "experience", items }, "experience").map(({ id }) => id)).toEqual(["e1", "e2"]);
+    expect(itemsOf({ type: "experience", items }, "personality").map(({ id }) => id)).toEqual(["p1"]);
+    expect(itemsOf({ type: "experience", items }, null)).toHaveLength(3);
+  });
+
+  it("회차 점수는 섹션 점수의 평균이고, 평가 전 섹션은 빼고 낸다", () => {
+    expect(overallScore({ sections, items })).toBe(83);
+    expect(overallScore({ sections: [sections[0], { ...sections[1], score: null }], items })).toBe(75);
+  });
+
+  it("묶지 않은 면접은 질문 점수의 평균이다", () => expect(overallScore({ sections: [sections[0]], items })).toBe(80));
 });
 
 describe("analysisAt", () => {
