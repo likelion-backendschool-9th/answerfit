@@ -105,7 +105,7 @@ class StorageIntegrationTest {
         String path = "/api/v1/interviews/"+seed.session+"/questions/"+seed.question+"/video";
         mvc.perform(multipart(HttpMethod.PUT, path).file(new MockMultipartFile("video", "answer.webm", "video/webm", webm)).with(jwt().jwt(t -> t.subject(""+owner)))).andExpect(status().isOk());
         String key = tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey());
-        videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"));
+        videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"), null);
         assertThat(tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey())).isEqualTo(key);
         assertThat(tx(() -> em.find(InterviewSession.class, seed.session).getVideoExpiresAt())).isBetween(Instant.now().plusSeconds(29*86400), Instant.now().plusSeconds(31*86400));
         mvc.perform(get(path).header("Range", "bytes=2-5").with(jwt().jwt(t -> t.subject(""+owner))))
@@ -121,11 +121,11 @@ class StorageIntegrationTest {
     }
     @Test void 만료즉시_접근을_막고_배치는_답변을_보존하며_파일을_지운다() throws Exception {
         long owner = member(); Seed seed = seed(owner, LocalDate.now().plusDays(1));
-        videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"));
+        videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"), null);
         String key = tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey());
         tx(() -> { em.find(InterviewSession.class, seed.session).changeInterviewDate(LocalDate.now().minusDays(2)); return null; });
         assertThatThrownBy(() -> videos.download(owner, seed.session, seed.question)).isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
-        assertThatThrownBy(() -> videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"))).isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
+        assertThatThrownBy(() -> videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"), null)).isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
         videos.cleanupExpired(); videos.cleanupExpired();
         assertThat(files.find(key)).isEmpty();
         assertThat(tx(() -> em.find(InterviewQuestion.class, seed.question).getAnswerText())).isEqualTo("보존할 답변");
@@ -137,7 +137,7 @@ class StorageIntegrationTest {
             stale.getTransaction().begin();
             var question = stale.find(InterviewQuestion.class, seed.question);
             assertThat(question.getVideoKey()).isNull();
-            videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"));
+            videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"), null);
             question.recordAnswer("동시에 저장한 답변", null, null, (short)45, null);
             stale.getTransaction().commit();
         }
@@ -158,7 +158,7 @@ class StorageIntegrationTest {
             assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             return new ByteArrayInputStream(webm);
         });
-        videos.upload(owner, seed.session, seed.question, videoInput);
+        videos.upload(owner, seed.session, seed.question, videoInput, null);
     }
     @Test void 서류제목은_trim후_코드포인트_200자까지_저장한다() throws Exception {
         long owner = member();
@@ -186,10 +186,10 @@ class StorageIntegrationTest {
             return new ByteArrayInputStream(webm);
         });
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
-            var first = pool.submit(() -> { videos.upload(owner, seed.session, seed.question, slow); return null; });
+            var first = pool.submit(() -> { videos.upload(owner, seed.session, seed.question, slow, null); return null; });
             try {
                 assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-                var second = pool.submit(() -> { videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm")); return null; });
+                var second = pool.submit(() -> { videos.upload(owner, seed.session, seed.question, upload(webm, "video/webm"), null); return null; });
                 second.get(5, java.util.concurrent.TimeUnit.SECONDS);
                 String winner = tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey());
                 assertThat(winner).isNotNull();
@@ -211,7 +211,7 @@ class StorageIntegrationTest {
             videos.discard(owner, seed.session);
             return new ByteArrayInputStream(webm);
         });
-        assertThatThrownBy(() -> videos.upload(owner, seed.session, seed.question, cancelling)).isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
+        assertThatThrownBy(() -> videos.upload(owner, seed.session, seed.question, cancelling, null)).isInstanceOf(com.likelion.answerfit.global.exception.CustomException.class);
         assertThat(tx(() -> em.find(InterviewQuestion.class, seed.question).getVideoKey())).isNull();
         try (var entries = Files.list(directory)) { assertThat(entries.count()).isEqualTo(before); }
     }

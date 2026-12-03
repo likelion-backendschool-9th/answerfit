@@ -9,7 +9,13 @@ from app.api.deps import Deps
 from app.clients.audio_fetcher import AudioFetcher
 from app.clients.azure_speech import AzureSpeechClient
 from app.core.errors import AppError, ErrorCode
-from app.schemas.speech import SpeechSynthesisRequest, TranscriptionRequest, TranscriptionResponse
+from app.schemas.speech import (
+    MAX_PHRASE_HINT_LENGTH,
+    MAX_PHRASE_HINTS,
+    SpeechSynthesisRequest,
+    TranscriptionRequest,
+    TranscriptionResponse,
+)
 from app.services.speech.stt_service import SttService
 from app.services.speech.tts_service import TtsService
 
@@ -37,8 +43,11 @@ async def transcribe_upload(
     request: Request,
     request_id: Annotated[UUID, Query(alias="requestId")],
     locale: Annotated[str, Query(min_length=1)],
+    phrase_hints: Annotated[list[str], Query(alias="phraseHints", max_length=MAX_PHRASE_HINTS)] = [],  # noqa: B006
 ) -> TranscriptionResponse:
-    """녹음 파일을 본문으로 받는다. 형식은 Content-Type 헤더로 알린다."""
+    """녹음 파일을 본문으로 받는다. 형식은 Content-Type 헤더로 알린다. phraseHints는 인식을 돕는 용어다."""
+    if any(not hint or len(hint) > MAX_PHRASE_HINT_LENGTH for hint in phrase_hints):
+        raise AppError(ErrorCode.INVALID_INPUT, f"phraseHints는 1~{MAX_PHRASE_HINT_LENGTH}자여야 한다")
     limit: int = request.app.state.settings.audio_max_bytes
     # 다 읽기 전에 크기로 막는다. 길이를 알리지 않는 요청은 받지 않는다.
     length = request.headers.get("content-length", "")
@@ -48,7 +57,8 @@ async def transcribe_upload(
         raise AppError(ErrorCode.INVALID_INPUT, f"녹음 파일이 {limit}바이트를 넘는다")
     audio = await request.body()
     service: SttService = request.app.state.stt_service
-    return await service.transcribe_audio(request_id, audio, request.headers.get("content-type", ""), locale, [])
+    content_type = request.headers.get("content-type", "")
+    return await service.transcribe_audio(request_id, audio, content_type, locale, phrase_hints)
 
 
 @router.post("/speech-syntheses")

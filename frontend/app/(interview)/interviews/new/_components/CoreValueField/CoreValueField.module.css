@@ -1,0 +1,61 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(100%, 30rem);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 입력란 라벨 높이만큼 내려 입력란과 나란히 둔다 */
+.add {
+  width: auto;
+  min-height: 3rem;
+  height: 3rem;
+  margin-top: calc(var(--leading-sm) + var(--space-2));
+  padding: 0 var(--space-4);
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-px-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-px-6);
+  min-height: 1.875rem;
+  padding: 0 var(--space-2h);
+  border-radius: var(--radius-xs);
+  background: var(--color-accent-soft);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-right: calc(var(--space-px-6) * -1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}

@@ -11,6 +11,10 @@ from app.schemas.speech import SpeechSynthesisRequest
 logger = logging.getLogger(__name__)
 
 
+# 느리게·빠르게는 한국어 질문이 어색하지 않은 만큼만 바꾼다.
+_RATES: dict[str, str | None] = {"slow": "-15%", "normal": None, "fast": "+15%"}
+
+
 class TtsService:
     def __init__(self, azure: AzureSpeechClient, voices: Collection[str], timeout_s: float) -> None:
         self._azure = azure
@@ -23,7 +27,7 @@ class TtsService:
             raise AppError(ErrorCode.INVALID_INPUT, "허용하지 않은 음성이다")
         try:
             async with asyncio.timeout(self._timeout_s):
-                audio = await self._azure.synthesize(request.text, request.voice)
+                audio = await self._azure.synthesize(request.text, request.voice, _RATES[request.rate])
         except TimeoutError as exc:
             raise AppError(ErrorCode.TTS_FAILED, "TTS 시간이 초과되었다") from exc
         logger.info("tts_done requestId=%s bytes=%d", request.request_id, len(audio))

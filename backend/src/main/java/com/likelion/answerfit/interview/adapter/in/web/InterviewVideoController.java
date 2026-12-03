@@ -18,10 +18,14 @@ public class InterviewVideoController {
     private final InterviewVideoUseCase videos;
     @PutMapping(path = "/questions/{questionId}/video", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Void> upload(@AuthenticationPrincipal Jwt jwt, @PathVariable long sessionId, @PathVariable long questionId,
-            @RequestPart("video") MultipartFile video) throws IOException {
-        videos.upload(Long.parseLong(jwt.getSubject()), sessionId, questionId,
-            new Upload(video.getOriginalFilename(), video.getContentType(), video.getSize(), video::getInputStream));
+            @RequestPart("video") MultipartFile video, @RequestPart(name = "audio", required = false) MultipartFile audio)
+            throws IOException {
+        // audio는 글자 변환용 WAV다. 브라우저가 따로 녹음하지 못하면 보내지 않는다.
+        videos.upload(Long.parseLong(jwt.getSubject()), sessionId, questionId, upload(video), audio == null ? null : upload(audio));
         return ApiResponse.ok();
+    }
+    private static Upload upload(MultipartFile file) {
+        return new Upload(file.getOriginalFilename(), file.getContentType(), file.getSize(), file::getInputStream);
     }
     @GetMapping("/questions/{questionId}/video")
     public ResponseEntity<Resource> download(@AuthenticationPrincipal Jwt jwt, @PathVariable long sessionId,
