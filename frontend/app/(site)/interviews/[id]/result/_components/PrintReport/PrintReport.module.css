@@ -255,7 +255,20 @@
     padding: 14pt 16pt;
     border: 0.75pt solid var(--color-border);
     border-radius: 6pt;
+  }
+
+  /* 긴 문항은 쪽을 넘어 이어지되, 작은 덩어리는 쪽 경계에서 자르지 않는다 */
+  .itemHead,
+  .itemScores,
+  .transcript,
+  .chips,
+  .tip {
     break-inside: avoid;
+  }
+
+  .itemHead,
+  .block {
+    break-after: avoid;
   }
 
   .itemHead {
