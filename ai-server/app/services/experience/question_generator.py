@@ -22,6 +22,7 @@ from app.schemas.experience import (
     QuestionSetResponse,
     RegisteredExperience,
 )
+from app.services.experience.document_excerpts import DocumentExcerpter
 from app.services.experience.question_validator import (
     REQUIRED_UNIT,
     Candidate,
@@ -39,11 +40,19 @@ logger = logging.getLogger(__name__)
 
 
 class QuestionGenerator:
-    def __init__(self, runner: LLMRunner, rubrics: RubricRegistry, limits: QuestionLimits, timeout_s: float) -> None:
+    def __init__(
+        self,
+        runner: LLMRunner,
+        rubrics: RubricRegistry,
+        limits: QuestionLimits,
+        timeout_s: float,
+        excerpter: DocumentExcerpter,
+    ) -> None:
         self._runner = runner
         self._rubrics = rubrics
         self._limits = limits
         self._timeout_s = timeout_s
+        self._excerpter = excerpter
 
     async def generate(self, request: QuestionSetRequest) -> QuestionSetResponse:
         try:
@@ -74,14 +83,21 @@ class QuestionGenerator:
             raise AppError(ErrorCode.DOCUMENT_TEXT_UNAVAILABLE, "텍스트가 있는 자기소개서나 포트폴리오가 없다")
         has_job_posting = bool(request.competencies) or len(readable) > len(sources)
 
-        # shortcut: 긴 서류 잘림, RAG(P2)에서 해결
-        max_chars = self._limits.document_max_chars
-        documents = [(document.document_id, document.doc_type, document.text[:max_chars]) for document in readable]
-        warnings = [
-            f"DOCUMENT_TRUNCATED:{document.document_id}" for document in readable if len(document.text) > max_chars
-        ]
         competencies = [(skill.competency_id, _skill_text(skill)) for skill in request.competencies]
         experiences = [(item.experience_id, experience_text(item)) for item in request.experiences]
+        # 한도를 넘는 서류는 직무역량과 등록 경험에 가까운 부분만 싣는다(#139).
+        queries = [text for _, text in competencies] + [item.title for item in request.experiences]
+        excerpts = await self._excerpter.excerpt(
+            [document.text for document in readable], queries, str(request.request_id)
+        )
+        documents = [
+            (document.document_id, document.doc_type, excerpt)
+            for document, excerpt in zip(readable, excerpts, strict=True)
+        ]
+        max_chars = self._limits.document_max_chars
+        warnings = [
+            f"DOCUMENT_EXCERPTED:{document.document_id}" for document in readable if len(document.text) > max_chars
+        ]
         schema = question_schema(bundle.task, [skill_id for skill_id, _ in competencies], sources)
         unit_criteria = {unit.unit_id: unit.criterion_ids for unit in bundle.task.job_competencies}
 

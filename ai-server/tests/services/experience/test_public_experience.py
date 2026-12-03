@@ -11,10 +11,19 @@ from app.core.providers import LLMProvider
 from app.main import create_app
 from app.prompts.public import experience as prompts
 from app.rubrics.public_experience import DEFAULT_TRACK, load_public_experience
+from app.services.experience.document_excerpts import DocumentExcerpter
 from app.services.experience.public import PublicThreadEvaluator, PublicTurnChecker
 from app.services.experience.question_generator import QuestionGenerator
 from app.services.llm_runner import LLMRunner
-from tests.fakes import EMBEDDING, INTERNAL_TOKEN, PROVIDER_MODELS, TASK_MODELS, FakeLLMClient, make_settings
+from tests.fakes import (
+    EMBEDDING,
+    INTERNAL_TOKEN,
+    PROVIDER_MODELS,
+    TASK_MODELS,
+    FakeEmbedder,
+    FakeLLMClient,
+    make_settings,
+)
 from tests.services.experience.test_question_generator import COVER_LETTER, LIMITS, QUOTE, TEXTS
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
@@ -44,7 +53,13 @@ def runner(*data: dict[str, Any]) -> tuple[LLMRunner, FakeLLMClient]:
 
 def client(llm_runner: LLMRunner) -> TestClient:
     app = create_app(make_settings(), PROVIDER_MODELS, EMBEDDING)
-    app.state.question_generator = QuestionGenerator(llm_runner, app.state.rubrics, LIMITS, 60)
+    app.state.question_generator = QuestionGenerator(
+        llm_runner,
+        app.state.rubrics,
+        LIMITS,
+        60,
+        DocumentExcerpter(FakeEmbedder(), LIMITS.document_max_chars, 5),
+    )
     app.state.public_turn_checker = PublicTurnChecker(llm_runner, app.state.rubrics, 1)
     app.state.public_thread_evaluator = PublicThreadEvaluator(llm_runner, app.state.rubrics, 60)
     return TestClient(app)
