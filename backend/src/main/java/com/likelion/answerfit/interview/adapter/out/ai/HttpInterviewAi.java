@@ -3,7 +3,9 @@ package com.likelion.answerfit.interview.adapter.out.ai;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -13,6 +15,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.entity.InterviewType;
+import com.likelion.answerfit.interview.entity.QuestionSpeech;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -21,6 +24,9 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 public final class HttpInterviewAi implements InterviewAi {
+
+    // AI 서버 personality/probe_policy.py의 가정형 꼬리질문 ID
+    private static final String SITUATIONAL_PROBE = "SITUATIONAL";
 
     private final String base;
     private final JsonMapper json;
@@ -79,6 +85,38 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
+    public List<PlannedQuestion> planPersonalityQuestions(PersonalitySetInput input) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
+                .put("companyType", input.companyType().name()).put("questionCount", input.questionCount());
+        ArrayNode candidates = body.putArray("bankCandidates");
+        input.candidates().forEach(candidate -> candidates.addObject().put("bankQuestionId", candidate.bankQuestionId())
+                .put("unitId", candidate.unitId()).put("text", candidate.text()).put("hint", candidate.hint()));
+        // shortcut: 회사 핵심가치는 서류 분석 교체(#108) 뒤에 보낸다. 그 전에는 가치 질문 없이 은행 질문만 나온다.
+        body.putArray("coreValues");
+        input.excludedBankQuestionIds().forEach(body.putArray("excludedBankQuestionIds")::add);
+        JsonNode response = post(turns, "/personality/question-sets", body, "인성 면접 질문을 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        // 보낸 후보만 받고 문장·힌트는 DB 값을 쓴다. AI가 고친 문장이나 모르는 ID는 저장하지 않는다.
+        Map<Long, BankCandidate> sent = new HashMap<>();
+        input.candidates().forEach(candidate -> sent.put(candidate.bankQuestionId(), candidate));
+        List<PlannedQuestion> questions = new ArrayList<>();
+        for (JsonNode question : response.path("questions")) {
+            // 핵심가치를 보내지 않으므로 은행 질문만 온다.
+            if (!question.path("bankQuestionId").isNumber()) continue;
+            BankCandidate candidate = sent.remove(question.path("bankQuestionId").asLong());
+            if (candidate == null) continue;
+            ObjectNode meta = json.createObjectNode();
+            ObjectNode rubric = meta.putObject("rubricMeta");
+            rubric.set("targetUnitIds", question.path("targetUnitIds"));
+            rubric.set("targetCriteriaIds", question.path("targetCriteriaIds"));
+            questions.add(new PlannedQuestion(candidate.bankQuestionId(), candidate.text(), candidate.hint(),
+                    question.path("intent").asString(null), meta));
+        }
+        // 후보가 요청 개수 이상일 때만 부르므로, 모자라면 AI 응답이 잘못된 것이다.
+        if (questions.size() < input.questionCount()) throw new AiFailure("인성 면접 질문을 고르지 못했어요.");
+        return questions.subList(0, input.questionCount());
+    }
+
+    @Override
     public TurnOutcome checkTurn(TurnInput input) throws AiFailure {
         boolean cs = input.type() == InterviewType.CS;
         ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
@@ -95,12 +133,20 @@ public final class HttpInterviewAi implements InterviewAi {
             main.set("rubricMeta", input.mainMeta().get("rubricMeta"));
             ArrayNode asked = body.putArray("askedProbeIds");
             input.followUpMetas().forEach(meta -> { if (meta.hasNonNull("probeId")) asked.add(meta.get("probeId").asString()); });
+            // 경험이 없다고 해 가정형 질문을 낸 뒤의 답은 가정형 기준으로 본다.
+            if (input.type() == InterviewType.PERSONALITY) body.put("situationalMode", input.followUpMetas().stream()
+                    .anyMatch(meta -> SITUATIONAL_PROBE.equals(meta.path("probeId").asString(null))));
         }
         turn(body.putObject("currentTurn"), input.current());
         ArrayNode previous = body.putArray("previousTurns");
         input.previous().forEach(turn -> turn(previous.addObject(), turn));
 
-        JsonNode response = post(turns, cs ? "/cs/turn-evaluations" : "/experience/turn-checks", body, "답변을 점검하지 못했어요.");
+        String path = switch (input.type()) {
+            case CS -> "/cs/turn-evaluations";
+            case PERSONALITY -> "/personality/turn-checks";
+            default -> "/experience/turn-checks";
+        };
+        JsonNode response = post(turns, path, body, "답변을 점검하지 못했어요.");
         ObjectNode currentMeta = json.createObjectNode();
         if (cs) {
             currentMeta.set("judgment", response.get("judgment"));
@@ -131,6 +177,22 @@ public final class HttpInterviewAi implements InterviewAi {
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요. 다시 시도해 주세요.", true);
         } catch (JacksonException failure) {
             throw new AiFailure("답변 음성을 글자로 바꾸지 못했어요.");
+        }
+    }
+
+    @Override
+    public byte[] synthesize(String requestId, String text, String voice) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId).put("text", text).put("voice", voice);
+        try {
+            byte[] audio = turns.post().uri(URI.create(base + "/internal/v1/speech-syntheses"))
+                    .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))
+                    .retrieve().body(byte[].class);
+            if (audio == null || audio.length == 0 || audio.length > QuestionSpeech.MAX_BYTES) {
+                throw new AiFailure("질문 음성을 만들지 못했어요.");
+            }
+            return audio;
+        } catch (RestClientException failure) {
+            throw new AiFailure("질문 음성을 만들지 못했어요.");
         }
     }
 

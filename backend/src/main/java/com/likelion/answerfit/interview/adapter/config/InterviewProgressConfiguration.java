@@ -31,7 +31,8 @@ class InterviewProgressConfiguration {
 
     @Bean
     InterviewProgressUseCase interviewProgressUseCase(InterviewStore store, ObjectProvider<InterviewAi> ai,
-            MemberUseCase members, BlobStoragePort files) {
-        return new InterviewProgressService(store, ai::getIfAvailable, members, files, Clock.systemUTC());
+            MemberUseCase members, BlobStoragePort files,
+            @Value("${answerfit.interview.tts-voice:ko-KR-InJoonNeural}") String voice) {
+        return new InterviewProgressService(store, ai::getIfAvailable, members, files, voice, Clock.systemUTC());
     }
 }

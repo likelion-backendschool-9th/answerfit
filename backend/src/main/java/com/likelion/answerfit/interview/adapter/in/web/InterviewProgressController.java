@@ -1,10 +1,14 @@
 package com.likelion.answerfit.interview.adapter.in.web;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +36,8 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/v1/interviews")
 @RequiredArgsConstructor
 public class InterviewProgressController {
+
+    private static final MediaType AUDIO_MPEG = MediaType.parseMediaType("audio/mpeg");
 
     private final InterviewProgressUseCase interviews;
 
@@ -75,6 +81,23 @@ public class InterviewProgressController {
         if (request.seconds() == null) throw new CustomException(ErrorCode.INVALID_INPUT, "답변 시간이 필요해요.");
         var followUp = interviews.answer(member(jwt), sessionId, questionId, request.seconds(), request.transcript());
         return ApiResponse.ok(new AnswerResponse(QuestionResponse.of(followUp)));
+    }
+
+    @GetMapping("/{sessionId}/questions/{questionId}/speech")
+    public ResponseEntity<byte[]> speech(@AuthenticationPrincipal Jwt jwt, @PathVariable long sessionId,
+            @PathVariable long questionId) {
+        return audio(interviews.speech(member(jwt), sessionId, questionId));
+    }
+
+    @GetMapping("/speech-sample")
+    public ResponseEntity<byte[]> sampleSpeech(@AuthenticationPrincipal Jwt jwt) {
+        return audio(interviews.sampleSpeech(member(jwt)));
+    }
+
+    private static ResponseEntity<byte[]> audio(byte[] audio) {
+        // 질문 문장은 바뀌지 않으므로 같은 면접 안에서 다시 들을 때 브라우저가 다시 받지 않게 한다.
+        return ResponseEntity.ok().contentType(AUDIO_MPEG).cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .body(audio);
     }
 
     @PostMapping("/{sessionId}/finish")

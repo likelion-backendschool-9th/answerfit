@@ -94,6 +94,11 @@ public class AdminQuestionPersistence implements AdminQuestionStore {
     }
 
     @Override
+    public void assignRubricUnit(long id, String unitId) {
+        writable(id).assignRubricUnit(unitId);
+    }
+
+    @Override
     public Snapshot delete(long id) {
         Question question = writable(id);
         question.deleteByAdmin();

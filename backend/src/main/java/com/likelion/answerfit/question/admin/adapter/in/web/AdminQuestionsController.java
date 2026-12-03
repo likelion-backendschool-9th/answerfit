@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,6 +44,7 @@ import tools.jackson.databind.JsonNode;
 @RequestMapping("/api/v1/admin")
 public class AdminQuestionsController {
 
+    private static final Set<String> RUBRIC_UNITS = Set.of("U1", "U2", "U3", "U4");
     private static final Set<String> EDIT_FIELDS = Set.of("categoryId", "content", "modelAnswer", "hint", "keywords");
     private final AdminQuestionCommands commands;
     private final AdminQuestionQueries queries;
@@ -107,6 +109,17 @@ public class AdminQuestionsController {
     @DeleteMapping("/questions/{questionId}")
     public ApiResponse<AdminQuestionCommands.Deleted> delete(Principal principal, @PathVariable("questionId") String id) {
         return ApiResponse.ok(commands.delete(requireAdmin(principal), number(id, "questionId", 1)));
+    }
+
+    /** 인성 질문의 평가 기준 능력단위. null이면 지운다(인성 면접에 출제하지 않는다). */
+    @PutMapping("/questions/{questionId}/rubric-unit")
+    public ApiResponse<AdminQuestionCommands.UnitAssigned> assignRubricUnit(Principal principal,
+            @PathVariable("questionId") String id, @RequestBody JsonNode body) {
+        var actor = requireAdmin(principal);
+        requireFields(body, "unitId");
+        String unitId = text(body.get("unitId"), "unitId");
+        if (unitId != null && !RUBRIC_UNITS.contains(unitId)) throw bad("unitId", "능력단위는 U1~U4 중에서 골라 주세요.");
+        return ApiResponse.ok(commands.assignRubricUnit(actor, number(id, "questionId", 1), unitId));
     }
 
     @PatchMapping("/questions/{questionId}/review")

@@ -77,7 +77,8 @@ export function uploadRecording(interviewId: string, questionId: string): Promis
 /** 문항 녹화가 끝나 서버에 올라갈 때까지 기다린다. 서버가 저장된 녹화로 답변을 글자로 바꾼다 */
 export async function uploadAnswerRecording(interviewId: string, questionId: string) {
   await capturing.get(key(interviewId, questionId));
-  await uploadRecording(interviewId, questionId);
+  // 일시적인 실패는 한 번 더 올린다. 녹화 없이 답을 보내면 글자 없는 답으로 남으므로 그래도 실패하면 알린다
+  await uploadRecording(interviewId, questionId).catch(() => uploadRecording(interviewId, questionId));
 }
 
 export async function uploadRecordings(interviewId: string) {

@@ -28,6 +28,17 @@ it("답변을 보내기 전에 그 문항의 녹화가 끝나 올라갈 때까�
   await uploadAnswerRecording("answer", "other");
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+it("답변 녹화는 한 번 더 올려 보고, 그래도 실패하면 알린다", async () => {
+  saveRecording("flaky", "q", new Blob(["video"], { type: "video/webm" }));
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await uploadAnswerRecording("flaky", "q");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+
+  saveRecording("down", "q", new Blob(["video"], { type: "video/webm" }));
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await expect(uploadAnswerRecording("down", "q")).rejects.toThrow("영상을 저장하지 못했어요");
+  expect(fetcher).toHaveBeenCalledTimes(4);
+});
 it("실패한 업로드는 로컬 원본을 남기고 재시도한다", async () => {
   saveRecording("retry", "q", new Blob(["video"], { type: "video/webm" }));
   fetcher.mockResolvedValueOnce(Response.json({ error: { detail: "용량 초과" } }, { status: 400 }));
