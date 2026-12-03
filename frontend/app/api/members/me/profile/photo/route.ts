@@ -1,4 +1,10 @@
 import { fileRequest } from "@/features/storage/api";
 
-/** 브라우저에는 토큰을 넘기지 않고 현재 회원의 사진만 전달한다. */
-export const GET = (request: Request) => fileRequest(request, "/api/v1/members/me/profile/photo");
+/** 버전은 캐시 검증용이며 조회 대상은 항상 현재 회원이다. */
+export function GET(request: Request) {
+  const version = new URL(request.url).searchParams.get("v");
+  const query = version ? `?v=${encodeURIComponent(version)}` : "";
+  return fileRequest(request, `/api/v1/members/me/profile/photo${query}`, false, true);
+}
+
+export const HEAD = GET;

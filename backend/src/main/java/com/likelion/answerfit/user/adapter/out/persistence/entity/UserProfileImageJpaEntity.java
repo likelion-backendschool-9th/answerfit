@@ -32,7 +32,8 @@ public class UserProfileImageJpaEntity {
         this.mediaType = mediaType;
         this.contents = contents.clone();
     }
+
     public ProfilePhoto toDomain() {
-        return new ProfilePhoto(mediaType, contents);
+        return new ProfilePhoto(ProfilePhoto.versionOf(imageKey), mediaType, contents);
     }
 }

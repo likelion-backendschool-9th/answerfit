@@ -53,7 +53,7 @@ public class ProfileService implements ProfileUseCase {
         var links = LINK_ORDER.stream()
                 .map(provider -> new LinkedLogin(provider, accountOf(linked.get(provider))))
                 .toList();
-        return new ProfileView(user.getNickname(), user.getEmail(), user.getPasswordHash() != null, links, user.getProfileImageKey());
+        return new ProfileView(user.getNickname(), user.getEmail(), user.getPasswordHash() != null, links, ProfilePhoto.versionOf(user.getProfileImageKey()));
     }
 
     @Override

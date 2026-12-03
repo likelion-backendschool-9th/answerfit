@@ -1,6 +1,7 @@
 package com.likelion.answerfit.user.adapter.in.web;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -45,12 +47,15 @@ public class ProfileController {
     }
 
     @GetMapping("/profile/photo")
-    public ResponseEntity<byte[]> photo(@AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<byte[]> photo(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String v) {
         var headers = new HttpHeaders();
         headers.setCacheControl(CacheControl.noStore().cachePrivate());
         headers.set("X-Content-Type-Options", "nosniff");
         var photo = profileUseCase.getPhoto(userId(jwt));
         if (photo.isEmpty()) return new ResponseEntity<>(headers, HttpStatus.NO_CONTENT);
+        if (photo.get().version().equals(v)) {
+            headers.setCacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate().immutable());
+        }
         headers.setContentType(MediaType.parseMediaType(photo.get().mediaType()));
         return new ResponseEntity<>(photo.get().contents(), headers, HttpStatus.OK);
     }

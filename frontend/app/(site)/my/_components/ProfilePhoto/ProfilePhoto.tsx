@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { DEFAULT_PROFILE_IMAGE } from "@/features/member/photo";
+import { DEFAULT_PROFILE_IMAGE, profilePhotoSource } from "@/features/member/photo";
 
 type Props = { src?: string | null; alt: string; size: number; className?: string };
 
@@ -10,6 +10,6 @@ type Props = { src?: string | null; alt: string; size: number; className?: strin
 export function ProfilePhoto({ src, alt, size, className }: Props) {
   const [failed, setFailed] = useState<string | null>(null);
   const wanted = src ?? DEFAULT_PROFILE_IMAGE;
-  return <Image src={failed === wanted ? DEFAULT_PROFILE_IMAGE : wanted} alt={alt} width={size} height={size}
+  return <Image src={profilePhotoSource(src, failed)} alt={alt} width={size} height={size}
     className={className} unoptimized onError={() => setFailed(wanted)} />;
 }

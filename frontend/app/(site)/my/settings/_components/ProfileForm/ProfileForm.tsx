@@ -1,9 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ProfilePhoto } from "@/app/(site)/my/_components/ProfilePhoto/ProfilePhoto";
 import { DEFAULT_PROFILE_IMAGE, profilePhotoUrl } from "@/features/member/photo";
-
-import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { TextField } from "@/components/ui/TextField/TextField";
@@ -11,7 +10,6 @@ import { updateProfileAction } from "@/features/member/actions";
 import { nicknameError, PHOTO_TYPES, photoError } from "@/features/member/validation";
 import { SettingsCard } from "../SettingsCard/SettingsCard";
 import styles from "./ProfileForm.module.css";
-
 
 type Errors = { nickname?: string; photo?: string };
 
@@ -35,11 +33,10 @@ export function ProfileForm({ nickname, email, photoVersion }: { nickname: strin
     if (photo) form.set("photo", photo);
     if (useDefault) form.set("useDefault", "true");
     startTransition(async () => {
-      const result = await updateProfileAction(form).catch(() => ({ ok: false, message: "저장하지 못했어요. 다시 시도해 주세요.", errors: undefined }));
+      const result = await updateProfileAction(form).catch(() => ({ ok: false, message: "저장하지 못했어요. 다시 시도해 주세요.", errors: undefined, preservePhotoPreview: false }));
       setErrors(result.errors ?? {});
-      if (result.ok) {
+      if (result.ok && !result.preservePhotoPreview) {
         setPhoto(null); setUseDefault(false);
-        if (file.current) file.current.value = "";
       }
       if (result.message) setMessage({ ok: result.ok, text: result.message });
     });
