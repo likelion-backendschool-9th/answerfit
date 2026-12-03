@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Main } from "@/app/_components/Main/Main";
-import { getInterview, isGazeReady } from "@/features/interview/api";
+import { getInterview } from "@/features/interview/api";
 import { requireMember } from "@/features/session/guard";
 import { InterviewRoom } from "./_components/InterviewRoom/InterviewRoom";
 
@@ -24,7 +24,7 @@ export default function InterviewPage({ params }: Props) {
 async function Room({ params }: Props) {
   const { id } = await params;
   await requireMember(`/interviews/${id}`);
-  const [interview, gazeReady] = await Promise.all([getInterview(id), isGazeReady()]);
+  const interview = await getInterview(id);
   if (!interview) notFound();
-  return <InterviewRoom key={interview.id} interview={interview} gazeReady={gazeReady} />;
+  return <InterviewRoom key={interview.id} interview={interview} />;
 }

@@ -7,6 +7,7 @@ import { CameraStage } from "@/features/interview/components/CameraStage/CameraS
 import { sampleSpeechUrl, speak } from "@/features/interview/speech";
 import type { SpeechSpeed, SpeechVoice } from "@/features/interview/types";
 import { useCamera, type CameraStatus } from "@/features/interview/useCamera";
+import { useGaze, type GazeSeen, type GazeStatus } from "@/features/interview/useGaze";
 import { useMicLevels } from "@/features/interview/useMicLevels";
 import { cn } from "@/lib/cn";
 import { Section } from "../Section/Section";
@@ -29,9 +30,9 @@ const NO_CAMERA: Record<CameraStatus, string> = {
 type Tone = "ok" | "warn" | "pending" | "bad";
 type Check = { name: string; description: string; tone: Tone };
 
-type Props = { gazeReady: boolean; voice: SpeechVoice; speed: SpeechSpeed; onReadyChange: (ready: boolean) => void };
+type Props = { voice: SpeechVoice; speed: SpeechSpeed; onReadyChange: (ready: boolean) => void };
 
-export function CheckStep({ gazeReady, voice, speed, onReadyChange }: Props) {
+export function CheckStep({ voice, speed, onReadyChange }: Props) {
   const { status, stream, cameraName, micName, retry } = useCamera();
   const levels = useMicLevels(stream, 3);
   const [heard, setHeard] = useState(false);
@@ -39,7 +40,8 @@ export function CheckStep({ gazeReady, voice, speed, onReadyChange }: Props) {
   const stopSpeaking = useRef<() => void>(undefined);
   const ready = status === "ready";
   const level = levels.length === 0 ? 0 : levels.reduce((sum, value) => sum + value, 0) / levels.length;
-  const faceReady = ready && gazeReady;
+  const gaze = useGaze(stream, ready);
+  const faceFound = ready && gaze.status === "ready" && gaze.seen !== "none";
 
   useEffect(() => {
     onReadyChange(ready);
@@ -66,10 +68,8 @@ export function CheckStep({ gazeReady, voice, speed, onReadyChange }: Props) {
       : heard
         ? { name: "마이크 입력 정상", description: micName || "마이크", tone: "ok" }
         : { name: "마이크 연결됨", description: "말해 보세요 · 아래 막대가 움직이면 정상이에요", tone: "pending" },
-    faceReady ? { name: "얼굴 인식됨", description: "정면을 바라보고 있어요", tone: "ok" } : { name: "얼굴 인식", description: "아직 준비 중인 기능이에요", tone: "pending" },
-    faceReady
-      ? { name: "시선 분석", description: "면접 내내 정면을 똑바로 바라봐 주세요", tone: "warn" }
-      : { name: "시선 분석", description: "아직 준비 중인 기능이에요", tone: "pending" },
+    faceCheck(ready, gaze.status, gaze.seen),
+    gazeCheck(gaze.status),
   ];
 
   return (
@@ -93,7 +93,7 @@ export function CheckStep({ gazeReady, voice, speed, onReadyChange }: Props) {
             <svg className={styles.guide} viewBox="0 0 210 274" aria-hidden="true">
               <ellipse cx="105" cy="137" rx="103" ry="135" />
             </svg>
-            {faceReady && (
+            {faceFound && (
               <p className={styles.face}>
                 <span className={styles.faceIcon}>
                   <Icon name="check" size={20} />
@@ -132,4 +132,20 @@ export function CheckStep({ gazeReady, voice, speed, onReadyChange }: Props) {
       </div>
     </Section>
   );
+}
+
+/** 얼굴 인식은 시작을 막지 않는다. 재지 못하면 시선 점수만 "측정 없음"이 된다 */
+function faceCheck(ready: boolean, status: GazeStatus, seen: GazeSeen): Check {
+  if (status === "failed") return { name: "얼굴 인식을 쓸 수 없어요", description: "시선 점수 없이 면접을 볼 수 있어요", tone: "warn" };
+  if (!ready || status === "loading") return { name: "얼굴 인식 준비 중", description: "잠시만 기다려 주세요", tone: "pending" };
+  if (seen === "none") return { name: "얼굴을 찾고 있어요", description: "가이드 안에 얼굴을 맞춰 주세요", tone: "pending" };
+  return seen === "front"
+    ? { name: "얼굴 인식됨", description: "정면을 바라보고 있어요", tone: "ok" }
+    : { name: "얼굴 인식됨", description: "화면 정면을 바라봐 주세요", tone: "warn" };
+}
+
+function gazeCheck(status: GazeStatus): Check {
+  if (status === "failed") return { name: "시선 분석", description: "이 브라우저에서는 시선을 재지 못해요", tone: "pending" };
+  if (status === "loading") return { name: "시선 분석", description: "준비 중이에요", tone: "pending" };
+  return { name: "시선 분석", description: "답변하는 동안 정면을 본 시간을 재요", tone: "warn" };
 }

@@ -42,11 +42,11 @@ export async function getInterview(id: string): Promise<Interview | null> {
 }
 
 /** 꼬리 질문이 필요하면 돌려준다. 음성을 올리는 방식은 미확정이라 아직 보내지 않는다 */
-export async function submitAnswer({ interviewId, questionId, seconds }: AnswerInput): Promise<Question | null> {
+export async function submitAnswer({ interviewId, questionId, seconds, gazeScore }: AnswerInput): Promise<Question | null> {
   await requireMember();
-  if ((await getDataMode()) === "mock") return analyzeDemoAnswer({ interviewId, questionId, seconds });
+  if ((await getDataMode()) === "mock") return analyzeDemoAnswer({ interviewId, questionId, seconds, gazeScore });
   const path = `${interviewPath(interviewId)}/questions/${encodeURIComponent(questionId)}/answer`;
-  return (await call<{ followUp: Question | null }>(path, { seconds })).followUp;
+  return (await call<{ followUp: Question | null }>(path, { seconds, gazeScore })).followUp;
 }
 
 export async function finishInterview(id: string) {
@@ -107,9 +107,4 @@ export async function removeGroup(id: string): Promise<boolean> {
   if ((await getDataMode()) === "mock") await removeDemoGroup(id);
   else await callBackend(groupPath(id), { method: "DELETE", token: await getAccessToken() });
   return true;
-}
-
-/** 시선 분석은 아직 없다. 목업 모드에서만 연결된 것처럼 보여 준다 */
-export async function isGazeReady() {
-  return (await getDataMode()) === "mock";
 }

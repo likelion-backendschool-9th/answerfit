@@ -70,7 +70,8 @@ public interface InterviewStore {
     record UnansweredVideo(String key, List<String> sttHints) {}
 
     /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
-    AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript);
+    AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript,
+            Short gazeScore);
 
     /** 턴 결과를 저장하고, 메인 질문이면 꼬리질문을 만든다. 면접이 끝났으면 저장하지 않는다. */
     Optional<QuestionView> applyTurn(long sessionId, long questionId, TurnOutcome outcome);

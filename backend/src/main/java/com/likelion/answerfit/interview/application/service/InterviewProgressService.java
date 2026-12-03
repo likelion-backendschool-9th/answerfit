@@ -145,13 +145,16 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     }
 
     @Override
-    public QuestionView answer(long memberId, long sessionId, long questionId, int seconds, String transcript) {
+    public QuestionView answer(long memberId, long sessionId, long questionId, int seconds, String transcript,
+            Integer gazeScore) {
         checkMember(memberId);
         if (seconds < 0 || seconds > MAX_ANSWER_SECONDS) throw invalid("답변 시간이 올바르지 않아요.");
+        if (gazeScore != null && (gazeScore < 0 || gazeScore > 100)) throw invalid("시선 점수가 올바르지 않아요.");
         String text = transcript == null || transcript.isBlank() ? null : transcript.strip();
         if (text == null) text = transcribe(memberId, sessionId, questionId);
         if (text != null && text.length() > MAX_TRANSCRIPT_LENGTH) throw invalid("답변이 너무 길어요.");
-        var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text);
+        var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text,
+                gazeScore == null ? null : gazeScore.shortValue());
         if (record.audioKey() != null) discardAudio(questionId, record.audioKey());
         if (record.replay()) return record.existingFollowUp();
         InterviewAi client = ai.get();

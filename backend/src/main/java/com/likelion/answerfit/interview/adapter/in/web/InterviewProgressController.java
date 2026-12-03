@@ -57,7 +57,8 @@ public class InterviewProgressController {
 
     public record SectionResponse(String type, int count) {}
 
-    public record AnswerRequest(Integer seconds, String transcript) {}
+    /** gazeScore는 브라우저가 잰 정면 응시 점수(0~100)이고, 재지 못했으면 null이다(#92) */
+    public record AnswerRequest(Integer seconds, String transcript, Integer gazeScore) {}
 
     public record QuestionResponse(String id, String type, String category, String text, String hint) {
         static QuestionResponse of(QuestionView view) {
@@ -98,7 +99,8 @@ public class InterviewProgressController {
     public ApiResponse<AnswerResponse> answer(@AuthenticationPrincipal Jwt jwt, @PathVariable long sessionId,
             @PathVariable long questionId, @RequestBody AnswerRequest request) {
         if (request.seconds() == null) throw new CustomException(ErrorCode.INVALID_INPUT, "답변 시간이 필요해요.");
-        var followUp = interviews.answer(member(jwt), sessionId, questionId, request.seconds(), request.transcript());
+        var followUp = interviews.answer(member(jwt), sessionId, questionId, request.seconds(), request.transcript(),
+                request.gazeScore());
         return ApiResponse.ok(new AnswerResponse(QuestionResponse.of(followUp)));
     }
 

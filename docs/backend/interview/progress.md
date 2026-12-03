@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | `POST /api/v1/interviews` | `company`, `mode`, `sections: [{type, count}]`(진행 순서), `groupId`, `deleteAfter`, `voice`, `speed`, `coreValues`. `sections`가 없으면 `type`, `count` 하나로 만든다 | 201 `{id}` |
 | `GET /api/v1/interviews/{id}` | | `{id, mode, type, sections: [{type, count}], questions: [{id, type, category, text, hint}]}` 진행 중일 때만. `type`은 첫 섹션 |
-| `POST /api/v1/interviews/{id}/questions/{questionId}/answer` | `seconds`, `transcript`(선택) | `{followUp}` |
+| `POST /api/v1/interviews/{id}/questions/{questionId}/answer` | `seconds`, `transcript`(선택), `gazeScore`(선택, 0~100. 없거나 null이면 측정 없음, 범위 밖은 400) | `{followUp}` |
 | `POST /api/v1/interviews/{id}/finish` | | 200 |
 
 ## 유형 묶기 (#144)
