@@ -26,7 +26,14 @@ public interface InterviewProgressUseCase {
     byte[] sampleSpeech(long memberId);
 
     /** groupId는 경험 면접에만 쓴다. deleteAfter가 지나면 영상을 지운다. */
-    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter) {}
+    /** coreValues는 인성 면접에서 직접 입력한 회사 핵심가치다. 앞뒤 공백과 빈 값·중복을 뺀다. */
+    record Setup(CompanyType company, RunMode mode, InterviewType type, int count, Long groupId, LocalDate deleteAfter,
+                 List<String> coreValues) {
+        public Setup {
+            coreValues = coreValues == null ? List.of() : coreValues.stream().filter(java.util.Objects::nonNull)
+                    .map(String::strip).filter(value -> !value.isEmpty()).distinct().toList();
+        }
+    }
 
     record QuestionView(long id, String category, String text, String hint) {}
 

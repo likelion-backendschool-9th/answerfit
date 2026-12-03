@@ -42,7 +42,8 @@ public class InterviewProgressController {
     private final InterviewProgressUseCase interviews;
 
     /** 값은 프론트 형식(소문자)이다. */
-    public record SetupRequest(String company, String mode, String type, Integer count, String groupId, LocalDate deleteAfter) {}
+    public record SetupRequest(String company, String mode, String type, Integer count, String groupId, LocalDate deleteAfter,
+                               List<String> coreValues) {}
 
     public record AnswerRequest(Integer seconds, String transcript) {}
 
@@ -63,7 +64,7 @@ public class InterviewProgressController {
     public ApiResponse<Created> create(@AuthenticationPrincipal Jwt jwt, @RequestBody SetupRequest request) {
         var setup = new Setup(parse(CompanyType.class, request.company()), parse(RunMode.class, request.mode()),
                 parse(InterviewType.class, request.type()), request.count() == null ? 0 : request.count(),
-                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter());
+                request.groupId() == null ? null : id(request.groupId()), request.deleteAfter(), request.coreValues());
         return ApiResponse.ok(new Created(String.valueOf(interviews.create(member(jwt), setup))));
     }
 

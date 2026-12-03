@@ -91,8 +91,9 @@ public final class HttpInterviewAi implements InterviewAi {
         ArrayNode candidates = body.putArray("bankCandidates");
         input.candidates().forEach(candidate -> candidates.addObject().put("bankQuestionId", candidate.bankQuestionId())
                 .put("unitId", candidate.unitId()).put("text", candidate.text()).put("hint", candidate.hint()));
-        // shortcut: 회사 핵심가치는 서류 분석 교체(#108) 뒤에 보낸다. 그 전에는 가치 질문 없이 은행 질문만 나온다.
-        body.putArray("coreValues");
+        // 직접 입력한 값은 coreValueId 없이 이름만 보낸다.
+        ArrayNode values = body.putArray("coreValues");
+        input.coreValues().forEach(name -> values.addObject().put("name", name));
         input.excludedBankQuestionIds().forEach(body.putArray("excludedBankQuestionIds")::add);
         JsonNode response = post(turns, "/personality/question-sets", body, "인성 면접 질문을 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         // 보낸 후보만 받고 문장·힌트는 DB 값을 쓴다. AI가 고친 문장이나 모르는 ID는 저장하지 않는다.

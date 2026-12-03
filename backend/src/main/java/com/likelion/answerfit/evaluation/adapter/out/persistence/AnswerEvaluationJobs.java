@@ -110,9 +110,9 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 and d.deletedAt is null
                 """, Long.class).setParameter("group", section.getDocumentGroupId())
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
-        // shortcut: 핵심가치는 서류 분석 교체(#108) 전까지 저장된 곳이 없어 빈 목록을 보낸다.
+        // 질문을 만들 때 쓴 핵심가치로 판정한다. 서류 그룹의 핵심가치는 #132에서 더한다.
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
-                turns, bank, hasJobDescription, List.of());
+                turns, bank, hasJobDescription, session.getCoreValues());
     }
 
     private Turn turn(InterviewQuestion question) {

@@ -131,7 +131,7 @@ public class InterviewProgressPersistence implements InterviewStore {
                     .getResultList();
             return new PersonalitySetInput(UUID.randomUUID().toString(), setup.company(), setup.count(),
                     candidates.stream().map(question -> new BankCandidate(question.getId(), question.getRubricUnitId(),
-                            question.getContent(), question.getHint())).toList(), asked);
+                            question.getContent(), question.getHint())).toList(), asked, setup.coreValues());
         });
     }
 
@@ -172,7 +172,7 @@ public class InterviewProgressPersistence implements InterviewStore {
         // AI 호출은 끝난 뒤이며, 회원 잠금과 한도 확인·회차 저장을 한 트랜잭션에서 처리한다.
         usages.requireRemainingForUpdate(memberId);
         var session = InterviewSession.builder().runMode(setup.mode()).companyType(setup.company())
-                .interviewDate(setup.deleteAfter()).build();
+                .interviewDate(setup.deleteAfter()).coreValues(setup.coreValues()).build();
         em.persist(session);
         em.persist(Interview.builder().session(session).usersId(memberId).sectionOrder((short) 1)
                 .interviewType(setup.type()).questionCount((short) setup.count()).documentGroupId(groupId).build());

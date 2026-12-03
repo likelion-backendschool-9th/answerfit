@@ -7,9 +7,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
+import java.util.List;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
@@ -86,8 +89,14 @@ public class InterviewSession {
     @Column(name = "interview_date")
     private LocalDate interviewDate;
 
+    /** 인성 면접에서 직접 입력한 회사 핵심가치. 없으면 빈 배열이다. */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "core_values")
+    private String[] coreValues;
+
     @Builder
-    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate) {
+    private InterviewSession(String title, RunMode runMode, CompanyType companyType, LocalDate interviewDate,
+                             List<String> coreValues) {
         Assert.notNull(runMode, "진행 모드는 필수입니다.");
         Assert.notNull(companyType, "기업 유형은 필수입니다.");
         this.startedAt = Instant.now();
@@ -96,7 +105,12 @@ public class InterviewSession {
         this.companyType = companyType;
         this.status = SessionStatus.IN_PROGRESS;
         this.interviewDate = interviewDate;
+        this.coreValues = coreValues == null ? new String[0] : coreValues.toArray(String[]::new);
         this.videoExpiresAt = calculateVideoExpiresAt(interviewDate);
+    }
+
+    public List<String> getCoreValues() {
+        return coreValues == null ? List.of() : List.of(coreValues);
     }
 
     public void changeTitle(String title) {
