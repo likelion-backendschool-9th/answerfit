@@ -51,6 +51,8 @@ export function setupError(setup: InterviewSetup, groups: DocumentGroup[], today
     if (setup.deleteAfter > lastKeepDate(today)) return `영상은 최대 ${KEEP_MAX_DAYS}일까지 보관할 수 있어요.`;
   }
   if (!needsDocuments(setup.type)) return undefined;
+  // 인성 면접은 서류 없이도 본다. 그때는 직접 입력한 핵심가치로만 컬처핏을 평가한다
+  if (setup.type === "personality" && setup.groupId === null) return undefined;
   const group = groups.find(({ id }) => id === setup.groupId);
   if (!group) return "서류 그룹을 골라 주세요.";
   if (group.error) return "스캔에 실패한 서류 그룹은 쓸 수 없어요.";
