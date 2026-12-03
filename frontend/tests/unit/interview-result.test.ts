@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ScoreCard } from "@/app/(site)/interviews/[id]/result/_components/ScoreCard/ScoreCard";
 import { describe, expect, it } from "vitest";
 import { analysisAt } from "@/features/interview/analysis";
-import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, itemsOf, overallScore, rateScore, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
+import { addDays, daysUntil, defaultTitle, duration, followUpOf, itemNumber, itemsOf, overallScore, rateScore, scoreAverageLabel, rateTime, startedLabel, summarize, titleError, totalDuration, type ResultItem } from "@/features/interview/result";
 
 const item = (id: string, score: number, gaze = 50, seconds = 100) => ({ id, score, gaze, seconds, parentId: null }) as ResultItem;
 
@@ -78,6 +78,20 @@ describe("묶은 면접 결과", () => {
   it("회차 점수는 섹션 점수의 평균이고, 평가 전 섹션은 빼고 낸다", () => {
     expect(overallScore({ sections, items })).toBe(83);
     expect(overallScore({ sections: [sections[0], { ...sections[1], score: null }], items })).toBe(75);
+  });
+
+  it("반올림한 섹션 점수를 다시 평균내지 않고 저장된 회차 점수를 쓴다", () => {
+    const rounded = [{ ...sections[0], score: 79 }, { ...sections[1], score: 80 }];
+    expect(overallScore({ score: 79, sections: rounded, items })).toBe(79);
+    expect(rateScore(overallScore({ score: 79, sections: rounded, items })).label).toBe("준수");
+    expect(overallScore({ score: null, sections, items })).toBeNull();
+    expect(overallScore({ score: 0, sections, items })).toBe(0);
+  });
+
+  it("평균 안내에는 점수가 있는 섹션만 센다", () => {
+    expect(scoreAverageLabel({ sections, items })).toBe("섹션 2개 평균");
+    expect(scoreAverageLabel({ sections: [sections[0], { ...sections[1], score: null }], items })).toBe("섹션 1개 평균");
+    expect(scoreAverageLabel({ sections: sections.map((section) => ({ ...section, score: null })), items })).toBe("평가된 섹션 없음");
   });
 
   it("묶지 않은 면접은 질문 점수의 평균이다", () => expect(overallScore({ sections: [sections[0]], items })).toBe(80));

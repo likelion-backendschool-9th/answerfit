@@ -166,7 +166,11 @@ class AnswerEvaluationIntegrationTest {
         assertThat(result.sections()).extracting(InterviewResultView.Section::score).containsExactly(75, 75);
         assertThat(result.items()).extracting(InterviewResultView.Item::label).containsExactly("Q1", "Q1");
         assertThat(result.items()).extracting(InterviewResultView.Item::type).containsExactly("experience", "personality");
-
+        jdbc.update("update interview set total_score = case when interview_type = 'EXPERIENCE' then 79.10 else 79.60 end where session_id = ?", sessionId);
+        jdbc.update("update interview_sessions set total_score = 79.35 where id = ?", sessionId);
+        var fractional = tx.execute(s -> results.get(member, sessionId)).orElseThrow().result();
+        assertThat(fractional.sections()).extracting(InterviewResultView.Section::score).containsExactly(79, 80);
+        assertThat(fractional.score()).isEqualTo(79);
 
     }
 
