@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { budgetFigure } from "@/features/admin/dashboard";
+import type { ProviderTokens } from "@/features/aitoken/types";
+
+const provider = (change: Partial<ProviderTokens>): ProviderTokens => ({
+  provider: "anthropic", label: "Claude", models: [], quotaExhausted: false, keyConfigured: true, active: true,
+  connected: true, budgetUsd: 100, spentUsd: 0, remainingUsd: 100, usageUnavailable: false, ...change,
+});
+
+describe("관리자 대시보드 AI 예산", () => {
+  it("쓰는 모델의 예산 사용률을 반올림하고 80%부터 주의, 100%부터 위험이다", () => {
+    expect(budgetFigure([provider({ spentUsd: 79.4 })])).toEqual({ value: "79%", note: "Claude $79.40 / $100.00", tone: undefined });
+    expect(budgetFigure([provider({ spentUsd: 80 })]).tone).toBe("warning");
+    expect(budgetFigure([provider({ spentUsd: 100 })]).tone).toBe("danger");
+    expect(budgetFigure([provider({ spentUsd: 130 })]).value).toBe("130%");
+  });
+
+  it("쓰지 않는 모델은 보지 않는다", () => {
+    const figure = budgetFigure([provider({ active: false, spentUsd: 500 }), provider({ provider: "openai", label: "GPT", spentUsd: 10 })]);
+    expect(figure.note).toBe("GPT $10.00 / $100.00");
+  });
+
+  it("예산이 없으면 쓴 돈만, 비용을 못 읽으면 비우고, 쓰는 모델이 없으면 위험이다", () => {
+    expect(budgetFigure([provider({ budgetUsd: null, spentUsd: 12.5 })])).toEqual({ value: "$12.50", note: "Claude · 예산 없음" });
+    expect(budgetFigure([provider({ spentUsd: null })])).toEqual({ value: "—", note: "Claude 비용을 읽지 못했어요" });
+    expect(budgetFigure([provider({ active: false })]).tone).toBe("danger");
+  });
+});
