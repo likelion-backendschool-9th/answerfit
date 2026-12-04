@@ -1,19 +1,20 @@
 .section {
-  padding: var(--space-fit) var(--space-5);
+  padding: var(--space-fit) var(--space-10);
   background: var(--color-dark-bg);
   color: var(--color-dark-text);
 }
 
+/* 히어로(HomeHero)와 같은 시작선·폭에 맞춘다. 좁은 화면에서는 히어로처럼 좌우 여백을 줄인다 */
 .inner {
-  width: min(100%, 100rem);
+  width: min(100%, 95rem);
   margin: 0 auto;
 }
 
+/* 영상과 결과 열의 높이를 맞춘다. 결과 열은 총평 카드가 남는 높이를 채운다 */
 .grid {
   display: grid;
-  grid-template-columns: 920fr 648fr;
-  align-items: start;
-  gap: var(--space-8);
+  grid-template-columns: 3fr 2fr;
+  gap: var(--space-5);
   margin-top: var(--space-fit-lg);
 }
 
@@ -24,33 +25,46 @@
   background: var(--color-dark-surface);
 }
 
+/* 영상 */
 .video {
   display: flex;
   flex-direction: column;
-  min-height: min(32.375rem, 50dvh);
-  padding: var(--space-5) var(--space-7);
-  background: linear-gradient(var(--color-dark-surface) 82%, var(--color-dark-bg));
+  padding: var(--space-4);
 }
 
-.videoTop,
-.videoBottom {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
-  color: var(--color-dark-text-muted);
+/* GIF와 같은 16:9로 두어 잘리지 않게 한다. 얼굴 가이드 위치가 GIF 속 얼굴과 맞으려면 비율이 같아야 한다 */
+.stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background: var(--color-stage-mid);
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.question {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  max-width: calc(100% - 13rem);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-stage-label);
+  color: var(--color-dark-text);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: var(--leading-sm);
 }
 
-.question {
-  padding-top: var(--space-2);
-}
-
 .number,
 .time {
-  color: var(--color-dark-text);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
@@ -58,31 +72,82 @@
 
 .number {
   margin-right: var(--space-1);
+  color: var(--color-dark-accent);
 }
 
-.download {
-  display: inline-flex;
+/* 면접 화면의 장치 칩(DeviceChips)과 같은 모양 */
+.tracking {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: flex;
   align-items: center;
-  min-height: 3rem;
-  padding: 0 var(--space-5);
-  border: 1px solid var(--color-dark-border);
-  border-radius: var(--radius-control);
-  background: var(--color-dark-bg);
-  color: var(--color-dark-text);
-  font-size: var(--text-md);
+  gap: var(--space-2);
+  min-height: 2.375rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-stage-chip);
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
-.face {
-  width: 16.375rem;
-  max-width: 100%;
-  margin: 0 auto auto;
+.dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-dark-success);
+}
+
+/* 면접 준비 화면의 얼굴 가이드(CheckStep)와 같은 점선 타원. GIF 속 얼굴 자리에 맞춘다 */
+.guide {
+  position: absolute;
+  top: 27%;
+  left: 47%;
+  width: 18%;
+  fill: none;
+  stroke: var(--color-dark-accent);
+  stroke-width: 2;
+  stroke-dasharray: 8 8;
+  transform: translate(-50%, -50%);
+}
+
+/* 휴대폰에서는 가이드가 작아져 선도 같이 가늘어지므로, 그린 단위로 굵기와 점 간격을 키운다 */
+@media (max-width: 40rem) {
+  .guide {
+    stroke-width: 5;
+    stroke-dasharray: 16 14;
+  }
+}
+
+/* 면접 준비 화면의 인식 알림(CheckStep)과 같은 모양 */
+.found {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-stage-label);
+  color: var(--color-dark-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.foundIcon {
+  display: flex;
+  color: var(--color-dark-success);
 }
 
 .timeline {
   position: relative;
   height: 0.375rem;
-  margin-top: var(--space-5);
-  overflow: hidden;
+  margin: var(--space-5) var(--space-2) 0;
   border-radius: var(--radius-full);
   background: var(--color-dark-border);
 }
@@ -92,6 +157,7 @@
   position: absolute;
   top: 0;
   height: 100%;
+  border-radius: var(--radius-full);
 }
 
 .played {
@@ -117,14 +183,35 @@
   left: 74%;
 }
 
+/* 재생 위치 손잡이 */
+.head {
+  position: absolute;
+  top: 50%;
+  left: 58%;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--color-dark-bg);
+  border-radius: var(--radius-full);
+  background: var(--color-dark-text);
+  transform: translate(-50%, -50%);
+}
+
 .videoBottom {
-  margin-top: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-2) 0;
 }
 
 .legend {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .legend::before {
@@ -135,114 +222,175 @@
   background: var(--color-dark-warning);
 }
 
-.notice {
+/* 결과 */
+.result {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
-  background: var(--color-dark-surface);
+}
+
+.card {
+  padding: var(--space-5);
+}
+
+.label,
+.tileLabel {
   color: var(--color-dark-text-muted);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: var(--leading-sm);
-}
-
-.notice svg {
-  flex: none;
-}
-
-.result {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
 }
 
 .total {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-fit-md) var(--space-8);
+  gap: var(--space-3) var(--space-5);
+  background: linear-gradient(135deg, var(--color-dark-chip), var(--color-dark-surface) 60%);
 }
 
-.label {
-  color: var(--color-dark-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: var(--leading-sm);
+.total > :last-child {
+  margin-left: auto;
 }
 
-.score {
-  display: flex;
-  margin-top: var(--space-1);
-  align-items: baseline;
-  gap: var(--space-2);
-  color: var(--color-dark-text-muted);
-  font-size: var(--text-sm);
+/* 종합 점수 원형 게이지. 숫자를 가운데 둔다. --ratio(0~100)만큼 둘레를 칠한다 */
+.gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
 }
 
-.number82 {
+.ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ringTrack,
+.ringValue {
+  fill: none;
+  stroke-width: 8;
+}
+
+.ringTrack {
+  stroke: var(--color-dark-border);
+}
+
+.ringValue {
+  stroke: var(--color-dark-accent);
+  stroke-dasharray: var(--ratio) 100;
+  stroke-linecap: round;
+}
+
+.bigNumber {
   color: var(--color-dark-text);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 700;
-  line-height: var(--leading-2xl);
+}
+
+.totalText {
+  margin-top: var(--space-1);
+  font-size: var(--text-lg);
+  font-weight: 600;
 }
 
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-4);
+  gap: var(--space-3);
   margin: 0;
 }
 
 .tile {
-  padding: var(--space-fit-md) var(--space-5);
+  color: var(--tone);
+  transition:
+    border-color 200ms ease,
+    transform 200ms ease;
+}
+
+.tile:hover {
+  border-color: var(--tone);
+  transform: translateY(-2px);
+}
+
+.tileLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tileLabel svg {
+  color: var(--tone);
 }
 
 .value {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--text-xl);
-  font-weight: 500;
+  font-weight: 600;
   line-height: var(--leading-xl);
 }
 
-.state {
+/* 점수 아래 작은 막대. 색은 점수 상태(.good·.normal·.slow)를 따른다 */
+.bar {
   display: block;
-  margin-top: var(--space-1);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+  height: 0.25rem;
+  margin-top: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-dark-border);
+}
+
+.bar > span {
+  display: block;
+  width: calc(var(--ratio) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
 }
 
 .good {
-  color: var(--color-dark-success);
+  --tone: var(--color-dark-success);
 }
 
 .normal {
-  color: var(--color-dark-accent);
+  --tone: var(--color-dark-accent);
 }
 
 .slow {
-  color: var(--color-dark-warning);
+  --tone: var(--color-dark-warning);
 }
 
-.comments {
+.comment {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-fit-md);
-  padding: var(--space-fit-md) var(--space-8);
-  font-size: var(--text-md);
-  line-height: var(--leading-body);
+  gap: var(--space-2);
+  border-left: 3px solid var(--color-dark-accent);
 }
 
 .commentTitle {
-  margin-bottom: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-dark-accent);
   font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.commentText {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+
+.keywordsTitle {
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-dark-border);
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
   font-weight: 500;
-  line-height: var(--leading-sm);
 }
 
 .keywords {
@@ -251,12 +399,10 @@
   gap: var(--space-2);
 }
 
-.footnote {
-  margin-top: var(--space-fit-lg);
-  color: var(--color-dark-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: var(--leading-sm);
+@media (max-width: 80rem) {
+  .section {
+    padding-inline: var(--space-5);
+  }
 }
 
 @media (max-width: 64rem) {
@@ -269,17 +415,102 @@
   }
 }
 
+/* 휴대폰에서는 영상 위 글자를 줄이고 칩을 빼 얼굴 가이드를 가리지 않게 한다. 점수 타일은 세 칸을 유지하고 여백만 줄인다 */
 @media (max-width: 40rem) {
-  .tiles {
-    grid-template-columns: 1fr;
+  .question,
+  .tracking {
+    display: none;
   }
 
-  .video {
-    padding: var(--space-5);
+  .found {
+    bottom: var(--space-2);
+    min-height: 1.75rem;
+    padding: 0 var(--space-3);
+    font-size: var(--text-xs);
   }
 
-  .total,
-  .comments {
-    padding: var(--space-5);
+  .tile {
+    padding: var(--space-3);
+  }
+
+  .tileLabel {
+    font-size: var(--text-xs);
+  }
+
+  .tileLabel svg {
+    display: none;
+  }
+
+  .value {
+    font-size: var(--text-lg);
+  }
+}
+
+/*
+ * 가벼운 움직임. 얼굴 가이드 점선이 천천히 돌고 인식 점이 깜빡여 인식 중임을 보여 준다.
+ * 구역이 보이면 게이지와 막대가 스크롤에 맞춰 차오른다. 스크롤 연동을 모르는 브라우저는 완성된 모습을 그린다.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .head {
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  .guide {
+    animation: march 1.2s linear infinite;
+  }
+
+  .dot {
+    animation: blink 1.6s ease-in-out infinite;
+  }
+
+  @supports (animation-timeline: view()) {
+    .ringValue,
+    .bar > span,
+    .played {
+      animation-timeline: view();
+      animation-range: entry 30% cover 40%;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+    }
+
+    .ringValue {
+      animation-name: ring;
+    }
+
+    .bar > span,
+    .played {
+      transform-origin: left;
+      animation-name: grow;
+    }
+  }
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 0.375rem rgb(255 255 255 / 15%);
+  }
+}
+
+@keyframes march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
   }
 }
