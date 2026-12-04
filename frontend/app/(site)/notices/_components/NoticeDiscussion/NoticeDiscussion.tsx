@@ -10,7 +10,7 @@ import { addNoticeComment, deleteNotice, recordNoticeView } from "@/features/not
 import type { NoticeComment } from "@/features/notice/api";
 import formStyle from "../../NoticeForm.module.css";
 import styles from "../../NoticeDetail.module.css";
-import { noticeDate } from "../notice-date";
+import { noticeDate } from "@/features/notice/date";
 
 type Props = { id: string; createdAt: string; content: string; views: number; comments: NoticeComment[]; canManage: boolean };
 
