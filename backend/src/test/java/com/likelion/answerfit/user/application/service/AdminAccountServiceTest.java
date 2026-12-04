@@ -16,6 +16,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.likelion.answerfit.audit.application.port.in.RecordAdminAction;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.application.port.out.AdminMemberReadPort;
@@ -30,7 +31,8 @@ class AdminAccountServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-04T03:00:00Z");
 
     private final UserPort userPort = mock(UserPort.class);
-    private final AdminAccountService service = new AdminAccountService(userPort, mock(AdminMemberReadPort.class),
+    private final RecordAdminAction audit = mock(RecordAdminAction.class);
+    private final AdminAccountService service = new AdminAccountService(userPort, mock(AdminMemberReadPort.class), audit,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private static User member(long id) {
