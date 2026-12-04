@@ -6,6 +6,7 @@ from typing import Any
 
 from app.prompts.blocks import DELIVERY_KEYS
 from app.prompts.personality import STAR_ELEMENTS
+from app.prompts.pt import DELIVERY_KEYS as PT_DELIVERY_KEYS
 
 REQUEST_ID = "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11"
 Responses = Mapping[str, Any]
@@ -673,6 +674,91 @@ def personality_thread(responses: Responses) -> Case:
     )
 
 
+PT_ARTICLE = {
+    "title": "클라우드 비용 급증에 기업들 최적화 나서",
+    "summary": "트래픽 증가로 클라우드 비용이 늘자 기업들이 캐시와 예약 인스턴스로 비용을 줄이고 있다.",
+    "press": "IT뉴스",
+}
+PT_PRESENTATION = "조회가 많은 상품 API에 캐시를 먼저 도입해 비용을 줄이겠습니다. 적중률과 월 비용을 지표로 보겠습니다."
+PT_MEMO = "캐시 vs 예약 인스턴스 비교"
+PT_QNA_ANSWER = "조회가 쓰기보다 열 배 많아서 캐시 효과가 크다고 봤습니다."
+
+
+def pt_question_set(_: Responses) -> Case:
+    request = {
+        "requestId": REQUEST_ID,
+        "article": PT_ARTICLE,
+        "presentation": PT_PRESENTATION,
+        "memo": PT_MEMO,
+        "questionCount": 2,
+    }
+    llm = {
+        "questions": [
+            {
+                "target_unit_id": "U2",
+                "intent": "접근 비교 근거 확인",
+                "text": "예약 인스턴스 대신 캐시를 고른 이유는 무엇인가요?",
+            },
+            {"target_unit_id": "U3", "intent": "실패 대응 확인", "text": "캐시 도입이 실패하면 어떻게 되돌리시겠어요?"},
+        ]
+    }
+    return Case("pt-question-sets/ok", "pt/question-sets", request, (llm,))
+
+
+def pt_thread(responses: Responses) -> Case:
+    generated = responses["pt-question-sets/ok"]
+    meta = generated["presentationMeta"]
+    turns = [
+        {
+            "questionId": 501,
+            "kind": "MAIN",
+            "text": "고른 기사를 분석하고 적용 방안을 발표해 주세요.",
+            "answerText": PT_PRESENTATION,
+            "precheck": "VALID",
+        },
+        {
+            "questionId": 502,
+            "kind": "FOLLOW_UP",
+            "text": generated["questions"][0]["text"],
+            "answerText": PT_QNA_ANSWER,
+            "precheck": "VALID",
+        },
+    ]
+
+    def judged(observed: str, evidence: str) -> dict[str, str]:
+        return {"evidence": evidence, "reasoning": "발표에서 드러남", "basis": "ACTUAL", "observed": observed}
+
+    criteria = {item: judged("not_observed", "") for item in meta["targetCriteriaIds"]}
+    criteria["U2-C1"] = judged("mostly", "조회가 많은 상품 API에 캐시를 먼저 도입해")
+    criteria["U2-C2"] = judged("partial", "캐시 vs 예약 인스턴스 비교")
+    criteria["U4-C1"] = judged("full", "조회가 쓰기보다 열 배 많아서")
+    llm = {
+        "off_topic_reasoning": "",
+        "off_topic": False,
+        "criteria": criteria,
+        "delivery": {
+            key: {"evidence": "", "reasoning": "순서대로 설명함", "level": "중"} for key in PT_DELIVERY_KEYS.values()
+        },
+        "blind_violations": [],
+        "feedback": {
+            "summary": "적용 대상과 지표를 구체적으로 정했습니다.",
+            "strengths": ["질문의 요지에 바로 답했습니다."],
+            "improvements": ["메모에 쓴 대안 비교를 발표에서도 말해 보세요."],
+            "question_intent": "기사를 서비스 개선 제안으로 바꾸는 능력을 확인합니다.",
+            "better_answer_direction": "대안 두 가지를 비교한 뒤 고른 이유를 말해 보세요.",
+            "study_keywords": ["캐시 무효화"],
+            "not_verified": [],
+        },
+    }
+    thread = {"mainQuestionId": 501, "intent": "PT_PRESENTATION", "rubricMeta": meta, "turns": turns}
+    return Case(
+        "pt-thread-evaluations/ok",
+        "pt/thread-evaluations",
+        private(article=PT_ARTICLE, memo=PT_MEMO, thread=thread),
+        (llm,),
+    )
+
+
 def _section(name: str, interview_type: str, version: str, threads: list[tuple[int, dict[str, Any]]]) -> Case:
     request = private(
         interviewType=interview_type,
@@ -753,6 +839,8 @@ CASES = (
     personality_turn_situational,
     personality_turn_situational_answer,
     personality_thread,
+    pt_question_set,
+    pt_thread,
     section_experience,
     section_cs,
     error_track,
