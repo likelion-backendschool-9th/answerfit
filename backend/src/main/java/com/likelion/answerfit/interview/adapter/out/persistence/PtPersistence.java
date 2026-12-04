@@ -16,6 +16,7 @@ import com.likelion.answerfit.interview.application.port.out.PtStore;
 import com.likelion.answerfit.interview.entity.Interview;
 import com.likelion.answerfit.interview.entity.InterviewPt;
 import com.likelion.answerfit.interview.entity.InterviewPtArticle;
+import com.likelion.answerfit.interview.entity.InterviewSession;
 import com.likelion.answerfit.interview.entity.SessionStatus;
 
 import jakarta.persistence.EntityManager;
@@ -73,12 +74,15 @@ public class PtPersistence implements PtStore {
         });
     }
 
-    /** 남의 회차는 403, 끝났거나 PT가 아닌 회차는 409다. */
+    /**
+     * 남의 회차는 403, 끝났거나 PT가 아닌 회차는 409다.
+     * 면접 종료(finish)와 같은 회차 잠금을 먼저 잡고 상태를 새로 읽는다. 종료가 먼저 끝났으면 바뀐 상태를 보고 거절한다.
+     */
     private InterviewPt locked(long memberId, long sessionId) {
-        var section = section(memberId, sessionId);
-        if (section == null) throw new CustomException(ErrorCode.FORBIDDEN);
+        if (!owns(memberId, sessionId)) throw new CustomException(ErrorCode.FORBIDDEN);
+        var session = em.find(InterviewSession.class, sessionId, LockModeType.PESSIMISTIC_WRITE);
         var pt = em.find(InterviewPt.class, sessionId, LockModeType.PESSIMISTIC_WRITE);
-        if (pt == null || section.getSession().getStatus() != SessionStatus.IN_PROGRESS) {
+        if (pt == null || session == null || session.getStatus() != SessionStatus.IN_PROGRESS) {
             throw new CustomException(ErrorCode.INTERVIEW_STATE_CONFLICT, "진행 중인 PT 면접이 아니에요.");
         }
         return pt;
@@ -95,6 +99,13 @@ public class PtPersistence implements PtStore {
     private boolean inProgress(long memberId, long sessionId) {
         var section = section(memberId, sessionId);
         return section != null && section.getSession().getStatus() == SessionStatus.IN_PROGRESS;
+    }
+
+    // 회차를 영속성 컨텍스트에 올리지 않아야 뒤의 잠금 조회가 최신 상태를 읽는다.
+    private boolean owns(long memberId, long sessionId) {
+        return em.createQuery("""
+                select count(i) from Interview i where i.session.id = :id and i.usersId = :member
+                """, Long.class).setParameter("id", sessionId).setParameter("member", memberId).getSingleResult() > 0;
     }
 
     private Interview section(long memberId, long sessionId) {

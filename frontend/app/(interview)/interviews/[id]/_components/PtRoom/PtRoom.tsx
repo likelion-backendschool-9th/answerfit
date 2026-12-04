@@ -34,6 +34,10 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
   const [step, setStep] = useState<Step>("live");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  // 메모는 발표를 마칠 때도 남아 있어야 해서 방이 들고 있는다. 메모 칸이 사라져도 저장 대기가 취소되지 않는다
+  const [memo, setMemo] = useState(initial.memo ?? "");
+  const [savedMemo, setSavedMemo] = useState(initial.memo ?? "");
+  const [memoProblem, setMemoProblem] = useState<string>();
   const presentation = interview.questions[0];
   const presenting = state.phase === "presenting";
   const recording = presenting && step === "live";
@@ -60,11 +64,28 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
   const presentLeft = secondsLeft(state.presentationEndsAt, 0, now);
   const start = () => run(() => startPtPresentationAction(interview.id));
 
+  async function saveMemo(text: string) {
+    const result = await savePtMemoAction(interview.id, text).catch(() => ({ error: "메모를 저장하지 못했어요." }));
+    setMemoProblem(result.error);
+    if (!result.error) setSavedMemo(text);
+    return !result.error;
+  }
+
+  // 적는 동안 잠시 멈추면 저장한다. 발표를 마친 뒤에는 finish가 직접 저장한다
+  const saveLater = useEffectEvent((text: string) => void saveMemo(text));
+  useEffect(() => {
+    if (step !== "live" || memo === savedMemo) return;
+    const timer = setTimeout(() => saveLater(memo), MEMO_SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [step, memo, savedMemo]);
+
   // 서버가 올린 녹화로 발표를 글자로 바꾸고, 그 글로 질의응답 질문을 만든다
   async function finish() {
     setError(undefined);
     setStep("sending");
     try {
+      // 저장 대기 중인 마지막 메모를 먼저 올린다. 질문 생성과 평가가 이 메모를 읽는다
+      if (memo !== savedMemo && !(await saveMemo(memo))) throw new Error("메모를 저장하지 못했어요. 다시 시도해 주세요.");
       await uploadAnswerRecording(interview.id, presentation.id);
       const seconds = presentedSeconds(state, 0, now);
       const result = await submitAnswerAction({ interviewId: interview.id, questionId: presentation.id, seconds, gazeScore: gaze.score() });
@@ -114,7 +135,7 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
         ) : article ? (
           <>
             <ArticleCard article={article} />
-            <Memo interviewId={interview.id} initial={state.memo ?? ""} />
+            <Memo memo={memo} saved={memo === savedMemo} problem={memoProblem} onChange={setMemo} />
             {error && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.bottom}>
               {presenting ? (
@@ -177,23 +198,10 @@ function ArticleCard({ article, children }: { article: PtArticle; children?: Rea
   );
 }
 
-/** 적는 동안 잠시 멈추면 저장한다 */
-function Memo({ interviewId, initial }: { interviewId: string; initial: string }) {
-  const [memo, setMemo] = useState(initial);
-  const [saved, setSaved] = useState(initial);
-  const [problem, setProblem] = useState<string>();
+type MemoProps = { memo: string; saved: boolean; problem?: string; onChange: (memo: string) => void };
 
-  useEffect(() => {
-    if (memo === saved) return;
-    const timer = setTimeout(async () => {
-      const result = await savePtMemoAction(interviewId, memo).catch(() => ({ error: "메모를 저장하지 못했어요." }));
-      setProblem(result.error);
-      if (!result.error) setSaved(memo);
-    }, MEMO_SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [interviewId, memo, saved]);
-
-  const note = problem ?? (memo === saved ? "저장됨" : "저장 중");
+function Memo({ memo, saved, problem, onChange }: MemoProps) {
+  const note = problem ?? (saved ? "저장됨" : "저장 중");
   return (
     <div className={styles.memo}>
       <label className={styles.memoLabel} htmlFor="pt-memo">
@@ -205,7 +213,7 @@ function Memo({ interviewId, initial }: { interviewId: string; initial: string }
         value={memo}
         maxLength={MAX_MEMO_LENGTH}
         placeholder="핵심 주장, 근거, 적용 방안을 정리해 보세요. 발표 중에도 볼 수 있어요."
-        onChange={(event) => setMemo(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
       />
     </div>
   );
