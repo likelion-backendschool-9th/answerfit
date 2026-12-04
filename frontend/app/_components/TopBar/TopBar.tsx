@@ -4,6 +4,7 @@ import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { getSessionOrNull } from "@/features/session/session";
 import { BrandLogo } from "../BrandLogo/BrandLogo";
+import { GuestGate } from "../GuestGate/GuestGate";
 import { LoginLink } from "../LoginLink/LoginLink";
 import { Notifications } from "../Notifications/Notifications";
 import { ThemeToggle } from "../ThemeToggle/ThemeToggle";
@@ -55,6 +56,7 @@ async function Account() {
   if (!session) {
     return (
       <>
+        <GuestGate />
         <LoginLink className={`${styles.text} ${styles.login}`}>로그인</LoginLink>
         <Link href={PATHS.signup} className={styles.text}>
           회원가입
