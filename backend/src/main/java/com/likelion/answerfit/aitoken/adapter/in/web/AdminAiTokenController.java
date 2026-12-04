@@ -1,6 +1,7 @@
 package com.likelion.answerfit.aitoken.adapter.in.web;
 
 import java.math.BigDecimal;
+import java.security.Principal;
 import java.util.List;
 import java.util.Locale;
 
@@ -43,14 +44,14 @@ public class AdminAiTokenController {
     }
 
     @PutMapping("/{provider}/budget")
-    public ApiResponse<Void> changeBudget(@PathVariable String provider, @RequestBody BudgetRequest request) {
-        tokens.changeBudget(provider, request.monthlyBudgetUsd());
+    public ApiResponse<Void> changeBudget(Principal principal, @PathVariable String provider, @RequestBody BudgetRequest request) {
+        tokens.changeBudget(Long.parseLong(principal.getName()), provider, request.monthlyBudgetUsd());
         return ApiResponse.ok();
     }
 
     @PutMapping("/active-provider")
-    public ApiResponse<Void> changeActiveProvider(@RequestBody ActiveProviderRequest request) {
-        tokens.changeActiveProvider(request.provider());
+    public ApiResponse<Void> changeActiveProvider(Principal principal, @RequestBody ActiveProviderRequest request) {
+        tokens.changeActiveProvider(Long.parseLong(principal.getName()), request.provider());
         return ApiResponse.ok();
     }
 

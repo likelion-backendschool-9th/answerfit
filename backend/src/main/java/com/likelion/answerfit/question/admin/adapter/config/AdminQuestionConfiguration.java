@@ -14,6 +14,7 @@ import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionCo
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionQueries;
 import com.likelion.answerfit.question.admin.application.port.in.RunQuestionAnswerJob;
 import com.likelion.answerfit.question.admin.application.port.out.AdminAnswerQueue;
+import com.likelion.answerfit.question.admin.application.port.out.AdminAuditTrail;
 import com.likelion.answerfit.question.admin.application.port.out.AdminGenerationJobs;
 import com.likelion.answerfit.question.admin.application.port.out.AdminModerationNotifications;
 import com.likelion.answerfit.question.admin.application.port.out.AdminQuestionReadPort;
@@ -38,8 +39,9 @@ class AdminQuestionConfiguration {
     }
 
     @Bean
-    AdminQuestionCommands adminQuestionCommands(AdminQuestionStore store, AdminAnswerQueue queue, AdminModerationNotifications events) {
-        return new AdminQuestionCommandService(store, queue, events);
+    AdminQuestionCommands adminQuestionCommands(AdminQuestionStore store, AdminAnswerQueue queue, AdminModerationNotifications events,
+            AdminAuditTrail audit) {
+        return new AdminQuestionCommandService(store, queue, events, audit);
     }
 
     @Bean

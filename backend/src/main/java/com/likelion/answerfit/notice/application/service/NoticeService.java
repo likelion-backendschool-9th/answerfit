@@ -1,5 +1,7 @@
 package com.likelion.answerfit.notice.application.service;
 
+import com.likelion.answerfit.audit.application.port.in.AdminAction;
+import com.likelion.answerfit.audit.application.port.in.RecordAdminAction;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.notice.application.port.in.NoticeUseCase;
@@ -18,6 +20,7 @@ public class NoticeService implements NoticeUseCase {
     private final NoticePort notices;
     private final NoticeMemberPort members;
     private final NoticePublished noticePublished;
+    private final RecordAdminAction audit;
 
     public NoticeData.Page list(long memberId, int page) {
         member(memberId);
@@ -43,6 +46,7 @@ public class NoticeService implements NoticeUseCase {
         admin(memberId);
         NoticeData created = notices.create(title.strip(), content);
         noticePublished.publish(created.id(), created.createdAt());
+        record(memberId, AdminAction.NOTICE_CREATE, created.id(), created.title());
         return created;
     }
 
@@ -50,18 +54,25 @@ public class NoticeService implements NoticeUseCase {
     public void edit(long memberId, long id, String title, String content) {
         admin(memberId);
         notices.edit(id, title.strip(), content);
+        record(memberId, AdminAction.NOTICE_UPDATE, id, title.strip());
     }
 
     @Transactional
     public void delete(long memberId, long id) {
         admin(memberId);
+        String title = notices.find(id).map(NoticeData::title).orElse(null);
         notices.delete(id);
+        record(memberId, AdminAction.NOTICE_DELETE, id, title);
     }
 
     @Transactional
     public CommentResult comment(long memberId, long id, String content) {
         var author = member(memberId);
         return new CommentResult(notices.comment(id, author.id(), content), author.nickname());
+    }
+
+    private void record(long adminId, AdminAction action, long noticeId, String title) {
+        audit.record(new RecordAdminAction.Entry(adminId, action, String.valueOf(noticeId), title, null, null));
     }
 
     private NoticeMemberPort.Member member(long id) {
