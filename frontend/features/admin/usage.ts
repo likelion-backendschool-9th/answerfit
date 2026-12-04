@@ -1,5 +1,5 @@
 import type { TokenRange } from "@/features/aitoken/types";
-import type { StatsKind, UsageDay } from "./types";
+import type { QuestionStat, StatsKind, UsageDay, UsageSummary } from "./types";
 
 /** 주소의 range(AI 모델·비용 화면과 같은 값)를 백엔드의 날수로 */
 export const RANGE_DAYS: Record<TokenRange, number> = { week: 7, month: 30, quarter: 90 };
@@ -41,3 +41,44 @@ export function questionStatsHref(kind: StatsKind, range: TokenRange) {
 
 /** 답한 것 중 회피·경험 없음으로 본 비율. 답한 것이 없으면 null이다 */
 export const evasiveRate = (answered: number, evasive: number) => (answered === 0 ? null : evasive / answered);
+
+/** 질문 통계 위 요약 줄의 합계. 평균 점수는 평가를 마친 답변 수로 가중한다 */
+export function questionSummary(rows: QuestionStat[]) {
+  const sum = (pick: (row: QuestionStat) => number) => rows.reduce((total, row) => total + pick(row), 0);
+  const scored = sum((row) => row.scored);
+  return {
+    asked: sum((row) => row.asked),
+    averageScore: scored === 0 ? null : sum((row) => (row.averageScore ?? 0) * row.scored) / scored,
+    evasiveRate: evasiveRate(sum((row) => row.answered), sum((row) => row.evasive)),
+  };
+}
+
+
+/** 오늘부터 거꾸로 size일씩 묶는다. 맨 앞 묶음만 size보다 짧을 수 있다 */
+export function groupDays<T>(days: T[], size: number): T[][] {
+  const groups: T[][] = [];
+  for (let end = days.length; end > 0; end -= size) groups.unshift(days.slice(Math.max(0, end - size), end));
+  return groups;
+}
+
+/** 첫날부터 그날까지의 합 */
+export function cumulative(values: number[]): number[] {
+  let total = 0;
+  return values.map((value) => (total += value));
+}
+
+const ratio = (part: number, whole: number) => (whole === 0 ? null : part / whole);
+
+/**
+ * 재방문율: 활성 회원 중 이틀 이상 들어온 비율. 전환율: 활성 회원 중 면접을 시작한 비율.
+ * 분석 실패율: 분석이 끝난 회차(완료 + 실패) 중 실패. 진행 중·분석 중은 아직 결과가 없어 뺀다
+ */
+export function summaryRates(summary: UsageSummary) {
+  const completed = summary.statuses.COMPLETED ?? 0;
+  const failed = summary.statuses.ANALYSIS_FAILED ?? 0;
+  return {
+    returning: ratio(summary.returningMembers, summary.activeMembers),
+    conversion: ratio(summary.interviewers, summary.activeMembers),
+    failure: ratio(failed, completed + failed),
+  };
+}
