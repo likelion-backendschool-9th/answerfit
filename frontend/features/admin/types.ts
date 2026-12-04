@@ -124,3 +124,7 @@ export type AuditLogPage = PageRange & { items: AuditLog[] };
 
 /** 이용 통계 하루. date는 한국 날짜(YYYY-MM-DD)다. interviewsCompleted는 그날 시작한 면접 중 완료된 수다 */
 export type UsageDay = { date: string; signups: number; withdrawals: number; activeMembers: number; interviewsStarted: number; interviewsCompleted: number };
+
+/** 질문 통계 한 줄. key는 CS·인성이면 문제은행 질문 ID, 경험이면 평가 단위 ID다. code·content는 경험이면 null이다 */
+export type QuestionStat = { key: string; code: string | null; content: string | null; asked: number; answered: number; evasive: number; scored: number; averageScore: number | null };
+export type StatsKind = "cs" | "personality" | "experience";
