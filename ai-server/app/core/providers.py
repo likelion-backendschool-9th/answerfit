@@ -31,6 +31,7 @@ class LLMTask(StrEnum):
     CS_FEEDBACK = "cs_feedback"
     EXPERIENCE_FIT = "experience_fit"
     QUESTION_ANSWER = "question_answer"
+    PT_QUESTION_GENERATION = "pt_question_generation"
 
 
 Effort = Literal["none", "low", "medium", "high"]
@@ -75,6 +76,7 @@ PROVIDER_MODELS: Mapping[LLMProvider, Mapping[LLMTask, ModelSpec]] = {
         LLMTask.CS_FEEDBACK: ModelSpec(LLMProvider.ANTHROPIC, _HAIKU, "medium", 5000, 45),
         LLMTask.EXPERIENCE_FIT: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "medium", 6000, 60),
         LLMTask.QUESTION_ANSWER: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "low", 5000, 27),
+        LLMTask.PT_QUESTION_GENERATION: ModelSpec(LLMProvider.ANTHROPIC, _SONNET, "low", 6000, 45),
     },
     LLMProvider.OPENAI: {
         LLMTask.COMPETENCY_EXTRACTION: ModelSpec(LLMProvider.OPENAI, _GPT, "low", 5000, 60),
@@ -85,6 +87,7 @@ PROVIDER_MODELS: Mapping[LLMProvider, Mapping[LLMTask, ModelSpec]] = {
         LLMTask.CS_FEEDBACK: ModelSpec(LLMProvider.OPENAI, _GPT, "medium", 5000, 45),
         LLMTask.EXPERIENCE_FIT: ModelSpec(LLMProvider.OPENAI, _GPT, "medium", 6000, 60),
         LLMTask.QUESTION_ANSWER: ModelSpec(LLMProvider.OPENAI, _GPT, "low", 5000, 27),
+        LLMTask.PT_QUESTION_GENERATION: ModelSpec(LLMProvider.OPENAI, _GPT, "low", 6000, 45),
     },
 }
 EMBEDDING = EmbeddingSpec(EmbeddingProvider.OPENAI, "text-embedding-3-small")

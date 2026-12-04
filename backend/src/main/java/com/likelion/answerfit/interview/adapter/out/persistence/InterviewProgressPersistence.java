@@ -35,6 +35,8 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.Experie
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.CoreValue;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestionInput;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestions;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.QuestionSetInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.SourceDocument;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.Turn;
@@ -43,6 +45,9 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.TurnOut
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore.UnansweredVideo;
 import com.likelion.answerfit.interview.entity.Interview;
+import com.likelion.answerfit.interview.entity.InterviewPt;
+import com.likelion.answerfit.interview.entity.InterviewPtArticle;
+import com.likelion.answerfit.interview.entity.PtPhase;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewQuestionSource;
 import com.likelion.answerfit.interview.entity.InterviewSession;
@@ -208,6 +213,7 @@ public class InterviewProgressPersistence implements InterviewStore {
                     em.persist(question);
                     seq++;
                 }
+                if (plan.pt() != null) startPt(session.getId(), plan.pt());
             }
             return session.getId();
         });
@@ -252,9 +258,20 @@ public class InterviewProgressPersistence implements InterviewStore {
                     questions.add(question);
                 }
             }
-            case PT -> throw invalid("PT 면접은 아직 준비 중이에요.");
+            // 발표만 먼저 두고, 질의응답 질문은 발표를 마친 뒤 만든다.
+            case PT -> questions.add(InterviewQuestion.createGenerated(session, InterviewType.PT, seq,
+                    InterviewPt.PRESENTATION_TEXT, InterviewPt.PRESENTATION_INTENT, null, null));
         }
         return questions;
+    }
+
+    private void startPt(long sessionId, InterviewStore.PtStart start) {
+        em.persist(new InterviewPt(sessionId, start.shownAt()));
+        short seq = 1;
+        for (var article : start.articles()) {
+            em.persist(new InterviewPtArticle(sessionId, seq++, article.title(), article.summary(), article.press(),
+                    article.url(), article.publishedAt()));
+        }
     }
 
     private void ownedGroup(long memberId, long groupId) {
@@ -272,8 +289,11 @@ public class InterviewProgressPersistence implements InterviewStore {
                 return Optional.<InterviewView>empty();
             }
             var questions = em.createQuery("""
-                    select q from InterviewQuestion q where q.session.id = :id and q.mainQuestion is null order by q.seq
-                    """, InterviewQuestion.class).setParameter("id", sessionId).getResultList();
+                    select q from InterviewQuestion q where q.session.id = :id
+                    and (q.mainQuestion is null or q.interviewType = :pt) order by q.seq
+                    """, InterviewQuestion.class).setParameter("id", sessionId).setParameter("pt", InterviewType.PT)
+                    .getResultList();
+            // PT 질의응답은 발표의 꼬리질문이지만 화면에는 차례로 묻는 질문이라 같이 보낸다.
             var sections = em.createQuery("""
                     select i from Interview i where i.session.id = :id and i.usersId = :member order by i.sectionOrder
                     """, Interview.class).setParameter("id", sessionId).setParameter("member", memberId).getResultList()
@@ -365,14 +385,21 @@ public class InterviewProgressPersistence implements InterviewStore {
             var followUps = followUps(main.getId());
             if (question.getAnsweredAt() != null) {
                 // 같은 답을 다시 보내면 처음 만든 꼬리질문을 돌려준다.
-                QuestionView existing = question.isMain() && !followUps.isEmpty() ? view(followUps.getFirst()) : null;
+                QuestionView existing = question.isMain() && !followUps.isEmpty()
+                        && main.getInterviewType() != InterviewType.PT ? view(followUps.getFirst()) : null;
                 return new AnswerRecord(true, existing, null, null);
             }
             // 영상 키는 녹화 업로드가 따로 저장하고, null이면 기존 키를 지우지 않는다.
             // 음성 키는 파일을 지운 뒤 clearAudio로 지운다. 먼저 지우면 삭제에 실패한 파일을 다시 찾지 못한다.
+            if (isPresentation(question) && em.find(InterviewPt.class, sessionId).getPhase() != PtPhase.PRESENTING) {
+                throw new CustomException(ErrorCode.INTERVIEW_STATE_CONFLICT, "발표를 시작한 뒤에 녹화를 보낼 수 있어요.");
+            }
             String audioKey = question.getAudioKey();
             question.recordAnswer(transcript, audioKey, null, seconds, gazeScore);
-            if (transcript == null) return new AnswerRecord(false, null, null, audioKey);
+            // PT는 턴 점검과 꼬리질문 없이 끝난 뒤 한 번에 판정한다(pt.json _qna_rules.turn).
+            if (transcript == null || main.getInterviewType() == InterviewType.PT) {
+                return new AnswerRecord(false, null, null, audioKey);
+            }
             List<Turn> previous = new ArrayList<>();
             if (!question.isMain() && main.getAnswerText() != null) previous.add(turn(main));
             followUps.stream().filter(q -> q != question && q.getAnswerText() != null && q.getSeq() < question.getSeq())
@@ -382,6 +409,53 @@ public class InterviewProgressPersistence implements InterviewStore {
                     turn(main), meta(main), bank, turn(question), previous, followUps.stream().map(this::meta).toList());
             return new AnswerRecord(false, null, input, audioKey);
         });
+    }
+
+    @Override
+    public Optional<PtQuestionInput> ptQuestionSource(long sessionId, long questionId) {
+        return transaction.execute(status -> {
+            var question = em.find(InterviewQuestion.class, questionId);
+            var pt = em.find(InterviewPt.class, sessionId);
+            if (question == null || !isPresentation(question) || question.getAnsweredAt() == null || pt == null
+                    || pt.getPhase() != PtPhase.PRESENTING) {
+                return Optional.<PtQuestionInput>empty();
+            }
+            var article = em.find(InterviewPtArticle.class, pt.getSelectedArticleId());
+            int count = em.createQuery("select i.questionCount from Interview i where i.session.id = :id", Short.class)
+                    .setParameter("id", sessionId).setMaxResults(1).getSingleResult();
+            return Optional.of(new PtQuestionInput(UUID.randomUUID().toString(), article.getTitle(), article.getSummary(),
+                    article.getPress(), question.getAnswerText() == null ? "" : question.getAnswerText(), pt.getMemo() == null ? "" : pt.getMemo(),
+                    count));
+        });
+    }
+
+    @Override
+    public void addPtQuestions(long sessionId, PtQuestions generated) {
+        transaction.executeWithoutResult(status -> {
+            var session = em.find(InterviewSession.class, sessionId, LockModeType.PESSIMISTIC_WRITE);
+            var pt = em.find(InterviewPt.class, sessionId);
+            // 다른 요청이 먼저 만들었거나 그사이 면접이 끝났으면 그대로 둔다.
+            if (session.getStatus() != SessionStatus.IN_PROGRESS || pt.getPhase() != PtPhase.PRESENTING) return;
+            short seq = (short) (em.createQuery("select max(q.seq) from InterviewQuestion q where q.session.id = :id",
+                    Short.class).setParameter("id", sessionId).getSingleResult() + 1);
+            // 발표와 질의응답을 한 스레드로 판정하도록 질의응답을 발표의 꼬리질문으로 둔다.
+            var presentation = em.createQuery("""
+                    select q from InterviewQuestion q where q.session.id = :id and q.mainQuestion is null
+                    and q.intent = :intent
+                    """, InterviewQuestion.class).setParameter("id", sessionId)
+                    .setParameter("intent", InterviewPt.PRESENTATION_INTENT).getSingleResult();
+            presentation.recordAiMeta(presentation.getAnswerPrecheck(), json.writeValueAsString(generated.presentationMeta()));
+            for (var item : generated.questions()) {
+                var question = InterviewQuestion.createFollowUp(presentation, seq++, item.text(), item.intent(), null);
+                question.recordAiMeta(null, json.writeValueAsString(item.meta()));
+                em.persist(question);
+            }
+            pt.openQna();
+        });
+    }
+
+    private static boolean isPresentation(InterviewQuestion question) {
+        return question.getInterviewType() == InterviewType.PT && InterviewPt.PRESENTATION_INTENT.equals(question.getIntent());
     }
 
     @Override
@@ -442,7 +516,11 @@ public class InterviewProgressPersistence implements InterviewStore {
 
     private QuestionView view(InterviewQuestion question) {
         var main = question.isMain() ? question : question.getMainQuestion();
-        String category = main.getInterviewType() == InterviewType.PERSONALITY ? "인성 면접" : EXPERIENCE_CATEGORY;
+        String category = switch (main.getInterviewType()) {
+            case PERSONALITY -> "인성 면접";
+            case PT -> question.isMain() ? "PT 발표" : "PT 질의응답";
+            default -> EXPERIENCE_CATEGORY;
+        };
         if (main.getBankQuestionId() != null) {
             var bank = em.find(Question.class, main.getBankQuestionId());
             category = bank == null || bank.getCategory() == null ? category : bank.getCategory().getName();

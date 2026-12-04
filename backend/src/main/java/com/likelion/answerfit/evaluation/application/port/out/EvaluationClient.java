@@ -29,10 +29,13 @@ public interface EvaluationClient {
     /** CS 메인 질문의 문제은행 값 */
     record Bank(String category, String modelAnswer, List<String> keywords) {}
 
-    /** experiences는 경험 적합도에 쓰는 회원의 최근 등록 경험이다. 사기업 경험 면접이 아니면 비어 있다. */
+    /** experiences는 경험 적합도에 쓰는 회원의 최근 등록 경험이다. 사기업 경험 면접이 아니면 비어 있다. pt는 PT만 있다. */
     record ThreadInput(String requestId, InterviewType type, CompanyType companyType, long mainQuestionId,
                        String intent, List<Turn> turns, Bank bank, boolean hasJobDescription, List<String> coreValues,
-                       List<RegisteredExperience> experiences) {}
+                       List<RegisteredExperience> experiences, PtContext pt) {}
+
+    /** 고른 기사와 준비 메모. 메모가 없으면 빈 문자열이다. */
+    record PtContext(String title, String summary, String press, String memo) {}
 
     /** threads는 저장한 스레드 판정 응답들이다. */
     record SectionInput(String requestId, InterviewType type, CompanyType companyType, String rubricVersion,

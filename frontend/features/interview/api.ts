@@ -2,13 +2,14 @@ import "server-only";
 import { listDemoGroups, removeDemoGroup, renameDemoGroup } from "@/demo/documents";
 import { analyzeDemoAnswer, createDemoInterview, demoProgress, findDemoInterview, findDemoResult, finishDemoInterview, listDemoRecords, renameDemoInterview } from "@/demo/interview";
 import { getDataMode } from "@/demo/mode";
+import { findDemoPt, saveDemoMemo, selectDemoArticle, startDemoPresentation } from "@/demo/pt";
 import { requireMember } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import { analysisAt, type AnalysisProgress } from "./analysis";
 import type { InterviewRecord } from "./records";
 import type { ResultState } from "./result";
-import type { AnswerInput, DocumentGroup, Interview, InterviewSetup, Question } from "./types";
+import type { AnswerInput, DocumentGroup, Interview, InterviewSetup, PtState, Question } from "./types";
 
 const call = async <T>(path: string, body?: object) => callBackend<T>(path, { method: body ? "POST" : "GET", body, token: await getAccessToken() });
 
@@ -47,6 +48,34 @@ export async function submitAnswer({ interviewId, questionId, seconds, gazeScore
   if ((await getDataMode()) === "mock") return analyzeDemoAnswer({ interviewId, questionId, seconds, gazeScore });
   const path = `${interviewPath(interviewId)}/questions/${encodeURIComponent(questionId)}/answer`;
   return (await call<{ followUp: Question | null }>(path, { seconds, gazeScore })).followUp;
+}
+
+/** PT 진행 상태. PT가 아니거나 없는 면접이면 null */
+export async function getPtState(id: string): Promise<PtState | null> {
+  await requireMember();
+  if ((await getDataMode()) === "mock") return findDemoPt(id);
+  return orNull(call<PtState>(`${interviewPath(id)}/pt`));
+}
+
+/** 준비 시간이 지난 뒤에 고르면 서버가 바로 발표를 시작한다 */
+export async function selectPtArticle(id: string, articleId: string) {
+  await requireMember();
+  if ((await getDataMode()) === "mock") return selectDemoArticle(id, articleId);
+  await call(`${interviewPath(id)}/pt/article`, { articleId });
+}
+
+export async function savePtMemo(id: string, memo: string) {
+  await requireMember();
+  if ((await getDataMode()) === "mock") return saveDemoMemo(id, memo);
+  // 204라 본문이 없다
+  await callBackend(`${interviewPath(id)}/pt/memo`, { method: "PUT", body: { memo }, token: await getAccessToken(), responseFormat: "plain" });
+}
+
+/** 이미 시작했으면 처음 마감 시각을 그대로 준다 */
+export async function startPtPresentation(id: string): Promise<PtState> {
+  await requireMember();
+  if ((await getDataMode()) === "mock") return startDemoPresentation(id);
+  return call<PtState>(`${interviewPath(id)}/pt/presentation`, {});
 }
 
 export async function finishInterview(id: string) {

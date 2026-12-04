@@ -1,0 +1,255 @@
+/* 면접실(InterviewRoom)과 같은 배치다. 기사와 메모가 들어가 패널이 조금 넓다 */
+.room {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-height: 100dvh;
+  padding: var(--space-8);
+  background: var(--color-stage-edge);
+  color: var(--color-dark-text);
+  isolation: isolate;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.status {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-8);
+  left: var(--space-8);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.375rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-stage-chip);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-full);
+}
+
+.red {
+  background: var(--color-rec);
+}
+
+.yellow {
+  background: var(--color-dark-warning);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 34rem);
+  max-height: calc(100dvh - 2 * var(--space-8));
+  padding: var(--space-8);
+  overflow-y: auto;
+  border: 1px solid var(--color-dark-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-dark-bg);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.stepName {
+  flex: 1;
+  font-weight: 500;
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-dark-accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.title {
+  margin-top: var(--space-6);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: var(--leading-room);
+  letter-spacing: -0.02em;
+}
+
+.help {
+  margin-top: var(--space-2);
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.articles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.article {
+  margin-top: var(--space-6);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-dark-surface);
+}
+
+.articles .article {
+  margin-top: 0;
+}
+
+.articleTitle {
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: var(--leading-md);
+}
+
+.meta {
+  margin-top: var(--space-1);
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
+}
+
+.summary {
+  margin-top: var(--space-3);
+  color: var(--color-dark-text-muted);
+  line-height: var(--leading-body);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-dark-accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.memo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: var(--space-6);
+}
+
+.memoLabel {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 500;
+}
+
+.saved {
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.bad {
+  color: var(--color-rec);
+}
+
+.textarea {
+  flex: 1;
+  min-height: 12rem;
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-dark-border);
+  border-radius: var(--radius-md);
+  background: var(--color-dark-surface);
+  color: var(--color-dark-text);
+  font: inherit;
+  line-height: var(--leading-body);
+  resize: vertical;
+}
+
+.error {
+  margin-top: var(--space-4);
+  color: var(--color-rec);
+  font-size: var(--text-sm);
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: var(--space-6);
+}
+
+.sending {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: var(--space-8);
+}
+
+.sendingTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+@media (max-width: 64rem) {
+  .room {
+    flex-direction: column;
+    padding: var(--space-4);
+  }
+
+  .stage {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    height: 35dvh;
+    margin-bottom: var(--space-4);
+    border-radius: var(--radius-md);
+  }
+
+  .status {
+    top: var(--space-6);
+    left: var(--space-6);
+  }
+
+  .panel {
+    flex: 1;
+    width: 100%;
+    max-height: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .panel {
+    padding: var(--space-5);
+  }
+}

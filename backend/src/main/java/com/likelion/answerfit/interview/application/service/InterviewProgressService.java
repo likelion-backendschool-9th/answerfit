@@ -23,7 +23,10 @@ import com.likelion.answerfit.interview.application.port.in.InterviewProgressUse
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailure;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore;
+import com.likelion.answerfit.interview.application.port.out.InterviewStore.PtStart;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore.SectionPlan;
+import com.likelion.answerfit.interview.application.port.out.NewsSearch;
+import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
@@ -57,9 +60,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     /** 목소리마다 AI 서버(Edge TTS)의 음성 이름 */
     private final Map<SpeechVoice, String> voices;
     private final Clock clock;
+    private final PtArticlePicker articles;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
-            UsageUseCase usages, BlobStoragePort files, Map<SpeechVoice, String> voices, Clock clock) {
+            UsageUseCase usages, BlobStoragePort files, Map<SpeechVoice, String> voices, Clock clock,
+            PtArticlePicker articles) {
+        this.articles = articles;
         this.store = store;
         this.ai = ai;
         this.members = members;
@@ -89,12 +95,21 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
                             client.planPersonalityQuestions(store.personalitySource(memberId, part)), List.of());
                     case EXPERIENCE -> new SectionPlan(section, List.of(),
                             client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), part)));
-                    case PT -> throw invalid("PT 면접은 아직 준비 중이에요.");
+                    case PT -> new SectionPlan(section, List.of(), List.of(), new PtStart(ptArticles(), clock.instant()));
                 });
             }
             return store.create(memberId, setup, plans);
         } catch (AiFailure failure) {
             throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
+        }
+    }
+
+    /** 네이버 뉴스 키가 없거나 후보를 찾지 못하면 회차를 만들지 않는다. */
+    private List<NewsSearch.NewsItem> ptArticles() {
+        try {
+            return articles.pick();
+        } catch (NewsSearch.Unavailable unavailable) {
+            throw new CustomException(ErrorCode.PT_ARTICLES_UNAVAILABLE);
         }
     }
 
@@ -117,7 +132,11 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (sections.size() > 1 && setup.mode() != RunMode.REAL) throw invalid("유형 묶기는 실전 모드에서만 할 수 있어요.");
         if (sections.stream().map(Section::type).distinct().count() != sections.size()) throw invalid("같은 유형은 한 번만 고를 수 있어요.");
         // 공기업은 경험면접만 공기업 기준으로 평가하고, CS·인성은 사기업 기준을 쓴다(AI 서버가 정한다).
-        if (sections.stream().anyMatch(section -> section.type() == InterviewType.PT)) throw invalid("PT 면접은 아직 준비 중이에요.");
+        if (sections.stream().anyMatch(section -> section.type() == InterviewType.PT)
+                && (sections.size() > 1 || setup.company() != CompanyType.PRIVATE)) {
+            // PT 평가 기준(pt.json)은 사기업 기사 과제뿐이고, 준비·발표 시간이 있어 다른 유형과 묶지 않는다.
+            throw invalid("PT 면접은 사기업으로 따로 볼 수 있어요.");
+        }
         if (sections.stream().anyMatch(section -> section.count() < 3 || section.count() > 8)) {
             throw invalid("질문 수는 유형마다 3~8개로 골라 주세요.");
         }
@@ -156,6 +175,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         var record = store.recordAnswer(memberId, sessionId, questionId, (short) seconds, text,
                 gazeScore == null ? null : gazeScore.shortValue());
         if (record.audioKey() != null) discardAudio(questionId, record.audioKey());
+        // 발표 질문 생성이 실패하면 같은 답을 다시 보내 재시도한다(replay여도 만든다).
+        var pt = store.ptQuestionSource(sessionId, questionId);
+        if (pt.isPresent()) {
+            preparePtQuestions(sessionId, pt.get());
+            return null;
+        }
         if (record.replay()) return record.existingFollowUp();
         InterviewAi client = ai.get();
         if (record.input() == null || client == null) return null;
@@ -164,6 +189,16 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         } catch (AiFailure failure) {
             // 턴 점검이 실패해도 면접은 다음 질문으로 이어 간다. 평가는 사전 검사를 VALID로 보고 진행한다.
             return null;
+        }
+    }
+
+    private void preparePtQuestions(long sessionId, InterviewAi.PtQuestionInput input) {
+        InterviewAi client = ai.get();
+        if (client == null) throw new CustomException(ErrorCode.QUESTION_AI_NOT_CONFIGURED, "발표 질문 생성이 아직 설정되지 않았어요.");
+        try {
+            store.addPtQuestions(sessionId, client.generatePtQuestions(input));
+        } catch (AiFailure failure) {
+            throw new CustomException(ErrorCode.QUESTION_AI_UNAVAILABLE, failure.getMessage());
         }
     }
 

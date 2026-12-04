@@ -75,7 +75,10 @@ public enum ErrorCode {
     QUESTION_AI_UNAVAILABLE(ErrorDomain.INFRA, "202", HttpStatus.BAD_GATEWAY, "답안 생성 서버와 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요."),
 
     // 3xx: AI 서버 상태(AI 토큰 관리)
-    AI_STATUS_UNAVAILABLE(ErrorDomain.INFRA, "301", HttpStatus.BAD_GATEWAY, "AI 서버에 닿지 못해 API 키를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    AI_STATUS_UNAVAILABLE(ErrorDomain.INFRA, "301", HttpStatus.BAD_GATEWAY, "AI 서버에 닿지 못해 API 키를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."),
+
+    // 4xx: PT 면접 기사 검색(네이버 뉴스)
+    PT_ARTICLES_UNAVAILABLE(ErrorDomain.INFRA, "401", HttpStatus.SERVICE_UNAVAILABLE, "PT 기사를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
 
 
     private final static String SERVICE_DOMAIN = "BACKEND";

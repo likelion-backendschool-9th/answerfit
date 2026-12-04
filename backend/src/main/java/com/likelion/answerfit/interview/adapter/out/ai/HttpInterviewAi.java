@@ -105,6 +105,34 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
+    public PtQuestions generatePtQuestions(PtQuestionInput input) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
+                .put("presentation", input.presentation()).put("memo", input.memo())
+                .put("questionCount", input.questionCount());
+        body.putObject("article").put("title", input.articleTitle()).put("summary", input.articleSummary())
+                .put("press", input.articlePress());
+        JsonNode response = post(generation, "/pt/question-sets", body, "발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        JsonNode target = response.path("presentationMeta");
+        if (target.path("targetUnitIds").isEmpty() || target.path("targetCriteriaIds").isEmpty()) {
+            throw new AiFailure("발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        }
+        ObjectNode presentationMeta = json.createObjectNode();
+        presentationMeta.set("rubricMeta", target);
+        List<GeneratedQuestion> questions = new ArrayList<>();
+        for (JsonNode question : response.path("questions")) {
+            String text = question.path("text").asString("").strip();
+            if (text.isEmpty() || text.length() > 500) continue;
+            ObjectNode meta = json.createObjectNode();
+            meta.putObject("rubricMeta").putArray("targetUnitIds").add(question.path("targetUnitId").asString(""));
+            questions.add(new GeneratedQuestion(text, question.path("intent").asString(null), null, null, meta));
+        }
+        if (questions.isEmpty()) throw new AiFailure("발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        return new PtQuestions(
+                questions.size() > input.questionCount() ? questions.subList(0, input.questionCount()) : questions,
+                presentationMeta);
+    }
+
+    @Override
     public List<PlannedQuestion> planPersonalityQuestions(PersonalitySetInput input) throws AiFailure {
         ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
                 .put("companyType", input.companyType().name()).put("questionCount", input.questionCount());

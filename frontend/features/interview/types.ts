@@ -54,3 +54,18 @@ export type Interview = { id: string; mode: InterviewMode; type: InterviewType; 
 /** gazeScore는 브라우저에서 잰 정면 응시 점수(0~100)이고, 재지 못했으면 null이다(#92) */
 export type AnswerInput = { interviewId: string; questionId: string; seconds: number; gazeScore: number | null };
 export type AnswerResult = { ok: true; followUp: Question | null } | { ok: false; error: string };
+
+/** PT 단계. 질의응답이 끝난 뒤는 면접 상태(분석 중·완료)로 본다 */
+export type PtPhase = "preparing" | "presenting" | "qna";
+/** 원문은 언론사 링크로만 연다. publishedAt은 ISO 시각 */
+export type PtArticle = { id: string; title: string; summary: string; press: string; url: string; publishedAt: string };
+/** 시각은 모두 서버 기준 ISO 시각이다. 화면은 serverTime과의 차이로 남은 시간을 그린다 */
+export type PtState = {
+  phase: PtPhase;
+  articles: PtArticle[];
+  selectedArticleId: string | null;
+  memo: string | null;
+  prepEndsAt: string;
+  presentationEndsAt: string | null;
+  serverTime: string;
+};

@@ -27,10 +27,13 @@ def require_single_thread(main_question_id: int, turns: Sequence[_Turn]) -> None
 
 
 def judge_delivery(
-    judged: Mapping[str, Mapping[str, Any]], answers: Sequence[str], cfg: ScoreConfig
+    judged: Mapping[str, Mapping[str, Any]],
+    answers: Sequence[str],
+    cfg: ScoreConfig,
+    delivery_keys: Mapping[str, str] = DELIVERY_KEYS,
 ) -> list[DeliveryJudgment]:
-    """근거가 없거나 답변에 없는 상은 중으로 낮춘다."""
-    items = [{"name": name, **judged[key]} for name, key in DELIVERY_KEYS.items()]
+    """근거가 없거나 답변에 없는 상은 중으로 낮춘다. delivery_keys는 {하위능력 이름: 스키마 키}다."""
+    items = [{"name": name, **judged[key]} for name, key in delivery_keys.items()]
     for item in items:
         item["evidence"] = unescape_data(item["evidence"]).strip()
         item["llm_level"] = item["level"]
