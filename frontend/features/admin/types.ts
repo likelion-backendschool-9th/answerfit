@@ -117,7 +117,8 @@ export type AuditAction =
   | "QUESTION_APPROVE" | "QUESTION_REJECT" | "QUESTION_REGENERATE"
   | "REPORT_HIDE" | "REPORT_DELETE" | "REPORT_DISMISS"
   | "AI_PROVIDER_CHANGE" | "AI_BUDGET_CHANGE"
-  | "NOTICE_CREATE" | "NOTICE_UPDATE" | "NOTICE_DELETE";
+  | "NOTICE_CREATE" | "NOTICE_UPDATE" | "NOTICE_DELETE"
+  | "MEMBER_LIST_VIEW" | "ADMIN_LIST_VIEW" | "QUESTION_LIST_VIEW" | "REPORT_LIST_VIEW";
 /** actor는 탈퇴한 관리자면 null이다. target은 조치할 때의 이름이나 내용 앞부분이다 */
 export type AuditLog = { id: string; at: string; actorId: string; actor: string | null; action: AuditAction; targetId: string | null; target: string | null; reason: string | null; detail: string | null };
 export type AuditLogPage = PageRange & { items: AuditLog[] };
