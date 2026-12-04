@@ -35,7 +35,8 @@
 
 - `/admin/page.tsx`의 `redirect(PATHS.adminQuestions)`를 대시보드 화면으로 바꾼다. 관리자 로그인 뒤 도착하는 곳이 `/admin`이다(`features/auth/actions.ts`, `features/auth/landing.ts`).
 - 새 API 없이 시작한다.
-  - 처리할 일: 승인 대기 질문 수, 처리 대기 신고 수(`getTodoCount`와 질문 관리의 `counts`), 최근 24시간 오류 수(오류 로그 API), 이번 달 AI 예산 사용률(AI 토큰 API).
+  - 처리할 일: 승인 대기 질문 수, 처리 대기 신고 수(`getQuestionCounts`), 오늘(한국 시간) 오류 수(오류 로그 API, 수준 오류), 이번 달 AI 예산 사용률(AI 토큰 API). 오류 로그 API는 날짜 단위로만 걸러서 "최근 24시간" 대신 "오늘"로 센다.
+  - AI 예산은 지금 쓰는 모델만 본다. 80%부터 주의(노랑), 100%부터 위험(빨강)이다. 예산이 없으면 쓴 돈만, 비용을 못 읽으면 비운다(`features/admin/dashboard.ts`).
   - 핵심 숫자: 이번 주 가입, 오늘 로그인, 이번 달 면접(`GET /api/v1/admin/members/summary`).
 - 각 숫자를 누르면 해당 화면으로 간다. 승인 대기는 `/admin/questions?tab=pending`, 신고는 `?tab=reports`로 간다.
 - 한 API가 실패해도 나머지 카드는 보인다. 실패한 카드만 "불러오지 못했어요"를 보인다.
