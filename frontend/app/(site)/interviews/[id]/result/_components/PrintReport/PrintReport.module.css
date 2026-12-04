@@ -95,7 +95,7 @@
   .coverTop {
     padding: 22mm 20mm 18mm;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--palette-background-light);
   }
 
   .coverBrand {
@@ -110,7 +110,7 @@
 
   .coverEyebrow {
     margin-top: 34mm;
-    color: #7ea1f7;
+    color: color-mix(in srgb, var(--color-accent) 55%, var(--palette-background-light));
     font-family: var(--font-mono);
     font-size: 8.5pt;
     font-weight: 600;
@@ -129,7 +129,7 @@
     margin-top: 10pt;
     padding-top: 10pt;
     border-top: 0.75pt solid rgb(255 255 255 / 25%);
-    color: #dbe3f7;
+    color: color-mix(in srgb, var(--color-accent) 15%, var(--palette-background-light));
     font-size: 13pt;
     font-weight: 500;
   }
@@ -298,7 +298,7 @@
   .barTrack {
     height: 5pt;
     border-radius: 3pt;
-    background: #eceef3;
+    background: var(--palette-line-light);
     overflow: hidden;
   }
 
@@ -338,17 +338,17 @@
   }
 
   .grade.good {
-    background: #e2f0eb;
+    background: color-mix(in srgb, var(--palette-success-light) 12%, var(--palette-background-light));
     color: var(--palette-success-light);
   }
 
   .grade.neutral {
-    background: #e6ecfa;
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--palette-background-light));
     color: var(--color-accent);
   }
 
   .grade.bad {
-    background: #f7efe6;
+    background: color-mix(in srgb, var(--palette-caution-light) 10%, var(--palette-background-light));
     color: var(--palette-caution-light);
   }
 
@@ -374,7 +374,7 @@
     padding: 0 4pt;
     border-radius: 2pt;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--palette-background-light);
     font-family: var(--font-mono);
     font-size: 8pt;
     line-height: 1.6;
@@ -411,12 +411,12 @@
 
   .highlight.good {
     border-color: var(--palette-success-light);
-    background: #eef6f2;
+    background: color-mix(in srgb, var(--palette-success-light) 7%, var(--palette-background-light));
   }
 
   .highlight.bad {
     border-color: var(--palette-caution-light);
-    background: #fbf5ee;
+    background: color-mix(in srgb, var(--palette-caution-light) 6%, var(--palette-background-light));
   }
 
   .highlightName {
@@ -452,7 +452,7 @@
   .table th {
     padding: 5pt 7pt;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--palette-background-light);
     font-weight: 600;
     text-align: left;
   }
@@ -469,7 +469,7 @@
   }
 
   .table tbody tr:nth-child(even) {
-    background: #f8f9fb;
+    background: var(--palette-fill-light);
   }
 
   .label {
@@ -498,7 +498,7 @@
     padding: 1pt 8pt;
     border-radius: 3pt;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--palette-background-light);
     font-family: var(--font-mono);
     font-size: 11pt;
     font-weight: 700;
@@ -532,8 +532,8 @@
     margin: 2.5mm 0 0;
     padding: 3mm 4.5mm;
     border-left: 2.5pt solid var(--color-accent);
-    background: #f8f9fb;
-    color: #3a3d45;
+    background: var(--palette-fill-light);
+    color: var(--color-text);
     line-height: 1.75;
   }
 
@@ -604,13 +604,13 @@
 
   .chips .said {
     border-color: transparent;
-    background: #e2f0eb;
+    background: color-mix(in srgb, var(--palette-success-light) 12%, var(--palette-background-light));
     color: var(--palette-success-light);
   }
 
   .chips .missed {
     border-color: transparent;
-    background: #fae6e5;
+    background: color-mix(in srgb, var(--palette-alert-light) 12%, var(--palette-background-light));
     color: var(--palette-alert-light);
   }
 
@@ -618,7 +618,7 @@
     margin-top: 4mm;
     padding: 3mm 4.5mm;
     border-radius: 4pt;
-    background: #f9f3ec;
+    background: color-mix(in srgb, var(--palette-caution-light) 8%, var(--palette-background-light));
     break-inside: avoid;
   }
 
