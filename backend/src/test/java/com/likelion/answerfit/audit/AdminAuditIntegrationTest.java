@@ -131,4 +131,19 @@ class AdminAuditIntegrationTest {
 
         logs("").andExpect(jsonPath("$.data.totalCount").value(1));
     }
+
+    @Test
+    void 개인정보_목록을_보면_남기고_10분_안에_다시_보면_남기지_않는다() throws Exception {
+        mvc.perform(get("/api/v1/admin/members").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/members").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/questions?keyword=Q-0001").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/usage").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/members").header("Authorization", bearer(member))).andExpect(status().isForbidden());
+
+        logs("").andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].action").value("QUESTION_LIST_VIEW"))
+                .andExpect(jsonPath("$.data.items[0].detail").value("keyword=Q-0001"))
+                .andExpect(jsonPath("$.data.items[1].action").value("MEMBER_LIST_VIEW"))
+                .andExpect(jsonPath("$.data.items[1].actorId").value(admin.getId().toString()));
+    }
 }
