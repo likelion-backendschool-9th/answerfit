@@ -13,7 +13,8 @@ public record NotificationEvent(String eventId, Kind kind, Long recipientId, lon
         Objects.requireNonNull(kind);
         Objects.requireNonNull(occurredAt);
         if (eventId == null || eventId.isBlank() || eventId.length() > 180 || targetId <= 0
-                || (kind == Kind.NOTICE_PUBLISHED ? recipientId != null : recipientId == null || recipientId <= 0)) {
+                || (recipientId == null ? kind != Kind.NOTICE_PUBLISHED && kind != Kind.ADMIN_MESSAGE
+                        : kind == Kind.NOTICE_PUBLISHED || recipientId <= 0)) {
             throw new IllegalArgumentException("Invalid notification event identity or recipient");
         }
         if (kind == Kind.VIDEO_EXPIRING && (videoExpiresAt == null || !videoExpiresAt.isAfter(occurredAt))) {

@@ -16,4 +16,6 @@ public interface NotificationInboxStore {
     Optional<ReadResult> markRead(long memberId, long notificationId, Instant now);
     void save(NotificationEvent event, String content, Instant expiresAt);
     Map<Long, Version> versions(Set<Long> memberIds);
+    /** 관리자가 보낸 메시지를 알림 문장으로. 회원 전체에게 보낸 것은 글만, 관리자에게 보낸 것은 "보낸 관리자: 글"이다 */
+    Optional<String> adminMessage(long messageId);
 }

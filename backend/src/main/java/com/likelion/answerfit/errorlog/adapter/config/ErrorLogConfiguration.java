@@ -8,13 +8,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.likelion.answerfit.errorlog.adapter.in.logging.ErrorLogAppender;
 import com.likelion.answerfit.errorlog.adapter.in.scheduling.ErrorLogWorker;
 import com.likelion.answerfit.errorlog.adapter.out.ai.HttpAiErrorLogs;
+import com.likelion.answerfit.errorlog.adapter.out.notification.NotificationErrorAlert;
 import com.likelion.answerfit.errorlog.application.port.out.AiErrorLogPort;
 import com.likelion.answerfit.errorlog.application.port.out.ErrorLogStore;
 import com.likelion.answerfit.errorlog.application.service.ErrorLogService;
+import com.likelion.answerfit.notification.application.port.in.PublishNotificationEvent;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,8 +33,10 @@ class ErrorLogConfiguration {
     }
 
     @Bean
-    ErrorLogService errorLogService(ErrorLogStore store, ObjectProvider<AiErrorLogPort> ai) {
-        return new ErrorLogService(store, ai.getIfAvailable(), Clock.systemUTC());
+    ErrorLogService errorLogService(ErrorLogStore store, ObjectProvider<AiErrorLogPort> ai, JdbcTemplate jdbc,
+            PublishNotificationEvent notifications, PlatformTransactionManager transactions) {
+        return new ErrorLogService(store, ai.getIfAvailable(),
+                new NotificationErrorAlert(jdbc, notifications, new TransactionTemplate(transactions)), Clock.systemUTC());
     }
 
     @Bean
