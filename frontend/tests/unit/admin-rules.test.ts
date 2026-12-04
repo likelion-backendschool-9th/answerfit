@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { bankHref, errorLogsHref, errorLogTime, readErrorLogQuery, searchErrorLogs, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { auditLogsHref, readAuditLogQuery, bankHref, errorLogsHref, errorLogTime, readErrorLogQuery, searchErrorLogs, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, ErrorLog, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
@@ -197,5 +197,14 @@ describe("오류 로그", () => {
       expect(readErrorLogQuery(Object.fromEntries(new URL(errorLogsHref(query, { page: query.page }), "http://x").searchParams))).toEqual(query);
     }
     expect(errorLogsHref(readErrorLogQuery({}))).toBe("/admin/error-logs");
+  });
+});
+
+describe("관리자 이력 조건", () => {
+  it("모르는 조치와 날짜는 버리고 주소로 되돌린다", () => {
+    expect(readAuditLogQuery({ action: "constructor", since: "어제", actor: "" })).toEqual({ actorId: null, action: null, since: "", until: "", page: 1 });
+    const query = readAuditLogQuery({ actor: "7", action: "MEMBER_SUSPEND", since: "2026-12-01", page: "3" });
+    expect(auditLogsHref(query)).toBe("/admin/audit-logs?actor=7&action=MEMBER_SUSPEND&since=2026-12-01");
+    expect(auditLogsHref(query, { page: 2 })).toContain("page=2");
   });
 });
