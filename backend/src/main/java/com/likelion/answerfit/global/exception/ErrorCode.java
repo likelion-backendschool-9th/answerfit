@@ -39,6 +39,9 @@ public enum ErrorCode {
     CANNOT_SUSPEND_SELF(ErrorDomain.BUSINESS, "114", HttpStatus.CONFLICT, "자기 자신은 이용 정지할 수 없어요."),
     ALREADY_SUSPENDED(ErrorDomain.BUSINESS, "115", HttpStatus.CONFLICT, "이미 이용 정지된 회원이에요."),
     NOT_SUSPENDED(ErrorDomain.BUSINESS, "116", HttpStatus.CONFLICT, "이용 정지된 회원이 아니에요."),
+    CANNOT_REVOKE_SELF(ErrorDomain.BUSINESS, "117", HttpStatus.CONFLICT, "자기 자신은 관리자에서 해제할 수 없어요."),
+    ALREADY_ADMIN(ErrorDomain.BUSINESS, "118", HttpStatus.CONFLICT, "이미 관리자인 회원이에요."),
+    NOT_ADMIN(ErrorDomain.BUSINESS, "119", HttpStatus.CONFLICT, "관리자가 아닌 회원이에요."),
 
     // 2xx: 관리자 문제은행
     ADMIN_QUESTION_NOT_FOUND(ErrorDomain.BUSINESS, "301", HttpStatus.NOT_FOUND, "질문을 찾을 수 없습니다."),

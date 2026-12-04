@@ -14,6 +14,7 @@ BEGIN;
 \i /answerfit/sql/ai-token-budget-postgresql.sql
 \i /answerfit/sql/error-logs-postgresql.sql
 \i /answerfit/sql/pt-interview-postgresql.sql
+\i /answerfit/sql/admin-roles-postgresql.sql
 COMMIT;
 
 -- 알림 SQL은 자체 트랜잭션으로 실행된다.
