@@ -279,7 +279,7 @@ export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPag
 
 type AuditLogResponse = { items: AuditLogPage["items"]; page: number; pageSize: number; totalCount: number; totalPages: number };
 
-/** 서버가 거르고 나눈 한 쪽. 이력은 지우지 않는다(docs/backend/audit/README.md) */
+/** 서버가 거르고 나눈 한 쪽. 1년이 지난 이력은 서버가 지운다(docs/backend/audit/README.md) */
 export async function getAuditLogs(logQuery: AuditLogQuery): Promise<AuditLogPage> {
   if (await inMock()) return searchAuditLogs(await listDemoAuditLogs(), logQuery);
   const result = await call<AuditLogResponse>(`/audit-logs?${query({
