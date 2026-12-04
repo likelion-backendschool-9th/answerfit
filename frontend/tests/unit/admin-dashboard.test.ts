@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { budgetFigure } from "@/features/admin/dashboard";
-import { completionRate, usageTotals } from "@/features/admin/usage";
+import { completionRate, evasiveRate, questionStatsHref, readStatsKind, usageTotals } from "@/features/admin/usage";
 import type { ProviderTokens } from "@/features/aitoken/types";
 
 const provider = (change: Partial<ProviderTokens>): ProviderTokens => ({
@@ -34,5 +34,15 @@ describe("이용 통계 합계", () => {
     expect(usageTotals([day(10, 4, 3), day(21, 0, 0)])).toEqual({ signups: 2, withdrawals: 0, activeAverage: 16, activePeak: 21, started: 4, completed: 3, rate: 0.75 });
     expect(usageTotals([]).rate).toBeNull();
     expect(completionRate(0, 0)).toBeNull();
+  });
+});
+
+describe("질문 통계 조건", () => {
+  it("모르는 유형은 CS로 읽고 기본값은 주소에서 뺀다", () => {
+    expect(readStatsKind({ kind: "pt" })).toBe("cs");
+    expect(questionStatsHref("cs", "week")).toBe("/admin/question-stats");
+    expect(questionStatsHref("experience", "quarter")).toBe("/admin/question-stats?kind=experience&range=quarter");
+    expect(evasiveRate(0, 0)).toBeNull();
+    expect(evasiveRate(4, 1)).toBe(0.25);
   });
 });
