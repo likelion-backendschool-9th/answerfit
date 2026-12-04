@@ -1,5 +1,6 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
+import { grantDemoAdmin, listDemoAdmins, revokeDemoAdmin } from "@/demo/admins";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
@@ -9,7 +10,7 @@ import { toQuestionCategories, type CategoryResponse } from "@/features/question
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import { BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, searchErrorLogs, sortReasons, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
-import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
+import type { AdminAccount, AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
 const segment = encodeURIComponent;
@@ -242,7 +243,24 @@ export async function changeInterviewLimit(id: string, setting: LimitSetting): P
   return true;
 }
 
-type ErrorLogResponse = { items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
+// ---------- 관리자 계정 (docs/backend/user/admin-roles.md) ----------
+
+export async function getAdmins(): Promise<AdminAccount[]> {
+  return (await inMock()) ? listDemoAdmins() : call("/admins");
+}
+
+/** 거절은 서버 문장(ApiError)으로 온다 */
+export async function grantAdmin(email: string) {
+  if (await inMock()) await grantDemoAdmin(email);
+  else await call("/admins", "POST", { email });
+}
+
+export async function revokeAdmin(id: string) {
+  if (await inMock()) await revokeDemoAdmin(id);
+  else await call(`/admins/${segment(id)}`, "DELETE");
+}
+
+type ErrorLogResponse ={ items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
 
 /** 서버가 거르고 나눈 한 쪽. 서버는 14일 동안의 경고·오류를 보관한다 */
 export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPage> {

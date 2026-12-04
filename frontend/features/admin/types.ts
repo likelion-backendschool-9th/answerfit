@@ -97,6 +97,9 @@ export type AdminMember = {
 };
 export type MemberSummary = { joinedThisWeek: number; seenToday: number; interviewsThisMonth: number; releasedThisWeek: number };
 
+/** 지정 기록이 없으면(SQL로 지정한 첫 관리자 등) grantedOn·grantedBy가 null이다. self는 로그인한 관리자 자신인지다 */
+export type AdminAccount = { id: string; nickname: string; email: string; /** YYYY-MM-DD */ grantedOn: string | null; grantedBy: string | null; self: boolean };
+
 export type ActionResult = { error?: string };
 
 /** 오류 로그. 서버가 경고(WARN) 이상만 모은다 */

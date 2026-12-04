@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { approve, changeInterviewLimit, generateAnswer, getCategories, regenerateAnswer, reject, release, removeBank, restoreQuestion, saveBank, settleReports, suspend, type RemoveResult } from "./api";
+import { approve, changeInterviewLimit, generateAnswer, getCategories, grantAdmin, regenerateAnswer, reject, release, removeBank, restoreQuestion, revokeAdmin, saveBank, settleReports, suspend, type RemoveResult } from "./api";
 import { cleanDraft, draftErrors, moderationReasonError, readInterviewLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
 import type { ActionResult, BankQuestion, QuestionDraft, ReportAction } from "./types";
 
@@ -120,4 +120,20 @@ export async function changeInterviewLimitAction(id: string, raw: string, unlimi
   const read = readInterviewLimit(raw);
   if ("error" in read) return { error: read.error };
   return attempt(() => changeInterviewLimit(id, read.value), "회원을 찾지 못했어요.");
+}
+
+/** 빈 이메일은 보내지 않는다. 나머지 거절(없는 회원, 이미 관리자, 정지된 회원)은 서버 문장을 보인다 */
+export async function grantAdminAction(email: string): Promise<ActionResult> {
+  if (typeof email !== "string" || !email.trim()) return { error: "관리자로 지정할 회원의 이메일을 써 주세요." };
+  return attempt(async () => {
+    await grantAdmin(email.trim());
+    return true;
+  }, "");
+}
+
+export async function revokeAdminAction(id: string): Promise<ActionResult> {
+  return attempt(async () => {
+    await revokeAdmin(id);
+    return true;
+  }, "");
 }
