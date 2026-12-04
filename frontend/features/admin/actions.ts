@@ -3,8 +3,8 @@
 import { refresh } from "next/cache";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { approve, changeInterviewLimit, generateAnswer, getCategories, grantAdmin, regenerateAnswer, reject, release, removeBank, restoreQuestion, revokeAdmin, saveBank, settleReports, suspend, type RemoveResult } from "./api";
-import { cleanDraft, draftErrors, moderationReasonError, readInterviewLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
+import { approve, changeInterviewLimit, generateAnswer, getCategories, grantAdmin, regenerateAnswer, sendAdminMessage, sendMessage, reject, release, removeBank, restoreQuestion, revokeAdmin, saveBank, settleReports, suspend, type RemoveResult } from "./api";
+import { cleanDraft, draftErrors, messageError, moderationReasonError, readInterviewLimit, releaseOn, suspendError, type DraftErrors, type SuspendPeriod } from "./rules";
 import type { ActionResult, BankQuestion, QuestionDraft, ReportAction } from "./types";
 
 function messageOf(error: unknown) {
@@ -134,6 +134,25 @@ export async function grantAdminAction(email: string): Promise<ActionResult> {
 export async function revokeAdminAction(id: string): Promise<ActionResult> {
   return attempt(async () => {
     await revokeAdmin(id);
+    return true;
+  }, "");
+}
+
+/** 서버와 같은 규칙으로 먼저 거른다. 회원 전체에게 보낸다 */
+export async function sendMessageAction(content: string): Promise<ActionResult> {
+  const error = typeof content === "string" ? messageError(content) : "메시지를 써 주세요.";
+  if (error) return { error };
+  return attempt(async () => {
+    await sendMessage(content.trim());
+    return true;
+  }, "");
+}
+
+export async function sendAdminMessageAction(id: string, content: string): Promise<ActionResult> {
+  const error = typeof content === "string" ? messageError(content) : "메시지를 써 주세요.";
+  if (error) return { error };
+  return attempt(async () => {
+    await sendAdminMessage(id, content.trim());
     return true;
   }, "");
 }

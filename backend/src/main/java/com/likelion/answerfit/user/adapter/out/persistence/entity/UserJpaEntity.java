@@ -52,7 +52,7 @@ public class UserJpaEntity {
     @Column(name = "role", nullable = false, length = 20, updatable = false)
     private Role role;
 
-    /** 관리자로 지정한 시각과 지정한 관리자. SQL로 지정한 첫 관리자와 임시 관리자는 비어 있다. UserPort.changeRole로만 바꾼다 */
+    /** 관리자로 지정한 시각과 지정한 관리자. SQL로 지정한 첫 관리자는 비어 있다. UserPort.changeRole로만 바꾼다 */
     @Column(name = "admin_granted_at", insertable = false, updatable = false)
     private Instant adminGrantedAt;
 

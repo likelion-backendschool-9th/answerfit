@@ -4,7 +4,7 @@
 
 ## 시나리오
 
-- `S1` `GET /api/v1/admin/admins`는 탈퇴하지 않은 관리자를 준다. 한 줄은 `id`(문자열), 닉네임, 이메일, 지정일(`grantedOn`, 한국 시간 YYYY-MM-DD), 지정한 관리자의 닉네임(`grantedBy`), 요청한 관리자 자신인지(`self`)다. 지정 기록이 없는 관리자(SQL로 지정한 첫 관리자, 임시 관리자)는 `grantedOn`·`grantedBy`가 null이고 맨 앞에 온다. 그다음은 지정한 순서다.
+- `S1` `GET /api/v1/admin/admins`는 탈퇴하지 않은 관리자를 준다. 한 줄은 `id`(문자열), 닉네임, 이메일, 지정일(`grantedOn`, 한국 시간 YYYY-MM-DD), 지정한 관리자의 닉네임(`grantedBy`), 요청한 관리자 자신인지(`self`)다. 지정 기록이 없는 관리자(SQL로 지정한 첫 관리자)는 `grantedOn`·`grantedBy`가 null이고 맨 앞에 온다. 그다음은 지정한 순서다.
 - `S2` `POST /api/v1/admin/admins`(`{ email }`)로 회원을 관리자로 올린다. 이메일은 앞뒤 공백을 빼고 대소문자를 무시해 찾는다.
 - `S3` 빈 이메일은 `INVALID_INPUT`(400), 없거나 탈퇴한 회원은 `USER_NOT_FOUND`(404), 이미 관리자면 `ALREADY_ADMIN`(409, 118), 이용 정지 중이면 `ALREADY_SUSPENDED`(409, 115)다.
 - `S4` `DELETE /api/v1/admin/admins/{id}`로 일반 회원으로 내린다. 자기 자신은 `CANNOT_REVOKE_SELF`(409, 117), 관리자가 아니면 `NOT_ADMIN`(409, 119), 없거나 탈퇴한 회원은 `USER_NOT_FOUND`(404)다. 다른 관리자는 해제할 수 있다.

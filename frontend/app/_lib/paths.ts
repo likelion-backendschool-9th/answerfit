@@ -25,6 +25,7 @@ export const PATHS = {
   adminAiTokens: "/admin/ai-tokens",
   adminErrorLogs: "/admin/error-logs",
   adminNotices: "/admin/notices",
+  adminMessages: "/admin/messages",
   adminUsage: "/admin/usage",
   adminQuestionStats: "/admin/question-stats",
   adminAuditLogs: "/admin/audit-logs",

@@ -37,6 +37,12 @@ class JdbcAdminAuditStore implements AdminAuditStore {
     }
 
     @Override
+    public int deleteBefore(Instant cutoff) {
+        return jdbc.update("delete from admin_audit_logs where occurred_at < :cutoff",
+                new MapSqlParameterSource("cutoff", Timestamp.from(cutoff)));
+    }
+
+    @Override
     public Page search(Query query) {
         var params = new MapSqlParameterSource();
         List<String> where = new ArrayList<>();

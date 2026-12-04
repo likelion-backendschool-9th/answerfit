@@ -297,9 +297,19 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   REPORT_HIDE: "신고 질문 숨김", REPORT_DELETE: "신고 질문 삭제", REPORT_DISMISS: "신고 기각",
   AI_PROVIDER_CHANGE: "AI 모델 변경", AI_BUDGET_CHANGE: "AI 예산 변경",
   NOTICE_CREATE: "공지 등록", NOTICE_UPDATE: "공지 수정", NOTICE_DELETE: "공지 삭제",
+  MESSAGE_SEND_ALL: "전체 메시지 발송", MESSAGE_SEND_ADMIN: "관리자 메시지 발송",
+  MEMBER_LIST_VIEW: "회원 목록 열람", ADMIN_LIST_VIEW: "관리자 목록 열람", QUESTION_LIST_VIEW: "질문 목록 열람", REPORT_LIST_VIEW: "신고 목록 열람",
 };
 
 /** actorId·action이 null이면 모두 본다. since·until은 서울 날짜(yyyy-MM-dd)이고 비우면 기간 제한이 없다 */
+/** 알림 한 줄에 들어가는 길이. 서버와 같다(docs/backend/notification/admin-message.md) */
+export const MESSAGE_MAX = 200;
+
+export function messageError(content: string): string | undefined {
+  const text = content.trim();
+  if (!text || text.length > MESSAGE_MAX || /[\r\n]/.test(text)) return `메시지는 줄바꿈 없이 1~${MESSAGE_MAX}자로 써 주세요.`;
+}
+
 export type AuditLogQuery = { actorId: string | null; action: AuditAction | null; since: string; until: string; page: number };
 
 export function readAuditLogQuery(params: Params): AuditLogQuery {

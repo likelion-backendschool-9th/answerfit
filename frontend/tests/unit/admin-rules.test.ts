@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pageNumbers } from "@/components/ui/Pagination/pages";
-import { auditLogsHref, readAuditLogQuery, bankHref, errorLogsHref, errorLogTime, readErrorLogQuery, searchErrorLogs, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
+import { auditLogsHref, readAuditLogQuery, bankHref, errorLogsHref, errorLogTime, readErrorLogQuery, searchErrorLogs, changedFields, cleanDraft, countReasons, dayLabel, draftErrors, isSuspended, MESSAGE_MAX, messageError, membersHref, MOCK_CATEGORIES, moderationReasonError, partialListNotice, pickReport, readBankQuery, readInterviewLimit, readMemberQuery, readTab, reasonLabel, releaseOn, reportHref, searchBank, searchMembers, seenLabel, shortTime, sortReasons, suspendedLabel, suspendError, tabHref } from "@/features/admin/rules";
 import type { AdminMember, ErrorLog, BankQuestion, QuestionDraft, ReportedQuestion, ReportStatus } from "@/features/admin/types";
 
 const q = (id: string, change: Partial<BankQuestion> = {}): BankQuestion => ({ id, code: `Q-${id}`, revision: "0", kind: "cs", categoryId: "네트워크", category: "네트워크", text: `질문 ${id}`, answerState: "ready", hidden: false, source: null, likes: 0, updatedOn: "2026-11-01", answer: "", hint: "", keywords: [], canRestore: false, canRegenerate: true, ...change });
@@ -206,5 +206,15 @@ describe("관리자 이력 조건", () => {
     const query = readAuditLogQuery({ actor: "7", action: "MEMBER_SUSPEND", since: "2026-12-01", page: "3" });
     expect(auditLogsHref(query)).toBe("/admin/audit-logs?actor=7&action=MEMBER_SUSPEND&since=2026-12-01");
     expect(auditLogsHref(query, { page: 2 })).toContain("page=2");
+  });
+});
+
+describe("관리자 메시지", () => {
+  it("줄바꿈 없는 1~200자만 받는다", () => {
+    expect(messageError("  점검 안내  ")).toBeUndefined();
+    expect(messageError("가".repeat(MESSAGE_MAX))).toBeUndefined();
+    expect(messageError("   ")).toBeDefined();
+    expect(messageError("가".repeat(MESSAGE_MAX + 1))).toBeDefined();
+    expect(messageError("첫 줄\n둘째 줄")).toBeDefined();
   });
 });

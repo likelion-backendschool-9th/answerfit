@@ -129,6 +129,9 @@ class NotificationController {
                 case VIDEO_EXPIRING, VIDEO_DELETED -> "/my/interviews";
                 case ANALYSIS_COMPLETED -> "/interviews/" + source.targetId() + "/result";
                 case AI_QUOTA_EXHAUSTED -> "/admin/ai-tokens";
+                case ERROR_LOGGED -> "/admin/error-logs";
+                // 한 줄 글이라 열어 볼 곳이 없다. 누르면 읽음만 표시한다
+                case ADMIN_MESSAGE -> null;
             };
             return new Item(Long.toString(source.id()), source.content(), href, source.occurredAt(), source.readAt());
         }

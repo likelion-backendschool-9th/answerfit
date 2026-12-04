@@ -3,17 +3,20 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { TextField } from "@/components/ui/TextField/TextField";
-import { grantAdminAction, revokeAdminAction } from "@/features/admin/actions";
+import { grantAdminAction, revokeAdminAction, sendAdminMessageAction } from "@/features/admin/actions";
+import { MESSAGE_MAX } from "@/features/admin/rules";
 import type { AdminAccount } from "@/features/admin/types";
 import { ConfirmDialog } from "../../../_components/ConfirmDialog/ConfirmDialog";
 import styles from "./AdminAccounts.module.css";
 
-/** 지정은 이메일로, 해제는 줄마다. 둘 다 확인 창을 거친다. 목록은 서버 액션이 끝나면 다시 그려진다 */
+/** 지정은 이메일로, 해제와 메시지는 줄마다. 모두 창을 거친다. 목록은 서버 액션이 끝나면 다시 그려진다 */
 export function AdminAccounts({ items }: { items: AdminAccount[] }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
   const [granting, setGranting] = useState(false);
   const [target, setTarget] = useState<AdminAccount | null>(null);
+  const [recipient, setRecipient] = useState<AdminAccount | null>(null);
+  const [message, setMessage] = useState("");
 
   return (
     <>
@@ -68,9 +71,14 @@ export function AdminAccounts({ items }: { items: AdminAccount[] }) {
                   {admin.self ? (
                     <span className={styles.me}>나</span>
                   ) : (
-                    <button type="button" className={styles.revoke} aria-label={`${admin.nickname} 관리자 해제`} onClick={() => setTarget(admin)}>
-                      해제
-                    </button>
+                    <div className={styles.buttons}>
+                      <button type="button" className={styles.message} aria-label={`${admin.nickname}님에게 메시지`} onClick={() => setRecipient(admin)}>
+                        메시지
+                      </button>
+                      <button type="button" className={styles.revoke} aria-label={`${admin.nickname} 관리자 해제`} onClick={() => setTarget(admin)}>
+                        해제
+                      </button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -96,6 +104,25 @@ export function AdminAccounts({ items }: { items: AdminAccount[] }) {
         run={() => (target ? revokeAdminAction(target.id) : Promise.resolve({}))}
         onClose={() => setTarget(null)}
       />
+      <ConfirmDialog
+        open={recipient !== null}
+        title={`${recipient?.nickname ?? ""}님에게 메시지 보내기`}
+        description="받는 관리자의 알림함에 보낸 사람 이름과 함께 한 줄로 들어가요."
+        action="보내기"
+        tone="primary"
+        run={() => (recipient ? sendAdminMessageAction(recipient.id, message) : Promise.resolve({}))}
+        onClose={() => setRecipient(null)}
+        onDone={() => setMessage("")}
+      >
+        <TextField
+          label="메시지"
+          autoComplete="off"
+          maxLength={MESSAGE_MAX}
+          value={message}
+          hint={`${message.trim().length}/${MESSAGE_MAX}자`}
+          onChange={(event) => setMessage(event.target.value)}
+        />
+      </ConfirmDialog>
     </>
   );
 }

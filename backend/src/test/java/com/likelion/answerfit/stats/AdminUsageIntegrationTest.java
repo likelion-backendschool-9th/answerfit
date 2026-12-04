@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.likelion.answerfit.auth.application.port.out.AccessTokenPort;
+import com.likelion.answerfit.user.application.port.in.RecordMemberActivity;
 import com.likelion.answerfit.user.application.port.out.UserPort;
 import com.likelion.answerfit.user.domain.model.KoreanDate;
 import com.likelion.answerfit.user.domain.model.User;
@@ -39,6 +40,7 @@ class AdminUsageIntegrationTest {
     @Autowired private AccessTokenPort tokens;
     @Autowired private NamedParameterJdbcTemplate jdbc;
     @Autowired private JsonMapper json;
+    @Autowired private RecordMemberActivity activity;
 
     private User admin;
     private User member;
@@ -112,5 +114,19 @@ class AdminUsageIntegrationTest {
         // 가입은 setUp에서 이미 센 뒤라 그대로다
         assertThat(value(after, "signups")).isEqualTo(value(before, "signups")).isGreaterThanOrEqualTo(2);
         assertThat(LocalDate.parse(after.path("date").asString())).isEqualTo(KoreanDate.today());
+    }
+
+    @Test
+    void 활성_기록은_오늘을_포함한_90일만_남긴다() {
+        LocalDate today = KoreanDate.today();
+        for (int age : new int[] {90, 89, 0}) {
+            jdbc.update("insert into user_daily_activities (user_id, activity_date) values (:id, :day)",
+                    Map.of("id", member.getId(), "day", today.minusDays(age)));
+        }
+
+        activity.purgeExpired();
+
+        assertThat(jdbc.queryForList("select activity_date from user_daily_activities where user_id = :id",
+                Map.of("id", member.getId()), LocalDate.class)).containsExactlyInAnyOrder(today.minusDays(89), today);
     }
 }

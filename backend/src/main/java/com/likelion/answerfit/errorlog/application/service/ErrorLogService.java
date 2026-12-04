@@ -4,14 +4,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import com.likelion.answerfit.errorlog.application.port.in.ErrorLogUseCase;
 import com.likelion.answerfit.errorlog.application.port.out.AiErrorLogPort;
+import com.likelion.answerfit.errorlog.application.port.out.ErrorAlertPort;
 import com.likelion.answerfit.errorlog.application.port.out.ErrorLogStore;
 import com.likelion.answerfit.errorlog.application.port.out.ErrorLogStore.Entry;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public class ErrorLogService implements ErrorLogUseCase {
 
     /** 이보다 오래된 로그는 지운다 */
@@ -22,12 +27,20 @@ public class ErrorLogService implements ErrorLogUseCase {
 
     private final ErrorLogStore store;
     private final AiErrorLogPort ai;
+    private final ErrorAlertPort alert;
     private final Clock clock;
+    // 마지막으로 관리자에게 알린 시(epoch 시간). 한 시간에 한 번까지만 알린다
+    private final AtomicLong alertedHour = new AtomicLong(-1);
+
+    public ErrorLogService(ErrorLogStore store, AiErrorLogPort ai, Clock clock) {
+        this(store, ai, (hour, at) -> {}, clock);
+    }
 
     /** ai가 null이면 AI 서버 연결이 꺼져 있어 Spring 로그만 모은다 */
-    public ErrorLogService(ErrorLogStore store, AiErrorLogPort ai, Clock clock) {
+    public ErrorLogService(ErrorLogStore store, AiErrorLogPort ai, ErrorAlertPort alert, Clock clock) {
         this.store = store;
         this.ai = ai;
+        this.alert = alert;
         this.clock = clock;
     }
 
@@ -49,9 +62,24 @@ public class ErrorLogService implements ErrorLogUseCase {
         return store.search(query);
     }
 
-    /** Spring이 모아 둔 로그를 저장한다 */
+    /** Spring이 모아 둔 로그를 저장하고, ERROR가 있으면 관리자에게 알린다 */
     public void save(List<Entry> entries) {
-        if (!entries.isEmpty()) store.saveAll(entries);
+        if (entries.isEmpty()) return;
+        store.saveAll(entries);
+        if (entries.stream().anyMatch(entry -> "ERROR".equals(entry.level()))) alertAdmins();
+    }
+
+    private void alertAdmins() {
+        long hour = clock.instant().getEpochSecond() / 3600;
+        long previous = alertedHour.get();
+        if (previous == hour || !alertedHour.compareAndSet(previous, hour)) return;
+        try {
+            alert.alert(hour, clock.instant());
+        } catch (RuntimeException failure) {
+            // 로그는 이미 저장했다. 다음 ERROR에서 다시 알린다
+            alertedHour.compareAndSet(hour, previous);
+            log.warn("오류 알림을 보내지 못함: {}", failure.getClass().getSimpleName());
+        }
     }
 
     /** AI 서버에서 새 로그를 읽어 저장하고 저장한 수를 돌려준다. 보관 기간이 지난 것은 버린다 */

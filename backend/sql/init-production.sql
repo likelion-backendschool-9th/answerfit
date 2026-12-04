@@ -21,6 +21,7 @@ COMMIT;
 
 -- 알림 SQL은 자체 트랜잭션으로 실행된다.
 \i /answerfit/sql/notification-postgresql.sql
+\i /answerfit/sql/admin-messages-postgresql.sql
 
 BEGIN;
 \getenv app_password POSTGRES_APP_PASSWORD

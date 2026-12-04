@@ -65,7 +65,10 @@ public final class NotificationService implements NotificationInboxUseCase, Reco
             case ANALYSIS_COMPLETED -> "면접 영상의 AI 분석이 완료됐어요.";
             case AI_QUOTA_EXHAUSTED -> (event.targetId() == 1 ? "Claude" : "GPT")
                     + " 크레딧이나 사용 한도가 소진돼 AI 면접을 진행할 수 없어요.";
+            case ERROR_LOGGED -> "새 오류가 생겼어요. 오류 로그를 확인해 주세요.";
+            case ADMIN_MESSAGE -> store.adminMessage(event.targetId()).orElse(null);
         };
+        if (content == null) return;
         if (event.kind() == Kind.VIDEO_EXPIRING) {
             videoReminders.whenCurrent(event.targetId(), event.recipientId(), event.videoExpiresAt(), () -> {
                 // A worker can reach the deadline while waiting for a concurrent session update.
