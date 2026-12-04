@@ -25,9 +25,9 @@ const KakaoIcon = (
 );
 
 const PROVIDERS = [
-  { id: "google", label: "구글로 계속하기", icon: GoogleIcon },
-  { id: "github", label: "GitHub로 계속하기", icon: GithubIcon },
-  { id: "kakao", label: "카카오로 계속하기", icon: KakaoIcon },
+  { id: "google", name: "구글", label: "구글로 계속하기", icon: GoogleIcon },
+  { id: "github", name: "GitHub", label: "GitHub로 계속하기", icon: GithubIcon },
+  { id: "kakao", name: "카카오", label: "카카오로 계속하기", icon: KakaoIcon },
 ];
 
 /** notice: 소셜 로그인이 실패해 돌아왔을 때의 안내 */
@@ -36,10 +36,10 @@ export function SocialButtons({ next, notice }: { next: string; notice?: string 
   return (
     <form action={action} className={styles.list}>
       <input type="hidden" name="next" value={next} />
-      {PROVIDERS.map(({ id, label, icon }) => (
-        <button key={id} type="submit" name="provider" value={id} disabled={pending} className={cn(styles.button, id === "kakao" && styles.kakao)}>
+      {PROVIDERS.map(({ id, name, label, icon }) => (
+        <button key={id} type="submit" name="provider" value={id} aria-label={label} disabled={pending} className={cn(styles.button, id === "kakao" && styles.kakao)}>
           <span className={styles.icon}>{icon}</span>
-          {label}
+          {name}
         </button>
       ))}
       {state.error && (
