@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.likelion.answerfit.audit.application.port.in.AdminAction;
+import com.likelion.answerfit.audit.application.port.in.RecordAdminAction;
 import com.likelion.answerfit.global.exception.CustomException;
 import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.user.application.port.in.AdminMemberUseCase;
@@ -36,20 +38,22 @@ public class AdminMemberService implements AdminMemberUseCase {
     private final AdminMemberReadPort readPort;
     private final MemberActivityPort activityPort;
     private final InterviewLimits limits;
+    private final RecordAdminAction audit;
     private final Clock clock;
 
     @Autowired
     public AdminMemberService(UserPort userPort, AdminMemberReadPort readPort, MemberActivityPort activityPort,
-            InterviewLimits limits) {
-        this(userPort, readPort, activityPort, limits, Clock.systemUTC());
+            InterviewLimits limits, RecordAdminAction audit) {
+        this(userPort, readPort, activityPort, limits, audit, Clock.systemUTC());
     }
 
     AdminMemberService(UserPort userPort, AdminMemberReadPort readPort, MemberActivityPort activityPort,
-            InterviewLimits limits, Clock clock) {
+            InterviewLimits limits, RecordAdminAction audit, Clock clock) {
         this.userPort = userPort;
         this.readPort = readPort;
         this.activityPort = activityPort;
         this.limits = limits;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -95,26 +99,32 @@ public class AdminMemberService implements AdminMemberUseCase {
         }
         member.suspend(trimmed, releaseOn, today);
         userPort.save(member);
+        audit.record(new RecordAdminAction.Entry(adminId, AdminAction.MEMBER_SUSPEND, memberId.toString(), member.getNickname(),
+                trimmed, releaseOn == null ? "영구" : releaseOn + " 해제"));
     }
 
     @Override
-    public void release(Long memberId) {
+    public void release(Long adminId, Long memberId) {
         User member = member(memberId);
         if (!member.isSuspendedOn(KoreanDate.today(clock))) {
             throw new CustomException(ErrorCode.NOT_SUSPENDED);
         }
         member.activate();
         userPort.save(member);
+        audit.record(new RecordAdminAction.Entry(adminId, AdminAction.MEMBER_RELEASE, memberId.toString(), member.getNickname(),
+                null, null));
     }
 
     @Override
-    public void changeInterviewLimit(Long memberId, Integer limit, boolean unlimited) {
+    public void changeInterviewLimit(Long adminId, Long memberId, Integer limit, boolean unlimited) {
         if (!unlimited && limit != null && (limit < InterviewLimits.MIN || limit > InterviewLimits.MAX)) {
             throw new CustomException(ErrorCode.INVALID_INPUT,
                     "면접 한도는 %d~%d회로 정해 주세요.".formatted(InterviewLimits.MIN, InterviewLimits.MAX));
         }
-        member(memberId);
+        User member = member(memberId);
         userPort.changeInterviewLimit(memberId, limit, unlimited);
+        audit.record(new RecordAdminAction.Entry(adminId, AdminAction.MEMBER_INTERVIEW_LIMIT, memberId.toString(),
+                member.getNickname(), null, unlimited ? "무제한" : limit == null ? "기본값" : limit + "회"));
     }
 
     private User member(Long memberId) {

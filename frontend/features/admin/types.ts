@@ -97,6 +97,9 @@ export type AdminMember = {
 };
 export type MemberSummary = { joinedThisWeek: number; seenToday: number; interviewsThisMonth: number; releasedThisWeek: number };
 
+/** 지정 기록이 없으면(SQL로 지정한 첫 관리자 등) grantedOn·grantedBy가 null이다. self는 로그인한 관리자 자신인지다 */
+export type AdminAccount = { id: string; nickname: string; email: string; /** YYYY-MM-DD */ grantedOn: string | null; grantedBy: string | null; self: boolean };
+
 export type ActionResult = { error?: string };
 
 /** 오류 로그. 서버가 경고(WARN) 이상만 모은다 */
@@ -105,3 +108,23 @@ export type ErrorLogSource = "BACKEND" | "AI";
 /** exception은 예외 종류와 호출 위치다. 원문이 섞일 수 있어 예외 메시지는 서버가 남기지 않는다 */
 export type ErrorLog = { id: string; at: string; source: ErrorLogSource; level: ErrorLogLevel; logger: string; message: string; exception: string | null };
 export type ErrorLogPage = PageRange & { items: ErrorLog[] };
+
+/** 관리자 이력. 화면의 이름은 AUDIT_ACTION_LABEL이 정한다(docs/backend/audit/README.md) */
+export type AuditAction =
+  | "ADMIN_GRANT" | "ADMIN_REVOKE"
+  | "MEMBER_SUSPEND" | "MEMBER_RELEASE" | "MEMBER_INTERVIEW_LIMIT"
+  | "QUESTION_CREATE" | "QUESTION_UPDATE" | "QUESTION_DELETE" | "QUESTION_RESTORE" | "QUESTION_RUBRIC_UNIT"
+  | "QUESTION_APPROVE" | "QUESTION_REJECT" | "QUESTION_REGENERATE"
+  | "REPORT_HIDE" | "REPORT_DELETE" | "REPORT_DISMISS"
+  | "AI_PROVIDER_CHANGE" | "AI_BUDGET_CHANGE"
+  | "NOTICE_CREATE" | "NOTICE_UPDATE" | "NOTICE_DELETE";
+/** actor는 탈퇴한 관리자면 null이다. target은 조치할 때의 이름이나 내용 앞부분이다 */
+export type AuditLog = { id: string; at: string; actorId: string; actor: string | null; action: AuditAction; targetId: string | null; target: string | null; reason: string | null; detail: string | null };
+export type AuditLogPage = PageRange & { items: AuditLog[] };
+
+/** 이용 통계 하루. date는 한국 날짜(YYYY-MM-DD)다. interviewsCompleted는 그날 시작한 면접 중 완료된 수다 */
+export type UsageDay = { date: string; signups: number; withdrawals: number; activeMembers: number; interviewsStarted: number; interviewsCompleted: number };
+
+/** 질문 통계 한 줄. key는 CS·인성이면 문제은행 질문 ID, 경험이면 평가 단위 ID다. code·content는 경험이면 null이다 */
+export type QuestionStat = { key: string; code: string | null; content: string | null; asked: number; answered: number; evasive: number; scored: number; averageScore: number | null };
+export type StatsKind = "cs" | "personality" | "experience";

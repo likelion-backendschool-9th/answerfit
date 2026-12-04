@@ -101,7 +101,7 @@ class AiTokenServiceTest {
         @Override public void save(String provider, BigDecimal usd) {
             if (usd == null) budgets.remove(provider); else budgets.put(provider, usd);
         }
-    }, active, ledger, Clock.fixed(NOW, ZoneOffset.UTC));
+    }, active, ledger, entry -> { }, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void 제공자별_모델_장애_키_예산에서_이번_달_비용을_뺀_남은_한도를_보인다() {
@@ -168,7 +168,7 @@ class AiTokenServiceTest {
 
             @Override public void save(String provider, BigDecimal usd) {
             }
-        }, active, ledger, Clock.fixed(NOW, ZoneOffset.UTC));
+        }, active, ledger, entry -> { }, Clock.fixed(NOW, ZoneOffset.UTC));
         var overview = failing.overview(Range.MONTH);
         var view = overview.providers().getFirst();
         assertThat(view.usageUnavailable()).isTrue();
@@ -176,34 +176,34 @@ class AiTokenServiceTest {
         assertThat((Object) overview.usage().providers().getFirst().costUsd()).isNull();
         // AI 서버에 닿지 못하면 키를 알 수 없어 연결 안 됨으로 보이고 모델도 바꿀 수 없다.
         assertThat(view.keyConfigured()).isFalse();
-        assertThatThrownBy(() -> failing.changeActiveProvider("anthropic")).isInstanceOf(CustomException.class)
+        assertThatThrownBy(() -> failing.changeActiveProvider(1L, "anthropic")).isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.AI_STATUS_UNAVAILABLE);
     }
 
     @Test
     void API_키가_있는_제공자만_전체_기능에_쓰도록_고르고_바로_AI_서버에_보낸다() {
-        service.changeActiveProvider("anthropic");
+        service.changeActiveProvider(1L, "anthropic");
         assertThat(chosen).containsExactly("anthropic");
         assertThat(statusCalls).isEqualTo(2);
 
-        assertThatThrownBy(() -> service.changeActiveProvider("openai")).isInstanceOf(CustomException.class)
+        assertThatThrownBy(() -> service.changeActiveProvider(1L, "openai")).isInstanceOf(CustomException.class)
                 .hasMessageContaining("API 키가 없어");
-        assertThatThrownBy(() -> service.changeActiveProvider("gemini")).isInstanceOf(CustomException.class);
+        assertThatThrownBy(() -> service.changeActiveProvider(1L, "gemini")).isInstanceOf(CustomException.class);
         assertThat(chosen).containsExactly("anthropic");
     }
 
     @Test
     void 월_예산은_0점01부터_100만_달러까지_받고_null이면_지운다() {
-        service.changeBudget("openai", new BigDecimal("30.5"));
+        service.changeBudget(1L, "openai", new BigDecimal("30.5"));
         assertThat(budgets).containsEntry("openai", new BigDecimal("30.5"));
-        service.changeBudget("anthropic", null);
+        service.changeBudget(1L, "anthropic", null);
         assertThat(budgets).doesNotContainKey("anthropic");
 
-        assertThatThrownBy(() -> service.changeBudget("openai", BigDecimal.ZERO)).isInstanceOf(CustomException.class);
-        assertThatThrownBy(() -> service.changeBudget("openai", new BigDecimal("1000000.01")))
+        assertThatThrownBy(() -> service.changeBudget(1L, "openai", BigDecimal.ZERO)).isInstanceOf(CustomException.class);
+        assertThatThrownBy(() -> service.changeBudget(1L, "openai", new BigDecimal("1000000.01")))
                 .isInstanceOf(CustomException.class);
-        assertThatThrownBy(() -> service.changeBudget("openai", new BigDecimal("1.234"))).isInstanceOf(CustomException.class);
-        assertThatThrownBy(() -> service.changeBudget("gemini", BigDecimal.ONE)).isInstanceOf(CustomException.class);
+        assertThatThrownBy(() -> service.changeBudget(1L, "openai", new BigDecimal("1.234"))).isInstanceOf(CustomException.class);
+        assertThatThrownBy(() -> service.changeBudget(1L, "gemini", BigDecimal.ONE)).isInstanceOf(CustomException.class);
     }
     @Test
     void 주간_합계와_한국_날짜별_합계는_같은_경계다() {
@@ -216,9 +216,9 @@ class AiTokenServiceTest {
 
     @Test
     void 제공자_누락은_입력_오류다() {
-        assertThatThrownBy(() -> service.changeActiveProvider(null)).isInstanceOf(CustomException.class)
+        assertThatThrownBy(() -> service.changeActiveProvider(1L, null)).isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
-        assertThatThrownBy(() -> service.changeBudget(null, BigDecimal.ONE)).isInstanceOf(CustomException.class)
+        assertThatThrownBy(() -> service.changeBudget(1L, null, BigDecimal.ONE)).isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_INPUT);
     }
 

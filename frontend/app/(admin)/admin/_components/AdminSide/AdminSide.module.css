@@ -57,8 +57,15 @@
 .menu {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-px-2);
+}
+
+.group + .menu {
   margin-top: var(--space-2);
+}
+
+.menu + .group {
+  margin-top: var(--space-5);
 }
 
 .item {
@@ -66,7 +73,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 3rem;
+  min-height: 2.5rem;
   padding: 0 var(--space-3) 0 var(--space-7);
   border-radius: var(--radius-sm);
   color: var(--color-nav-text);
@@ -171,8 +178,16 @@
     padding: var(--space-4);
   }
 
+  /* 분류 이름을 숨기므로 메뉴 묶음을 한 줄로 이어 흐르게 한다 */
   .nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
     margin-top: var(--space-3);
+  }
+
+  .group + .menu {
+    margin-top: 0;
   }
 
   .group,

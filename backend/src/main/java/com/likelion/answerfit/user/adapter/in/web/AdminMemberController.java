@@ -54,14 +54,15 @@ public class AdminMemberController {
     }
 
     @DeleteMapping("/{memberId}/suspension")
-    public ApiResponse<Void> release(@PathVariable String memberId) {
-        adminMemberUseCase.release(id(memberId));
+    public ApiResponse<Void> release(Principal principal, @PathVariable String memberId) {
+        adminMemberUseCase.release(Long.valueOf(principal.getName()), id(memberId));
         return ApiResponse.ok();
     }
 
     @PutMapping("/{memberId}/interview-limit")
-    public ApiResponse<Void> changeInterviewLimit(@PathVariable String memberId, @RequestBody InterviewLimitRequest request) {
-        adminMemberUseCase.changeInterviewLimit(id(memberId), interviewLimit(request.interviewLimit()), Boolean.TRUE.equals(request.unlimited()));
+    public ApiResponse<Void> changeInterviewLimit(Principal principal, @PathVariable String memberId,
+            @RequestBody InterviewLimitRequest request) {
+        adminMemberUseCase.changeInterviewLimit(Long.valueOf(principal.getName()), id(memberId), interviewLimit(request.interviewLimit()), Boolean.TRUE.equals(request.unlimited()));
         return ApiResponse.ok();
     }
 

@@ -6,7 +6,7 @@ import { listNotices } from "@/features/notice/api";
 import { requireMember } from "@/features/session/guard";
 import styles from "./NoticeLayout.module.css";
 import list from "./NoticeList.module.css";
-import { noticeDate } from "./_components/notice-date";
+import { noticeDate } from "@/features/notice/date";
 
 type Props = { searchParams: Promise<{ page?: string }> };
 

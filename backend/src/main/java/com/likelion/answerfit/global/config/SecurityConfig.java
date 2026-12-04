@@ -20,6 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
 import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
+import com.likelion.answerfit.auth.adapter.in.security.MemberActivityFilter;
 import com.likelion.answerfit.auth.adapter.in.security.SuspendedMemberFilter;
 import com.likelion.answerfit.global.common.ApiResponse;
 import com.likelion.answerfit.global.exception.ErrorCode;
@@ -27,6 +28,7 @@ import com.likelion.answerfit.global.exception.ErrorResponse;
 import com.likelion.answerfit.question.admin.adapter.in.security.AdminQuestionAuthentication;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.RecordMemberActivity;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -43,6 +45,7 @@ public class SecurityConfig {
     private final QuestionJwtAuthenticationConverter questionJwtAuthenticationConverter;
     private final ActiveMemberJwtAuthenticationConverter activeMemberJwtAuthenticationConverter;
     private final MemberUseCase memberUseCase;
+    private final RecordMemberActivity recordMemberActivity;
 
     @Bean
     @Order(1)
@@ -58,6 +61,8 @@ public class SecurityConfig {
         configure(http, jwt -> jwt.jwtAuthenticationConverter(activeMemberJwtAuthenticationConverter));
         // 이용 정지 회원은 로그인·가입을 뺀 모든 API에서 막는다. 문제은행·관리자 체인은 자체 규칙으로 403을 준다
         http.addFilterAfter(new SuspendedMemberFilter(memberUseCase, jsonMapper), BearerTokenAuthenticationFilter.class);
+        // 정지되지 않은 회원의 요청만 그날의 활성 회원으로 센다
+        http.addFilterAfter(new MemberActivityFilter(recordMemberActivity), SuspendedMemberFilter.class);
         return http.build();
     }
 

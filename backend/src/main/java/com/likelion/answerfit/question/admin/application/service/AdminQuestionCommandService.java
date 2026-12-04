@@ -10,6 +10,8 @@ import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionAc
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionCommands;
 import com.likelion.answerfit.question.admin.application.port.in.AdminReportAction;
 import com.likelion.answerfit.question.admin.application.port.out.AdminAnswerQueue;
+import com.likelion.answerfit.question.admin.application.port.out.AdminAuditTrail;
+import com.likelion.answerfit.question.admin.application.port.out.AdminAuditTrail.Action;
 import com.likelion.answerfit.question.admin.application.port.out.AdminModerationNotifications;
 import com.likelion.answerfit.question.admin.application.port.out.AdminQuestionStore;
 import com.likelion.answerfit.question.admin.application.port.out.AdminQuestionStore.Fields;
@@ -22,11 +24,14 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     private final AdminQuestionStore store;
     private final AdminAnswerQueue generation;
     private final AdminModerationNotifications notificationEvents;
+    private final AdminAuditTrail audit;
 
-    public AdminQuestionCommandService(AdminQuestionStore store, AdminAnswerQueue generation, AdminModerationNotifications notificationEvents) {
+    public AdminQuestionCommandService(AdminQuestionStore store, AdminAnswerQueue generation, AdminModerationNotifications notificationEvents,
+            AdminAuditTrail audit) {
         this.store = store;
         this.generation = generation;
         this.notificationEvents = notificationEvents;
+        this.audit = audit;
     }
 
     @Override
@@ -38,6 +43,7 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
         return store.inTransaction(() -> {
             requireCategory(command.major(), command.categoryId());
             Snapshot saved = store.create(command.major(), command.categoryId(), fields, adminId);
+            audit.record(adminId, Action.CREATE, saved.id(), fields.content(), null, null);
             return new Created(id(saved.id()), id(saved.revision()), saved.status(), saved.answerStatus());
         });
     }
@@ -57,6 +63,7 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
                     command.hint() == null ? previous.hint() : AdminQuestionRules.hint(command.hint().value()),
                     command.keywords() == null ? previous.keywords() : AdminQuestionRules.keywords(command.keywords().value()));
             Snapshot saved = store.update(id, categoryId, fields);
+            audit.record(actor.userId(), Action.UPDATE, id, fields.content(), null, null);
             return new Edited(id(id), id(saved.revision()), id(saved.inputRevision()), saved.status(), saved.answerStatus());
         });
     }
@@ -65,8 +72,10 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     public Restored restore(AdminQuestionActor actor, long id) {
         Objects.requireNonNull(actor);
         return store.inTransaction(() -> {
-            if (lock(id).status() != Status.HIDDEN) throw new AdminQuestionFailure(STATE_CHANGED);
+            Snapshot current = lock(id);
+            if (current.status() != Status.HIDDEN) throw new AdminQuestionFailure(STATE_CHANGED);
             Snapshot saved = store.restore(id);
+            audit.record(actor.userId(), Action.RESTORE, id, current.fields().content(), null, null);
             return new Restored(id(id), id(saved.revision()), saved.status());
         });
     }
@@ -75,11 +84,13 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     public UnitAssigned assignRubricUnit(AdminQuestionActor actor, long id, String unitId) {
         Objects.requireNonNull(actor);
         return store.inTransaction(() -> {
-            if (lock(id).major() != Major.PERSONALITY) {
+            Snapshot current = lock(id);
+            if (current.major() != Major.PERSONALITY) {
                 throw new AdminQuestionRules.RuleViolation(AdminQuestionRules.Kind.INVALID_INPUT, "unitId",
                         "인성 질문에만 능력단위를 지정할 수 있어요.");
             }
             store.assignRubricUnit(id, unitId);
+            audit.record(actor.userId(), Action.RUBRIC_UNIT, id, current.fields().content(), null, unitId);
             return new UnitAssigned(id(id), unitId);
         });
     }
@@ -88,8 +99,9 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     public Deleted delete(AdminQuestionActor actor, long id) {
         Objects.requireNonNull(actor);
         return store.inTransaction(() -> {
-            lock(id);
+            Snapshot current = lock(id);
             store.delete(id);
+            audit.record(actor.userId(), Action.DELETE, id, current.fields().content(), null, null);
             return new Deleted(id(id), true);
         });
     }
@@ -98,8 +110,10 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     public Rejected reject(AdminQuestionActor actor, long id, long expectedRevision, String reason) {
         String normalized = AdminQuestionRules.reason(reason);
         return store.inTransaction(() -> {
-            requireReview(lock(id), expectedRevision);
+            Snapshot current = lock(id);
+            requireReview(current, expectedRevision);
             Snapshot saved = store.reject(id, actor.userId());
+            audit.record(actor.userId(), Action.REJECT, id, current.fields().content(), normalized, null);
             long moderationId = store.recordModeration(id, true, normalized, actor.userId());
             publishReview(saved);
             return new Rejected(id(id), id(saved.revision()), saved.status(), id(moderationId));
@@ -109,8 +123,11 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
     @Override
     public GenerationStarted approve(AdminQuestionActor actor, long id, long expectedRevision) {
         return store.inTransaction(() -> {
-            requireReview(lock(id), expectedRevision);
-            return startGeneration(id, actor.userId());
+            Snapshot current = lock(id);
+            requireReview(current, expectedRevision);
+            GenerationStarted started = startGeneration(id, actor.userId());
+            audit.record(actor.userId(), Action.APPROVE, id, current.fields().content(), null, null);
+            return started;
         });
     }
 
@@ -122,6 +139,7 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
             requireBankQuestion(current);
             if (current.answerStatus() == AnswerStatus.PENDING) throw new AdminQuestionFailure(STATE_CHANGED);
             GenerationStarted started = startGeneration(id, null);
+            audit.record(actor.userId(), Action.REGENERATE, id, current.fields().content(), null, null);
             return new Regenerated(started.id(), started.revision(), started.generationId(), started.modelAnswerStatus());
         });
     }
@@ -162,6 +180,12 @@ public final class AdminQuestionCommandService implements AdminQuestionCommands 
                 case DISMISS -> question;
             };
             long moderationId = store.recordModeration(questionId, false, normalized, actor.userId());
+            Action audited = switch (action) {
+                case HIDE -> Action.REPORT_HIDE;
+                case DELETE -> Action.REPORT_DELETE;
+                case DISMISS -> Action.REPORT_DISMISS;
+            };
+            audit.record(actor.userId(), audited, questionId, question.fields().content(), normalized, "신고 " + selected.size() + "건");
             store.finishReports(selected, moderationId, actor.userId(), action == AdminReportAction.DISMISS);
             for (var report : reports) {
                 notificationEvents.reportHandled(report.id(), moderationId, report.reporterId(), action);

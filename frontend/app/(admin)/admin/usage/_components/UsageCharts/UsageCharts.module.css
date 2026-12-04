@@ -1,0 +1,140 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+  /* AI 모델·비용 화면과 같은 파랑 */
+  --series: #257de0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+}
+
+.tile,
+.chart,
+.table {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+}
+
+.label,
+.axis,
+.edges {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: var(--leading-xl);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-3);
+}
+
+.chart {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+}
+
+.chartHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chartTitle {
+  font-weight: 700;
+}
+
+.plot {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-px-2);
+  height: 7rem;
+  margin-top: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 막대보다 넓은 칸 전체가 마우스를 받는다 */
+.slot {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+
+.slot:hover {
+  background: color-mix(in srgb, var(--series) 10%, transparent);
+}
+
+.bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--space-px-2) var(--space-px-2) 0 0;
+  background: var(--series);
+}
+
+.edges {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.table {
+  padding: var(--space-3) var(--space-5);
+}
+
+.table summary {
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.scroll {
+  overflow-x: auto;
+  margin-top: var(--space-3);
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
