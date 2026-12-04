@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { budgetFigure } from "@/features/admin/dashboard";
+import { completionRate, usageTotals } from "@/features/admin/usage";
 import type { ProviderTokens } from "@/features/aitoken/types";
 
 const provider = (change: Partial<ProviderTokens>): ProviderTokens => ({
@@ -24,5 +25,14 @@ describe("관리자 대시보드 AI 예산", () => {
     expect(budgetFigure([provider({ budgetUsd: null, spentUsd: 12.5 })])).toEqual({ value: "$12.50", note: "Claude · 예산 없음" });
     expect(budgetFigure([provider({ spentUsd: null })])).toEqual({ value: "—", note: "Claude 비용을 읽지 못했어요" });
     expect(budgetFigure([provider({ active: false })]).tone).toBe("danger");
+  });
+});
+
+describe("이용 통계 합계", () => {
+  const day = (activeMembers: number, interviewsStarted: number, interviewsCompleted: number) => ({ date: "2026-12-01", signups: 1, withdrawals: 0, activeMembers, interviewsStarted, interviewsCompleted });
+  it("활성 회원은 평균과 최댓값, 완료율은 기간 전체로 본다", () => {
+    expect(usageTotals([day(10, 4, 3), day(21, 0, 0)])).toEqual({ signups: 2, withdrawals: 0, activeAverage: 16, activePeak: 21, started: 4, completed: 3, rate: 0.75 });
+    expect(usageTotals([]).rate).toBeNull();
+    expect(completionRate(0, 0)).toBeNull();
   });
 });
