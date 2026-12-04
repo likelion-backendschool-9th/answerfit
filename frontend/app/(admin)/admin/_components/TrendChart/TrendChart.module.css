@@ -1,0 +1,120 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.barKey {
+  width: 0.5rem;
+  height: 0.75rem;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--color-series-1) 30%, var(--color-surface));
+}
+
+.lineKey {
+  width: 1rem;
+  height: 0.1875rem;
+  border-radius: var(--radius-full);
+  background: var(--color-series-1);
+}
+
+.stage {
+  position: relative;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+
+.grid line {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.grid text,
+.day {
+  fill: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* 막대는 옅게 두어 위의 평균선이 먼저 읽히게 한다 */
+.bar {
+  fill: color-mix(in srgb, var(--color-series-1) 30%, var(--color-surface));
+}
+
+.barOn {
+  fill: color-mix(in srgb, var(--color-series-1) 70%, var(--color-surface));
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-series-1);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.tip {
+  position: absolute;
+  top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-px-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-xs);
+  line-height: var(--leading-sm);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tip[data-edge="end"] {
+  transform: translateX(calc(-100% - var(--space-3)));
+}
+
+.tip[data-edge="start"] {
+  transform: translateX(var(--space-3));
+}
+
+.tip b {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tipDay {
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.empty {
+  padding: var(--space-8) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}

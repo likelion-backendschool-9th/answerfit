@@ -6,7 +6,7 @@ import { listDemoAuditLogs } from "@/demo/audit-logs";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
 import { demoQuestionStats } from "@/demo/question-stats";
-import { demoUsage } from "@/demo/usage";
+import { demoUsage, demoUsageSummary } from "@/demo/usage";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
@@ -15,7 +15,7 @@ import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import { AUDIT_LOG_PAGE_SIZE, BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchAuditLogs, searchBank, searchErrorLogs, sortReasons, type AuditLogQuery, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
 import type { TokenRange } from "@/features/aitoken/types";
-import type { AdminAccount, AdminCategories, AdminMessage, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay } from "./types";
+import type { AdminAccount, AdminCategories, AdminMessage, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay, UsageSummary } from "./types";
 import { RANGE_DAYS } from "./usage";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
@@ -312,6 +312,12 @@ export async function getAuditLogs(logQuery: AuditLogQuery): Promise<AuditLogPag
 export async function getUsage(range: TokenRange): Promise<UsageDay[]> {
   const days = RANGE_DAYS[range];
   return (await inMock()) ? demoUsage(days) : call<UsageDay[]>(`/usage?range=${days}`);
+}
+
+/** 같은 기간을 한 묶음으로 본 재방문·전환·면접 구성·시간대 (docs/backend/stats/README.md) */
+export async function getUsageSummary(range: TokenRange): Promise<UsageSummary> {
+  const days = RANGE_DAYS[range];
+  return (await inMock()) ? demoUsageSummary(days) : call<UsageSummary>(`/usage/summary?range=${days}`);
 }
 
 /** 많이 나온 순서로 최대 100줄 (docs/backend/stats/README.md) */

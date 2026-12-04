@@ -1,0 +1,70 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-sm);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-xs);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.grid line {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.grid text,
+.label {
+  fill: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* 전체(시작)는 옅게, 그 안의 일부(완료)는 진하게 */
+.part1 {
+  fill: color-mix(in srgb, var(--color-series-1) 42%, var(--color-surface));
+  background: color-mix(in srgb, var(--color-series-1) 42%, var(--color-surface));
+}
+
+.part2 {
+  fill: var(--color-series-1);
+  background: var(--color-series-1);
+}
+
+.hit {
+  fill: transparent;
+}
+
+.day:hover .hit {
+  fill: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.empty {
+  padding: var(--space-8) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
