@@ -8,7 +8,7 @@ export function ClosingSection() {
     <section className={styles.section} aria-labelledby="closing-title">
       <p className={styles.eyebrow}>READY WHEN YOU ARE</p>
       <h2 id="closing-title" className={styles.title}>
-        면접 전날 밤, 한 번 더 말해보세요.
+        면접 전날 밤, 직접 소리내어 연습하세요.
       </h2>
       <p className={styles.description}>
         질문을 눈으로 읽는 것과 소리 내어 답하는 것은 전혀 다른 연습이에요.

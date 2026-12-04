@@ -28,3 +28,10 @@ export const PATHS = {
   interviewAnalyzing: (id: string) => `/interviews/${id}/analyzing`,
   interviewResult: (id: string) => `/interviews/${id}/result`,
 } as const;
+
+/** 로그인해야 열리는 화면(requireMember). 비회원이 누르면 로그인 모달을 띄운다 */
+const MEMBER_ONLY = ["/interviews", PATHS.archive, PATHS.experiences, PATHS.notices, PATHS.my];
+
+export function isMemberOnly(pathname: string) {
+  return MEMBER_ONLY.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}

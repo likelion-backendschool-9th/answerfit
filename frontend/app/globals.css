@@ -387,6 +387,19 @@ html:active-view-transition-type(result-next, result-previous)::view-transition-
   }
 }
 
+/*
+ * 헤더 메뉴끼리 옮겨 갈 때(TopBar). 밑줄만 새 메뉴 자리로 미끄러지고, 본문은 겹치지 않고 바로 바뀐다.
+ */
+html:active-view-transition-type(nav-menu)::view-transition-old(root),
+html:active-view-transition-type(nav-menu)::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(.nav-underline) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

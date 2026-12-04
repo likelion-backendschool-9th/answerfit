@@ -73,7 +73,8 @@ export function ResultView({ result, today, likedIds, related }: Props) {
     <div className={styles.page}>
       <div className={styles.content}>
         <nav aria-label="현재 위치" className={styles.crumb}>
-          <Link href={PATHS.newInterview}>모의 면접</Link> › <span aria-current="page">면접 결과</span>
+          {/* 헤더 메뉴와 같은 종류를 달아 밑줄만 미끄러지고 본문은 겹치지 않게 한다(globals.css의 nav-menu) */}
+          <Link href={PATHS.newInterview} transitionTypes={["nav-menu"]}>모의 면접</Link> ›<span aria-current="page">면접 결과</span>
         </nav>
         <section className={styles.card} aria-label="면접 정보와 요약">
           <ResultHeader result={result} today={today} />
