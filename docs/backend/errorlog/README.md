@@ -15,7 +15,7 @@ Spring과 AI 서버가 남긴 경고·오류 로그를 모아 관리자에게 �
 - 답변·서류 원문이 섞이지 않게 예외는 종류와 호출 위치만 남기고 예외 메시지는 뺀다. 메시지는 2000자, 예외는 8000자(Spring은 예외마다 호출 위치 30줄)까지 자른다. (2026-12-03)
 - 라이브러리가 예외 메시지를 로그 본문에 넣는 경우도 거른다. PostgreSQL 오류의 `Detail:`·`Where:` 등은 행 값(이메일, 답변 원문)을 담아 그 앞까지만 남기고, Spring MVC의 `Resolved [예외: 메시지]`는 예외 종류만 남긴다(`ErrorLogAppender.message`). (#164 리뷰, 2026-12-03)
 - 조회는 `GET /api/v1/admin/error-logs?level&source&from&to&page&pageSize`다. 날짜는 서울 기준 `yyyy-MM-dd`이고 `to`는 그날을 포함한다. 최근 것부터 쪽마다 최대 100건이다. (2026-12-03)
-- ERROR가 저장되면 관리자에게 한 시간에 한 번까지 알린다. [관리자 메시지와 오류 알림](../notification/admin-message.md#오류-알림) (2026-12-05)
+- ERROR가 저장되면 관리자에게 한 시간에 한 번까지 알린다. [관리자 메시지와 오류 알림](../notification/admin-message.md#오류-알림) (#175, 2026-12-05)
 
 ## 데이터 구조
 

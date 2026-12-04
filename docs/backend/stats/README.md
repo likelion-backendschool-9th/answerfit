@@ -11,7 +11,7 @@
   - `user_daily_activities`에 회원·날짜마다 한 줄을 남긴다. 서버는 오늘 이미 남긴 회원을 메모리에 두어 요청마다 DB에 묻지 않는다. 서버가 여러 대이거나 다시 시작해도 유일 제약이 중복을 막는다.
   - 기록이 실패해도 요청은 그대로 처리하고 경고 로그만 남긴다.
   - 이 표를 만든 날부터 쌓이므로 그 전 날짜의 활성 회원은 0이다.
-  - 보관은 오늘을 포함한 90일이다. 통계 화면이 보는 가장 긴 기간과 같고, 회원별 접속 날짜를 오래 두지 않으려는 것이다. 매일 04:30(한국 시간) `DailyActivityPurgeWorker`가 그보다 앞선 날짜를 지운다. `answerfit.retention.purge-enabled=false`면 돌지 않는다. (2026-12-05)
+  - 보관은 오늘을 포함한 90일이다. 통계 화면이 보는 가장 긴 기간과 같고, 회원별 접속 날짜를 오래 두지 않으려는 것이다. 매일 04:30(한국 시간) `DailyActivityPurgeWorker`가 그보다 앞선 날짜를 지운다. `answerfit.retention.purge-enabled=false`면 돌지 않는다. (#175, 2026-12-05)
 - 조회는 `GET /api/v1/admin/usage?range=7|30|90`(기본 30)이다. 오늘을 포함한 최근 기간을 하루씩, 오래된 날부터 준다. 다른 기간은 400이다. (2026-12-05)
   - 하루: `date`, `signups`, `withdrawals`, `activeMembers`, `interviewsStarted`, `interviewsCompleted`.
   - 가입은 `users.created_at`(탈퇴한 회원 포함), 탈퇴는 `users.deleted_at`, 면접은 `interview_sessions.started_at`(회원이 지운 회차 포함)이다.
