@@ -5,17 +5,17 @@ import styles from "./UsageCharts.module.css";
 
 const percent = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
 
-type Series = { title: string; unit: string; value: (day: UsageDay) => number | null; format: (value: number) => string; max?: number };
+type Series = { title: string; unit: string; value: (day: UsageDay) => number | null; format: (value: number) => string; max?: number; line?: boolean };
 
 const SERIES: Series[] = [
-  { title: "활성 회원", unit: "명", value: (day) => day.activeMembers, format: formatCount },
+  { title: "활성 회원", unit: "명", value: (day) => day.activeMembers, format: formatCount, line: true },
   { title: "가입", unit: "명", value: (day) => day.signups, format: formatCount },
   { title: "탈퇴", unit: "명", value: (day) => day.withdrawals, format: formatCount },
   { title: "면접 시작", unit: "회", value: (day) => day.interviewsStarted, format: formatCount },
   { title: "면접 완료율", unit: "", value: (day) => completionRate(day.interviewsStarted, day.interviewsCompleted), format: (rate) => percent(rate), max: 1 },
 ];
 
-/** 단위가 다른 값을 한 축에 겹치지 않고 지표마다 작은 막대 그래프로 나눈다. 아래 표가 같은 값을 글로 보인다 */
+/** 단위가 다른 값을 한 축에 겹치지 않고 지표마다 작은 그래프로 나눈다. 아래 표가 같은 값을 글로 보인다 */
 export function UsageCharts({ days }: { days: UsageDay[] }) {
   const totals = usageTotals(days);
   const tiles = [
@@ -76,7 +76,7 @@ export function UsageCharts({ days }: { days: UsageDay[] }) {
   );
 }
 
-/** 막대마다 마우스를 올리면 날짜와 값을 보인다 */
+/** 날마다 마우스를 올리면 날짜와 값을 보인다. 이어지는 추이(활성 회원)는 꺾은선, 하루 단위 건수는 막대로 그린다 */
 function Bars({ series, days }: { series: Series; days: UsageDay[] }) {
   const values = days.map(series.value);
   const max = series.max ?? Math.max(1, ...values.map((value) => value ?? 0));
@@ -88,11 +88,16 @@ function Bars({ series, days }: { series: Series; days: UsageDay[] }) {
         <span className={styles.axis}>최대 {series.format(max)}{series.unit}</span>
       </figcaption>
       <div className={styles.plot} aria-hidden="true">
+        {series.line && (
+          <svg className={styles.line} viewBox={`0 0 ${days.length} 100`} preserveAspectRatio="none">
+            <polyline points={values.map((value, index) => `${index + 0.5},${100 - ((value ?? 0) / max) * 100}`).join(" ")} />
+          </svg>
+        )}
         {days.map((day, index) => {
           const value = values[index];
           return (
             <span key={day.date} className={styles.slot} title={tip(day, value)}>
-              {value !== null && value > 0 && <span className={styles.bar} style={{ height: `${(value / max) * 100}%` }} />}
+              {!series.line && value !== null && value > 0 && <span className={styles.bar} style={{ height: `${(value / max) * 100}%` }} />}
             </span>
           );
         })}
