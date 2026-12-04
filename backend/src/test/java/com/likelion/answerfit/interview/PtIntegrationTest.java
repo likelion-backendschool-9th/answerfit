@@ -19,6 +19,9 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +36,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.likelion.answerfit.auth.adapter.out.token.JwtTokenAdapter;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
@@ -66,6 +71,7 @@ class PtIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private SocialMemberUseCase users;
     @Autowired private JwtTokenAdapter tokens;
+    @Autowired private PlatformTransactionManager transactions;
     private long member;
 
     @BeforeEach
@@ -130,6 +136,34 @@ class PtIntegrationTest {
 
         call(put(base(id) + "/memo").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"memo\":\"" + "가".repeat(5001) + "\"}"), member).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 면접_종료가_회차를_잡고_있는_동안_온_메모는_종료를_기다렸다가_409가_된다() throws Exception {
+        String id = create();
+        var waiting = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> memo = new TransactionTemplate(transactions).execute(status -> {
+                // 종료처럼 회차를 잠그고 분석 중으로 바꾼 뒤, 커밋 전에 메모 요청을 보낸다.
+                jdbc.queryForObject("select status from interview_sessions where id = ? for update", String.class, Long.parseLong(id));
+                jdbc.update("update interview_sessions set status = 'ANALYZING' where id = ?", Long.parseLong(id));
+                Future<Integer> request = waiting.submit(() -> call(put(base(id) + "/memo")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"늦은 메모\"}"), member)
+                        .andReturn().getResponse().getStatus());
+                try {
+                    Thread.sleep(300);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return request;
+            });
+
+            assertThat(memo.get(10, TimeUnit.SECONDS)).isEqualTo(409);
+            assertThat(jdbc.queryForObject("select memo from interview_pt where session_id = ?", String.class,
+                    Long.parseLong(id))).isNull();
+        } finally {
+            waiting.shutdownNow();
+        }
     }
 
     @Test
