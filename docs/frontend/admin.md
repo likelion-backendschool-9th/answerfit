@@ -12,6 +12,7 @@
 | 관리 | 회원 관리 | `/admin/members` | [backend/user/admin-members.md](../backend/user/admin-members.md) |
 | 관리 | 질문 관리 | `/admin/questions` | [question/admin-question.md](question/admin-question.md) |
 | 관리 | 공지사항 | `/admin/notices` | [notice/board.md](notice/board.md) |
+| 관리 | 메시지 보내기 | `/admin/messages` | 이 문서 7단계 |
 | 관리 | AI 모델·비용 | `/admin/ai-tokens` | [aitoken/ai-tokens.md](aitoken/ai-tokens.md) |
 | 관리 | 관리자 계정 | `/admin/admins` | 이 문서 2단계 |
 | 통계 | 이용 통계 | `/admin/usage` | 이 문서 5단계 |
@@ -109,3 +110,14 @@
   - 출제가 30회보다 적으면 흐리게 하고 "표본 적음"을 붙인다(AI 모델·비용과 같은 기준).
   - 질문을 누르면 질문 관리에서 그 코드로 찾은 목록으로 간다. 거기서 바로 편집할 수 있다.
 - 목업 모드는 목업 문제은행 질문과 평가 단위로 정해진 시연 값을 보인다.
+
+### 7. 메시지와 오류 알림
+
+- 백엔드 계약과 규칙은 [backend/notification/admin-message.md](../backend/notification/admin-message.md)에 있다.
+- 화면 `/admin/messages`
+  - 위쪽 입력란에 한 줄(200자까지)을 쓰고 "회원 전체에게 보내기"를 누르면 확인 창을 거쳐 보낸다. 보낸 뒤에는 되돌릴 수 없다고 확인 창에 적는다.
+  - 아래 표: 최근 보낸 메시지 20건(보낸 시각, 보낸 관리자, 내용).
+- 관리자 계정 화면의 다른 관리자 줄마다 "메시지" 버튼을 둔다. 창에서 한 줄을 써서 그 관리자에게만 보낸다.
+- 알림 드롭다운: 이동할 곳이 없는 알림(`href: null`)은 링크가 아닌 버튼으로 그리고, 누르면 읽음만 표시하고 목록을 연 채로 둔다. 읽은 뒤에는 그냥 글이다.
+- 오류 알림은 화면 작업이 없다. 관리자 알림함에 오고, 누르면 오류 로그로 간다.
+- 목업 모드는 보낸 기록만 남긴다. 회원 알림함에 넣는 일은 서버가 한다.
