@@ -48,9 +48,39 @@ class JdbcUsageStatsReader implements UsageStatsReadPort {
 
     @Override
     public List<Interview> interviewsSince(Instant from) {
-        return jdbc.query("select started_at, status from interview_sessions where started_at >= :from",
+        return jdbc.query("select started_at, status, company_type from interview_sessions where started_at >= :from",
                 Map.of("from", Timestamp.from(from)),
-                (rs, row) -> new Interview(rs.getTimestamp("started_at").toInstant(), "COMPLETED".equals(rs.getString("status"))));
+                (rs, row) -> new Interview(rs.getTimestamp("started_at").toInstant(), rs.getString("status"), rs.getString("company_type")));
+    }
+
+    @Override
+    public Visits visitsSince(LocalDate from) {
+        return jdbc.queryForObject("""
+                select count(*) as members, coalesce(sum(case when days >= 2 then 1 else 0 end), 0) as returning_members
+                from (select user_id, count(*) as days from user_daily_activities where activity_date >= :from group by user_id) visits
+                """, Map.of("from", Date.valueOf(from)), (rs, row) -> new Visits(rs.getLong("members"), rs.getLong("returning_members")));
+    }
+
+    @Override
+    public long interviewersSince(Instant started, LocalDate activeFrom) {
+        Long count = jdbc.queryForObject("""
+                select count(distinct i.users_id) from interview i join interview_sessions s on s.id = i.session_id
+                where s.started_at >= :started
+                  and exists (select 1 from user_daily_activities a where a.user_id = i.users_id and a.activity_date >= :active)
+                """, Map.of("started", Timestamp.from(started), "active", Date.valueOf(activeFrom)), Long.class);
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public Map<String, Long> sectionTypesSince(Instant from) {
+        Map<String, Long> result = new HashMap<>();
+        jdbc.query("""
+                select i.interview_type, count(*) as sections from interview i join interview_sessions s on s.id = i.session_id
+                where s.started_at >= :from group by i.interview_type
+                """, Map.of("from", Timestamp.from(from)), rs -> {
+                    result.put(rs.getString("interview_type"), rs.getLong("sections"));
+                });
+        return result;
     }
 
     private List<Instant> instants(String sql, Instant from) {
