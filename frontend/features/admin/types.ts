@@ -121,3 +121,6 @@ export type AuditAction =
 /** actor는 탈퇴한 관리자면 null이다. target은 조치할 때의 이름이나 내용 앞부분이다 */
 export type AuditLog = { id: string; at: string; actorId: string; actor: string | null; action: AuditAction; targetId: string | null; target: string | null; reason: string | null; detail: string | null };
 export type AuditLogPage = PageRange & { items: AuditLog[] };
+
+/** 이용 통계 하루. date는 한국 날짜(YYYY-MM-DD)다. interviewsCompleted는 그날 시작한 면접 중 완료된 수다 */
+export type UsageDay = { date: string; signups: number; withdrawals: number; activeMembers: number; interviewsStarted: number; interviewsCompleted: number };

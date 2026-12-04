@@ -4,6 +4,7 @@ import { grantDemoAdmin, listDemoAdmins, revokeDemoAdmin } from "@/demo/admins";
 import { listDemoAuditLogs } from "@/demo/audit-logs";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
+import { demoUsage } from "@/demo/usage";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
@@ -11,7 +12,9 @@ import { toQuestionCategories, type CategoryResponse } from "@/features/question
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import { AUDIT_LOG_PAGE_SIZE, BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchAuditLogs, searchBank, searchErrorLogs, sortReasons, type AuditLogQuery, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
-import type { AdminAccount, AdminCategories, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
+import type { TokenRange } from "@/features/aitoken/types";
+import type { AdminAccount, AdminCategories, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension, UsageDay } from "./types";
+import { RANGE_DAYS } from "./usage";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
 const segment = encodeURIComponent;
@@ -283,4 +286,10 @@ export async function getAuditLogs(logQuery: AuditLogQuery): Promise<AuditLogPag
   })}`);
   const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   return { items: result.items, total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
+}
+
+/** 오늘을 포함한 최근 기간을 하루씩, 오래된 날부터 (docs/backend/stats/README.md) */
+export async function getUsage(range: TokenRange): Promise<UsageDay[]> {
+  const days = RANGE_DAYS[range];
+  return (await inMock()) ? demoUsage(days) : call<UsageDay[]>(`/usage?range=${days}`);
 }
