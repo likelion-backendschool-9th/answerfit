@@ -16,6 +16,8 @@ import com.likelion.answerfit.user.domain.model.KoreanDate;
 @Service
 public class DailyActivityService implements RecordMemberActivity {
 
+    static final int RETENTION_DAYS = 90;
+
     private final DailyActivityPort port;
     private final Clock clock;
     // shortcut: 회원 수만큼 항목이 남는다(하루에 한 번 덮어씀). 회원이 수십만 명이 되면 날짜가 바뀔 때 비운다
@@ -37,5 +39,10 @@ public class DailyActivityService implements RecordMemberActivity {
         if (today.equals(marked.get(userId))) return;
         port.insertIfAbsent(userId, today);
         marked.put(userId, today);
+    }
+
+    @Override
+    public int purgeExpired() {
+        return port.deleteBefore(KoreanDate.today(clock).minusDays(RETENTION_DAYS - 1L));
     }
 }

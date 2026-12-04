@@ -8,6 +8,9 @@ public interface AdminAuditUseCase {
 
     Page search(Query query);
 
+    /** 보관 기간(1년)이 지난 이력을 지우고 지운 수를 준다 */
+    int purgeExpired();
+
     /** actorId·action이 null이면 모두 본다. from은 포함, to는 포함하지 않는 시각이다 */
     record Query(Long actorId, AdminAction action, Instant from, Instant to, int page, int pageSize) {
     }

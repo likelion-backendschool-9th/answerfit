@@ -1,6 +1,7 @@
 package com.likelion.answerfit.audit.application.service;
 
 import java.time.Clock;
+import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ public class AdminAuditService implements RecordAdminAction, AdminAuditUseCase {
     static final int MAX_PAGE_SIZE = 100;
     /** 표시 이름·사유·요약은 이만큼만 남긴다. 표의 열 길이와 같다 */
     static final int TEXT_MAX = 300;
+    static final Duration RETENTION = Duration.ofDays(365);
 
     private final AdminAuditStore store;
     private final Clock clock;
@@ -51,6 +53,12 @@ public class AdminAuditService implements RecordAdminAction, AdminAuditUseCase {
             throw new CustomException(ErrorCode.INVALID_INPUT, "시작일이 종료일보다 늦어요.");
         }
         return store.search(query);
+    }
+
+    @Override
+    @Transactional
+    public int purgeExpired() {
+        return store.deleteBefore(clock.instant().minus(RETENTION));
     }
 
     /** code point 기준으로 자른다. 한글·이모지가 반으로 갈리지 않게 한다 */

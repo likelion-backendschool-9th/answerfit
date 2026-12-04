@@ -7,4 +7,7 @@ public interface DailyActivityPort {
 
     /** 이미 있으면 아무것도 하지 않는다 */
     void insertIfAbsent(long userId, LocalDate day);
+
+    /** day보다 앞선 날짜의 기록을 지운다 */
+    int deleteBefore(LocalDate day);
 }

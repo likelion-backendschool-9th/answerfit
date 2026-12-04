@@ -12,4 +12,7 @@ public interface AdminAuditStore {
 
     /** 최신순 */
     Page search(Query query);
+
+    /** cutoff보다 먼저 남긴 것을 지운다 */
+    int deleteBefore(Instant cutoff);
 }

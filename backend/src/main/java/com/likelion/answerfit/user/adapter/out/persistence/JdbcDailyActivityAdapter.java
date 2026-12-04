@@ -30,4 +30,9 @@ class JdbcDailyActivityAdapter implements DailyActivityPort {
             // 다른 요청이 먼저 남겼다
         }
     }
+
+    @Override
+    public int deleteBefore(LocalDate day) {
+        return jdbc.update("delete from user_daily_activities where activity_date < :day", Map.of("day", day));
+    }
 }
