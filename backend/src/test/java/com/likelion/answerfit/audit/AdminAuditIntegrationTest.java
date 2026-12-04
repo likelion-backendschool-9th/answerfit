@@ -1,10 +1,16 @@
 package com.likelion.answerfit.audit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,10 +18,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.likelion.answerfit.audit.application.port.in.AdminAuditUseCase;
 import com.likelion.answerfit.auth.application.port.out.AccessTokenPort;
 import com.likelion.answerfit.user.application.port.out.UserPort;
 import com.likelion.answerfit.user.domain.model.User;
@@ -29,6 +37,8 @@ class AdminAuditIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private UserPort users;
     @Autowired private AccessTokenPort tokens;
+    @Autowired private AdminAuditUseCase audits;
+    @Autowired private NamedParameterJdbcTemplate jdbc;
 
     private User admin;
     private User member;
@@ -107,5 +117,18 @@ class AdminAuditIntegrationTest {
         logs("?actorId=" + member.getId()).andExpect(jsonPath("$.data.totalCount").value(0));
         logs("?action=UNKNOWN").andExpect(status().isBadRequest());
         logs("?from=2026-12-10&to=2026-12-01").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 일년이_지난_이력만_지운다() throws Exception {
+        Instant now = Instant.now();
+        for (Duration age : new Duration[] {Duration.ofDays(366), Duration.ofDays(364)}) {
+            jdbc.update("insert into admin_audit_logs (occurred_at, actor_id, action) values (:at, :actor, 'NOTICE_DELETE')",
+                    Map.of("at", Timestamp.from(now.minus(age)), "actor", admin.getId()));
+        }
+
+        assertThat(audits.purgeExpired()).isGreaterThanOrEqualTo(1);
+
+        logs("").andExpect(jsonPath("$.data.totalCount").value(1));
     }
 }
