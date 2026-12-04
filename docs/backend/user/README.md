@@ -18,6 +18,7 @@
 | [#69](https://github.com/likelion-backendschool-9th/answerfit/issues/69) | 임시 관리자 로그인 (운영 배포 전 삭제) | [dev-admin-login.md](dev-admin-login.md) |
 | [#71](https://github.com/likelion-backendschool-9th/answerfit/issues/71) | 관리자 회원 관리와 정지 회원 차단 | [admin-members.md](admin-members.md) |
 | [#72](https://github.com/likelion-backendschool-9th/answerfit/issues/72), [#124](https://github.com/likelion-backendschool-9th/answerfit/issues/124) | 계정당 면접 이용 한도(처음에는 하루 한도) | [interview-limit.md](interview-limit.md) |
+| (이슈 미정) | 관리자 계정 지정·해제 | [admin-roles.md](admin-roles.md) |
 
 ## 정한 것
 
