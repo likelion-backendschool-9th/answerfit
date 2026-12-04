@@ -1,6 +1,6 @@
 # 면접 도메인
 
-면접 회차를 만들고 질문을 내고 답을 받는다. 화면은 [면접 준비](../../frontend/interview/setup.md)와 면접실(`/interviews/[id]`)이다. 끝난 회차의 평가는 [평가 도메인](../evaluation/README.md)이 맡는다.
+면접 회차를 만들고 질문을 내고 답을 받는다. 화면은 [면접 준비](../../frontend/interview/setup.md), [PT 면접](../../frontend/interview/pt.md)과 면접실(`/interviews/[id]`)이다. 끝난 회차의 평가는 [평가 도메인](../evaluation/README.md)이 맡는다.
 
 ## 이슈와 문서
 
@@ -10,6 +10,7 @@
 | [#89](https://github.com/likelion-backendschool-9th/answerfit/issues/89) | 답변 녹화를 글자로 바꾸기 | [stt.md](stt.md) |
 | [#115](https://github.com/likelion-backendschool-9th/answerfit/issues/115) | 인성 면접 생성·진행과 문제은행 능력단위 | [personality.md](personality.md) |
 | [#48](https://github.com/likelion-backendschool-9th/answerfit/issues/48) | 면접 질문 음성 | [tts.md](tts.md) |
+| [#91](https://github.com/likelion-backendschool-9th/answerfit/issues/91), [#145](https://github.com/likelion-backendschool-9th/answerfit/issues/145) | PT 면접 진행과 평가 | [pt.md](pt.md) |
 
 ## 정한 것
 
