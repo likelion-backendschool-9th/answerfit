@@ -127,7 +127,8 @@ public final class AnswerEvaluationService implements AnswerEvaluationUseCase {
             changed = true;
         }
         return changed ? new ThreadInput(input.requestId(), input.type(), input.companyType(), input.mainQuestionId(),
-                input.intent(), turns, input.bank(), input.hasJobDescription(), input.coreValues(), input.experiences()) : input;
+                input.intent(), turns, input.bank(), input.hasJobDescription(), input.coreValues(), input.experiences(),
+                input.pt()) : input;
     }
 
     /** 기록했거나 회차를 실패로 바꿨으면 true, 일시 오류로 다음 주기에 다시 할 일이면 false */

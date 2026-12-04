@@ -31,6 +31,7 @@ _RULE_KEYS = (
     "_category_map",
     "_experience_fit_rules",
     "_probe_templates",
+    "_qna_rules",
 )
 # 키워드 비율로 코드가 계산해 LLM 판정용 _level_guide가 없는 능력단위 (20_cs)
 _CODE_SCORED_UNITS = {InterviewType.CS: {"U2"}}

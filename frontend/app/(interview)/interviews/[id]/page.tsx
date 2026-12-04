@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Main } from "@/app/_components/Main/Main";
-import { getInterview } from "@/features/interview/api";
+import { getInterview, getPtState } from "@/features/interview/api";
 import { requireMember } from "@/features/session/guard";
 import { InterviewRoom } from "./_components/InterviewRoom/InterviewRoom";
+import { PtRoom } from "./_components/PtRoom/PtRoom";
 
 export const metadata: Metadata = { title: "면접 진행" };
 
@@ -26,5 +27,10 @@ async function Room({ params }: Props) {
   await requireMember(`/interviews/${id}`);
   const interview = await getInterview(id);
   if (!interview) notFound();
-  return <InterviewRoom key={interview.id} interview={interview} />;
+  if (interview.type !== "pt") return <InterviewRoom key={interview.id} interview={interview} />;
+  const pt = await getPtState(id);
+  if (!pt) notFound();
+  if (pt.phase !== "qna") return <PtRoom key={interview.id} interview={interview} initial={pt} />;
+  // 첫 문항은 이미 마친 발표다. 질의응답부터 기존 면접실이 묻는다
+  return <InterviewRoom key={interview.id} interview={{ ...interview, questions: interview.questions.slice(1) }} />;
 }

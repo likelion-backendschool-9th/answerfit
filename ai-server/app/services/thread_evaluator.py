@@ -16,7 +16,7 @@ from app.domain.scoring import ScoreConfig, apply_situational_cap, question_scor
 from app.domain.text import josa, normalize_terms, unescape_data
 from app.enums import InterviewType, ObservedLevel, PrecheckResult, QuestionKind
 from app.prompts.base import RenderedPrompt
-from app.prompts.blocks import shuffle_seed, shuffled_unit
+from app.prompts.blocks import DELIVERY_KEYS, shuffle_seed, shuffled_unit
 from app.prompts.threads import thread_evaluation_schema
 from app.rubrics.models import RubricBundle, Unit
 from app.rubrics.registry import RubricRegistry
@@ -53,6 +53,8 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
     interview_type: ClassVar[InterviewType]
     prompt_id: ClassVar[str]
     prompt_version: ClassVar[str]
+    # {기본 역량 하위능력 이름: 스키마 키}. PT는 발표 전달력의 하위능력을 쓴다.
+    delivery_keys: ClassVar[Mapping[str, str]] = DELIVERY_KEYS
 
     def __init__(self, runner: LLMRunner, rubrics: RubricRegistry, timeout_s: float) -> None:
         self._runner = runner
@@ -87,6 +89,10 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
         """코드가 덧붙이는 안내."""
         return feedback
 
+    def criteria_sources(self, answers: Sequence[str], request: R) -> Sequence[str]:
+        """준거 근거를 찾을 글. PT는 메모도 넣는다."""
+        return answers
+
     def evasive_goal(self, thread: Thread, units: Sequence[Unit]) -> str:
         return thread.intent.strip().rstrip(".") or "본인의 경험"
 
@@ -119,7 +125,7 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
         conversation = [(turn.kind, turn.text, answer) for turn, answer in zip(turns, answers, strict=True)]
         seed = shuffle_seed(thread.main_question_id, self.prompt_version)
         shuffled = [shuffled_unit(unit, seed) for unit in units]
-        schema = thread_evaluation_schema(self.prompt_id, shuffled)
+        schema = thread_evaluation_schema(self.prompt_id, shuffled, self.delivery_keys)
 
         metas: list[LlmMeta] = []
         data: dict[str, Any] = {}
@@ -139,7 +145,7 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
             bundle,
             units,
             items=items,
-            delivery=judge_delivery(data["delivery"], answers, bundle.scoring),
+            delivery=judge_delivery(data["delivery"], answers, bundle.scoring, self.delivery_keys),
             zero_reason="OFF_TOPIC" if data["off_topic"] else None,
             feedback=self.add_notes(feedback, items, request),
             blind_violations=[unescape_data(item) for item in data["blind_violations"]],
@@ -163,7 +169,7 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
             item["evidence"] = unescape_data(item["evidence"]).strip()
             item["reasoning"] = unescape_data(item["reasoning"]).strip()
             item["llm_observed"] = item["observed"]
-        apply_evidence_check(items, answers, cfg)
+        apply_evidence_check(items, self.criteria_sources(answers, request), cfg)
         self.adjust_basis(items, turns, answers)
         apply_situational_cap(items, cfg)
         evaded = {

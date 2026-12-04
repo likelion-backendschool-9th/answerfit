@@ -66,7 +66,12 @@ public final class HttpEvaluationClient implements EvaluationClient {
                 input.coreValues().forEach(body.putArray("coreValues")::add);
                 yield "/personality/thread-evaluations";
             }
-            case PT -> throw new EvaluationFailure(false, "PT 면접 평가는 아직 지원하지 않아요.");
+            case PT -> {
+                var pt = input.pt();
+                body.put("memo", pt.memo()).putObject("article").put("title", pt.title())
+                        .put("summary", pt.summary()).put("press", pt.press());
+                yield "/pt/thread-evaluations";
+            }
         };
         if (input.type() != InterviewType.CS) {
             thread.put("intent", input.intent() == null ? "" : input.intent())

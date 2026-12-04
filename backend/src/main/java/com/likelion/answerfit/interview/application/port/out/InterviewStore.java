@@ -33,8 +33,17 @@ public interface InterviewStore {
      */
     long create(long memberId, Setup setup, List<SectionPlan> sections);
 
-    /** 섹션 하나의 질문. 인성은 planned, 경험은 generated만 쓰고 CS는 둘 다 비어 있다. */
-    record SectionPlan(Section section, List<PlannedQuestion> planned, List<GeneratedQuestion> generated) {}
+    /**
+     * 섹션 하나의 질문. 인성은 planned, 경험은 generated만 쓰고 CS·PT는 둘 다 비어 있다.
+     * PT는 질문 대신 기사 후보와 후보를 보여 준 시각(pt)을 저장한다. 다른 유형은 pt가 null이다.
+     */
+    record SectionPlan(Section section, List<PlannedQuestion> planned, List<GeneratedQuestion> generated, PtStart pt) {
+        public SectionPlan(Section section, List<PlannedQuestion> planned, List<GeneratedQuestion> generated) {
+            this(section, planned, generated, null);
+        }
+    }
+
+    record PtStart(List<NewsSearch.NewsItem> articles, Instant shownAt) {}
 
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);
@@ -72,6 +81,12 @@ public interface InterviewStore {
     /** 답을 기록한다. 이미 답한 질문이면 replay가 true다. */
     AnswerRecord recordAnswer(long memberId, long sessionId, long questionId, short seconds, String transcript,
             Short gazeScore);
+
+    /** 답한 PT 발표이고 아직 질의응답 질문이 없으면 질문 생성에 보낼 기사·발표·메모다. 그 밖에는 비어 있다. */
+    Optional<InterviewAi.PtQuestionInput> ptQuestionSource(long sessionId, long questionId);
+
+    /** 질의응답 질문을 발표의 꼬리질문으로 저장하고 질의응답을 연다. 이미 열었거나 면접이 끝났으면 그대로 둔다. */
+    void addPtQuestions(long sessionId, InterviewAi.PtQuestions questions);
 
     /** 턴 결과를 저장하고, 메인 질문이면 꼬리질문을 만든다. 면접이 끝났으면 저장하지 않는다. */
     Optional<QuestionView> applyTurn(long sessionId, long questionId, TurnOutcome outcome);

@@ -1,0 +1,76 @@
+# PT 면접 진행과 평가
+
+관련: [이슈 #91](https://github.com/likelion-backendschool-9th/answerfit/issues/91), [이슈 #145](https://github.com/likelion-backendschool-9th/answerfit/issues/145), [면접 도메인](README.md), [면접 진행](progress.md), [STT](stt.md), 화면 [PT 면접](../../frontend/interview/pt.md), AI 서버 [40_pt.md](../../../ai-server/docs/plan/40_pt.md)
+
+## 시나리오
+
+1. 회원이 사기업 PT 면접(연습·실전, 질문 수 3~8)을 만들면 네이버 뉴스 검색 API에서 IT 기사 후보 3개를 골라 회차에 저장하고, 준비 마감 시각(지금 + 20분)을 정한다
+2. 기사를 가져오지 못하면(API 오류, 후보 3개 미만) 회차를 만들지 않고 503 `PT_ARTICLES_UNAVAILABLE`이다. 이용 한도도 차감하지 않는다
+3. 회원이 후보 중 하나를 고르면 그 기사의 제목·요약·언론사·링크·날짜를 회차에 남긴다. 두 번 고르거나 후보가 아니면 409·400이다
+4. 메모를 저장한다. 준비·발표 중에만 받고, 5,000자를 넘으면 400이다
+5. 기사를 고른 뒤 발표 시작을 보내거나 준비 마감이 지나면 발표 단계가 되고 발표 마감 시각(시작 + 6분)을 정한다. 두 번 보내도 처음 시각을 유지한다. 기사를 고르기 전의 발표 시작은 409 `INTERVIEW_STATE_CONFLICT`다. 고르지 않은 채 준비 마감이 지나면 준비 단계에 머물고, 기사를 고르는 요청이 발표 단계로 바꾼다(발표 시작 = 고른 시각)
+6. 발표는 회차의 첫 문항이다. 발표 녹화를 그 문항의 녹화로 올리고 답변을 보내면 STT로 글자로 바꾸고, AI 서버가 기사 요약·발표 글·메모로 질의응답 질문을 질문 수만큼 만든다. 질문은 발표에서 약하거나 빠진 단위를 먼저 겨냥한다. 발표를 시작하기 전에 발표 답변을 보내면 409다. 질문 생성이 실패하면 502이고, 같은 답을 다시 보내면 다시 만든다
+7. 질의응답 답변은 기존 답변 API로 받는다. 턴 점검과 꼬리 질문은 부르지 않는다
+8. 면접을 끝내면 발표와 질의응답 전체를 AI 서버가 한 번에 판정하고 결과에 반영한다(#90 평가 흐름)
+9. 다른 회원의 PT 회차는 조회(404)·변경(403)할 수 없다. 단계에 맞지 않는 요청(준비 중 답변, 끝난 회차의 메모)은 409 `INTERVIEW_STATE_CONFLICT`다. 기사 고르기·메모·발표 시작은 면접 종료와 같은 회차 잠금을 잡고 상태를 확인해서, 종료와 동시에 온 요청도 종료 뒤 상태로 거절한다
+10. 기사 본문·발표 글·메모를 로그에 남기지 않는다. 기사 제목·요약은 AI에 데이터로만 넘기고, 그 안의 지시를 따르지 않게 프롬프트에서 감싼다
+
+## API
+
+| 요청 | 본문 | 응답 |
+| --- | --- | --- |
+| `POST /api/v1/interviews` | 기존과 같다. `type: "pt"`, `count` 3~8 | 201 `{id}` |
+| `GET /api/v1/interviews/{id}/pt` | | `{phase, articles: [{id, title, summary, press, url, publishedAt}], selectedArticleId, memo, prepEndsAt, presentationEndsAt, serverTime}` |
+| `POST /api/v1/interviews/{id}/pt/article` | `{articleId}` | 200 |
+| `PUT /api/v1/interviews/{id}/pt/memo` | `{memo}` | 204 |
+| `POST /api/v1/interviews/{id}/pt/presentation` | | 200 `{presentationEndsAt}` |
+| `PUT /api/v1/interviews/{id}/questions/{발표 문항}/video` | 기존 답변 녹화 업로드(영상 + WAV) | 200 |
+| `POST /api/v1/interviews/{id}/questions/{발표 문항}/answer` | 기존 답변. `seconds`, `transcript`(선택) | 200 `{followUp: null}`. 질의응답 질문은 `GET /interviews/{id}`에 붙는다 |
+
+`phase`는 `preparing` → `presenting` → `qna`이고, 질의응답이 끝나면 회차 상태(분석 중·완료)로 본다. 화면은 `serverTime`과 마감 시각의 차이로 남은 시간을 그린다. 발표 문항은 `GET /interviews/{id}`의 첫 질문이다.
+
+## 데이터 구조
+
+- 회차에 PT 상태 한 줄(`interview_pt`): `phase`, `prep_ends_at`, `presentation_started_at`, `presentation_ends_at`, `selected_article_id`, `memo`
+- 발표는 `interview_questions`의 첫 문항(`intent = PT_PRESENTATION`)이다. 녹화·음성 키·발표 글은 그 문항의 답변 칸에 둔다. 녹화 업로드·STT·영상 보관·결과 화면을 다른 답변과 같이 쓰려는 것이다
+- 기사 후보(`interview_pt_articles`) 3줄: 제목·요약·언론사·원문 링크·날짜. 네이버가 주는 `<b>` 태그와 HTML 엔티티는 저장할 때 벗긴다
+- 질의응답 질문은 발표의 꼬리질문(`main_question_id` = 발표 문항)으로 두고, 겨냥한 단위는 `rubric_meta.rubricMeta.targetUnitIds`에 둔다. 발표와 질의응답을 한 스레드로 판정하려는 것이다. 화면에는 PT 꼬리질문도 차례로 묻는 질문으로 보낸다
+- 발표 문항의 `rubric_meta`에는 질문 생성이 돌려준 `presentationMeta`(모든 단위·준거)를 둔다. 최종 판정의 목표가 된다
+
+## AI 서버 API
+
+| 요청 | 보내는 것 | 받는 것 |
+| --- | --- | --- |
+| `POST /internal/v1/pt/question-sets` | `requestId`, `article: {title, summary, press}`, `presentation`, `memo`, `questionCount`(1~8) | `questions: [{text, targetUnitId, intent}]`, `presentationMeta: {targetUnitIds, targetCriteriaIds}`. 빈 질문·500자 넘는 질문·중복을 빼고 질문 수만큼 자른다. 하나도 없으면 422 |
+| `POST /internal/v1/pt/thread-evaluations` | 기존 스레드 판정 요청(발표가 메인 턴, 질의응답이 꼬리 턴, `rubricMeta`는 `presentationMeta`)에 `article`, `memo`를 더한다 | 기존 스레드 판정 응답. 기본 역량은 발표 전달력(핵심 메시지·구성·근거 자료)이다 |
+
+판정 규칙(`pt.json`): 메모에만 있는 내용도 준거 근거로 인정하고 발표 전달력 근거로는 쓰지 않는다. PT는 앞으로의 제안을 보므로 가정형 상한을 두지 않는다. 기사는 요약만 보내므로 피드백의 확인하지 못한 점에 요약 기준으로 판정했다고 덧붙인다. 요청·응답 예시는 [AI 서버 API 예시](../../../ai-server/docs/api-examples/README.md)에 있다.
+
+#145의 발표 판정(`presentation-evaluations`)은 따로 만들지 않는다. 질문 생성이 약한 단위를 스스로 고르고, 최종 판정이 발표까지 함께 보므로 호출만 늘기 때문이다.
+
+## 범위 밖
+
+- 기사 원문 전체 저장·표시(네이버 API는 요약만 주고, 원문 수집은 언론사 약관 문제)
+- 공기업 PT, PT와 다른 유형 묶기
+- 발표 자료 파일 올리기
+
+## 작업 순서
+
+1. 네이버 뉴스 클라이언트와 기사 후보 고르기(설정: 검색어 목록, 최근 며칠, 키). 단위 테스트는 가짜 응답으로
+2. PT 회차 생성·상태·기사 고르기·메모·발표 시작 API와 마감 시각 처리
+3. 발표 녹화 업로드 → STT → AI 질문 생성, 질의응답 답변에서 턴 점검 건너뛰기
+4. AI 서버 `question-sets`, `thread-evaluations`와 평가 결과 연결
+5. 프론트 PT 화면(기사 고르기·준비·발표·분석)과 기존 면접실 연결
+6. [직접] 실제 키로 기사 가져오기, 6분 발표 STT, 질문 생성
+
+## 가정
+
+- 네이버 뉴스 검색 API 키는 팀 계정으로 발급해 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`으로 둔다. 하루 25,000회 한도는 회차 생성 1회에 1~3회 호출이라 충분하다.
+- "랜덤 IT 기사"는 검색어 목록(예: 생성형 AI, 클라우드, 보안, 반도체, 데이터센터, 개인정보)에서 하나를 무작위로 골라 최근 7일 기사를 최신순으로 받고, 같은 언론사·같은 제목을 뺀 뒤 3개를 무작위로 고른다.
+- 6분 발표 음성(16kHz WAV, 약 11.5MB)은 STT 25MB 한도 안이다. AI 서버 STT 시간 제한(`stt_timeout_s` 10초)이 긴 발표에 모자라는지는 6단계에서 실제 발표로 확인하고, 모자라면 늘린다.
+- 발표 시간 초과·과소 사용(`pt.json` `_notes`)은 참고 지표라 이번에는 계산하지 않는다.
+
+## 참고
+
+- 네이버 뉴스 검색: `GET https://openapi.naver.com/v1/search/news.json?query=&display=&sort=date`, 헤더 `X-Naver-Client-Id`, `X-Naver-Client-Secret`. 응답 항목은 `title`, `originallink`, `link`, `description`, `pubDate`이고 제목·요약에 `<b>` 태그가 섞여 온다. [API 문서](https://developers.naver.com/docs/serviceapi/search/news/news.md)
+- 언론사 이름은 응답에 없다. `originallink`의 도메인으로 표시하거나 도메인→언론사 표를 둔다.

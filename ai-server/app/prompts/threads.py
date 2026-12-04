@@ -1,6 +1,6 @@
 """경험과 인성 면접이 함께 쓰는 최종 판정 프롬프트와 스키마."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from app.domain.schema_builder import (
     BOOL,
@@ -59,6 +59,7 @@ def render_thread_evaluation(
     basis_rule: str = "실제로 한 일이면 ACTUAL, 계획이나 가정이면 HYPOTHETICAL.",
     feedback_rules: Sequence[str] = (),
     banned_words: str = "점수 숫자나 등급 표현",
+    delivery_keys: Mapping[str, str] = DELIVERY_KEYS,
     is_retry: bool,
 ) -> RenderedPrompt:
     """units는 준거 순서를 섞은 목표 능력단위다. is_retry면 피드백의 금지 표현을 다시 알린다."""
@@ -73,7 +74,7 @@ def render_thread_evaluation(
     delivery = env.from_string(BASIC_COMPETENCY_BLOCK).render(
         bc=bundle.basic_competency, bc_name=bundle.task.basic_competency
     )
-    delivery_keys = ", ".join(f"{key}={name}" for name, key in DELIVERY_KEYS.items())
+    delivery_names = ", ".join(f"{key}={name}" for name, key in delivery_keys.items())
     system = f"""\
 {persona(bundle.profile, purpose)}
 {input_rules(["answer"], "답변", stt_rules, extra_rules=[input_rule, ESCAPE_RULE])}
@@ -90,7 +91,7 @@ def render_thread_evaluation(
    - reasoning: {REASONING_RULE}
    - basis: {basis_rule}
    - 팀 성과만 말하고 본인 행동이 없으면 partial을 넘기지 마십시오.
-3. delivery: {delivery_keys}. evidence와 reasoning은 준거와 같은 규칙으로 쓰십시오.
+3. delivery: {delivery_names}. evidence와 reasoning은 준거와 같은 규칙으로 쓰십시오.
    - level은 상, 중, 하 중에서 고르고, 해당 행동이 전혀 없으면 none, 판단할 만큼 답변이 없으면 not_observed.
 4. blind_violations: {blind_detection_rule(bundle.profile)}
    - {blind_scoring_rule(bundle.profile)}
@@ -110,7 +111,9 @@ def render_thread_evaluation(
     return RenderedPrompt(prompt_id, prompt_version, system, user, bundle.version)
 
 
-def thread_evaluation_schema(prompt_id: str, units: Iterable[Unit]) -> StrictSchema:
+def thread_evaluation_schema(
+    prompt_id: str, units: Iterable[Unit], delivery_keys: Mapping[str, str] = DELIVERY_KEYS
+) -> StrictSchema:
     """목표 준거만이 아니라 목표 능력단위의 모든 준거를 판정한다."""
     criterion_ids = [criterion_id for unit in units for criterion_id in unit.criterion_ids]
     return strict_schema(
@@ -119,7 +122,7 @@ def thread_evaluation_schema(prompt_id: str, units: Iterable[Unit]) -> StrictSch
             "off_topic_reasoning": STR,
             "off_topic": BOOL,
             "criteria": criteria_object(criterion_ids, ObservedLevel, with_basis=True),
-            "delivery": named_levels_object(DELIVERY_KEYS.values(), DELIVERY_LEVELS),
+            "delivery": named_levels_object(delivery_keys.values(), DELIVERY_LEVELS),
             "blind_violations": STR_ARRAY,
             "feedback": strict_object(
                 {

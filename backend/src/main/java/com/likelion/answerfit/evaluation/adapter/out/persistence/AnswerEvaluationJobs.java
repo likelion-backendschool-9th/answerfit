@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.likelion.answerfit.document.entity.CompetencyKind;
 import com.likelion.answerfit.document.entity.DocType;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.Bank;
+import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.PtContext;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.SectionInput;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.ThreadInput;
 import com.likelion.answerfit.evaluation.application.port.out.EvaluationClient.Turn;
@@ -32,6 +33,8 @@ import com.likelion.answerfit.interview.adapter.out.persistence.InterviewProgres
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.RegisteredExperience;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.Interview;
+import com.likelion.answerfit.interview.entity.InterviewPt;
+import com.likelion.answerfit.interview.entity.InterviewPtArticle;
 import com.likelion.answerfit.interview.entity.InterviewQuestion;
 import com.likelion.answerfit.interview.entity.InterviewSession;
 import com.likelion.answerfit.interview.entity.InterviewType;
@@ -120,7 +123,15 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 """, Long.class).setParameter("group", section.getDocumentGroupId())
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
-                turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList(), registeredExperiences(main, section));
+                turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList(), registeredExperiences(main, section),
+                main.getInterviewType() == InterviewType.PT ? pt(session.getId()) : null);
+    }
+
+    private PtContext pt(long sessionId) {
+        var pt = em.find(InterviewPt.class, sessionId);
+        var article = em.find(InterviewPtArticle.class, pt.getSelectedArticleId());
+        return new PtContext(article.getTitle(), article.getSummary(), article.getPress(),
+                pt.getMemo() == null ? "" : pt.getMemo());
     }
 
     /** 경험 적합도는 사기업 경험 면접에서 등록 경험이 있는 회원만 본다(#140). */

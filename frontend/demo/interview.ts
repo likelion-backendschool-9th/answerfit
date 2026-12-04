@@ -6,6 +6,7 @@ import type { InterviewRecord } from "@/features/interview/records";
 import { analysisAt } from "@/features/interview/analysis";
 import type { AnswerInput, Interview, InterviewSection, InterviewSetup, InterviewType, Question, RecordType } from "@/features/interview/types";
 import { listDemoGroups } from "./documents";
+import { createDemoPt, DEMO_PRESENTATION_TEXT, finishDemoPresentation, isDemoPresented } from "./pt";
 import { demoRecords, SAMPLE_ID } from "./records";
 import { buildItem, recordResult, sampleResult } from "./result";
 
@@ -50,15 +51,16 @@ const QUESTIONS: Record<InterviewType, DemoQuestion[]> = {
     ["책임감 · 마감", "마감을 지키기 어려웠던 상황에서 어떻게 대응했나요?", "공유한 시점과 대안, 결과를 말해 보세요."],
     ["마무리 · 목표", "입사 후 1년 동안 이루고 싶은 목표를 말씀해 주세요.", "측정할 수 있는 목표와 이유를 함께 말해 보세요."],
   ]),
+  // PT는 발표 문항 뒤에 붙는 질의응답 질문이다
   pt: make("pt", [
-    ["발표 · 기사 요약", "고른 IT 기사의 핵심을 1분 안에 요약해 주세요.", "기사의 사실, 쟁점, 나의 관점을 한 문장씩 말해 보세요."],
-    ["발표 · 기술 분석", "기사에 나온 기술이 우리 서비스에 줄 수 있는 영향을 발표해 주세요.", "장점, 위험, 도입 조건을 나눠서 말해 보세요.", "도입하지 말아야 하는 경우는 언제일까요?"],
-    ["질의 · 근거", "발표에서 주장한 내용의 근거를 더 설명해 주세요.", "수치나 사례를 하나 이상 들어 보세요."],
-    ["질의 · 반론", "반대 의견을 가진 팀원을 어떻게 설득하시겠어요?", "상대의 우려를 먼저 인정하고 대안을 말해 보세요.", "설득에 실패하면 어떻게 하시겠어요?"],
-    ["질의 · 실행 계획", "제안한 내용을 3개월 안에 실행한다면 어떤 순서로 하시겠어요?", "단계별 목표와 확인 지표를 말해 보세요."],
-    ["질의 · 위험 관리", "실행 중 가장 걱정되는 위험과 대비책은 무엇인가요?", "위험이 생겼을 때 알아챌 방법도 말해 보세요."],
-    ["질의 · 비용", "이 제안에 드는 비용과 얻는 효과를 비교해 주세요.", "정확한 숫자가 없으면 가정을 먼저 밝히세요."],
-    ["마무리 · 요약", "발표 내용을 30초로 다시 요약해 주세요.", "결론부터 말하고 근거를 두 가지만 붙여 보세요."],
+    ["PT 질의응답", "발표에서 고른 방안 말고 검토한 다른 방안은 무엇이었나요?", "두 방안을 비교한 기준과 고른 이유를 말해 보세요."],
+    ["PT 질의응답", "발표한 방안이 효과가 있는지 어떤 지표로 확인하시겠어요?", "지표와 목표 값, 확인 주기를 함께 말해 보세요."],
+    ["PT 질의응답", "도입 중 문제가 생기면 어떻게 되돌리시겠어요?", "단계적 도입과 되돌리는 기준을 말해 보세요."],
+    ["PT 질의응답", "기사 내용 중 사실과 의견을 나눠 설명해 주세요.", "기사가 근거로 든 사실과 기자의 해석을 나눠 말해 보세요."],
+    ["PT 질의응답", "이 방안에 드는 비용과 얻는 효과를 비교해 주세요.", "정확한 숫자가 없으면 가정을 먼저 밝히세요."],
+    ["PT 질의응답", "반대 의견을 가진 팀원을 어떻게 설득하시겠어요?", "상대의 우려를 먼저 인정하고 대안을 말해 보세요."],
+    ["PT 질의응답", "구현에 필요한 구성 요소와 데이터 흐름을 설명해 주세요.", "요청이 들어와 응답이 나가기까지의 순서로 말해 보세요."],
+    ["PT 질의응답", "발표 내용을 30초로 다시 요약해 주세요.", "결론부터 말하고 근거를 두 가지만 붙여 보세요."],
   ]),
 };
 
@@ -115,14 +117,25 @@ export async function createDemoInterview({ company, mode, sections, groupId, de
   const id = `demo-${Date.now().toString(36)}`;
   const [{ type, count }] = sections;
   await write({ id, company, mode, type, count, sections, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
+  if (type === "pt") await createDemoPt(id);
   return id;
 }
 
 export async function findDemoInterview(id: string): Promise<Interview | null> {
   const saved = await read(id);
   if (!saved) return null;
+  if (saved.type === "pt") return { id, mode: saved.mode, type: "pt", sections: saved.sections, questions: await ptQuestions(saved) };
   const questions = saved.sections.flatMap(({ type, count }) => QUESTIONS[type].slice(0, count).map((question) => ({ ...open(question), type })));
   return questions.length > 0 ? { id, mode: saved.mode, type: saved.type, sections: saved.sections, questions } : null;
+}
+
+const PRESENTATION_ID = "pt-presentation";
+
+/** 실제 서버처럼 발표가 첫 문항이고, 발표를 마치면 질의응답 질문이 붙는다 */
+async function ptQuestions({ id, count }: Saved): Promise<Question[]> {
+  const presentation: Question = { id: PRESENTATION_ID, type: "pt", category: "PT 발표", text: DEMO_PRESENTATION_TEXT, hint: "" };
+  const qna = (await isDemoPresented(id)) ? QUESTIONS.pt.slice(0, count).map((question) => ({ ...open(question), type: "pt" as const })) : [];
+  return [presentation, ...qna];
 }
 
 const followUpOf = ({ id, category, followUp }: DemoQuestion): Question | null =>
@@ -135,6 +148,9 @@ export async function analyzeDemoAnswer({ interviewId, questionId, seconds }: An
   // 다시 분석하면 앞의 답변을 바꾼다
   const answers = saved.answers.filter(([id]) => id !== questionId);
   await write({ ...saved, answers: [...answers, [questionId, seconds]] });
+  // PT는 꼬리 질문이 없다
+  if (questionId === PRESENTATION_ID) await finishDemoPresentation(interviewId);
+  if (saved.type === "pt") return null;
   const question = saved.sections.flatMap(({ type }) => QUESTIONS[type]).find(({ id }) => id === questionId);
   return question ? followUpOf(question) : null;
 }

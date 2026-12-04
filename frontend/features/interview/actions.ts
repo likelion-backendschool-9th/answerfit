@@ -4,10 +4,11 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
 import type { AnalysisProgress } from "./analysis";
-import { createInterview, finishInterview, getDocumentGroups, getProgress, removeGroup, renameGroup, renameInterview, retryAnalysis, submitAnswer } from "./api";
+import { createInterview, finishInterview, getDocumentGroups, getProgress, getPtState, removeGroup, renameGroup, renameInterview, retryAnalysis, savePtMemo, selectPtArticle, startPtPresentation, submitAnswer } from "./api";
+import { MAX_MEMO_LENGTH } from "./pt";
 import { titleError } from "./result";
 import { groupNameError, setupError, todayInSeoul } from "./setup";
-import type { AnswerInput, AnswerResult, InterviewSetup } from "./types";
+import type { AnswerInput, AnswerResult, InterviewSetup, PtState } from "./types";
 
 function messageOf(error: unknown) {
   if (error instanceof ApiNotConnectedError) return "아직 연동되지 않은 API예요.";
@@ -97,4 +98,35 @@ export async function removeGroupAction(id: string): Promise<{ error?: string }>
   }
   refresh();
   return {};
+}
+
+type PtResult = { state: PtState } | { error: string };
+
+/** 고른 뒤의 상태를 다시 받는다. 준비 시간이 지났으면 발표가 시작돼 있다 */
+export async function selectPtArticleAction(id: string, articleId: string): Promise<PtResult> {
+  try {
+    await selectPtArticle(id, articleId);
+    const state = await getPtState(id);
+    return state ? { state } : { error: "PT 면접을 찾지 못했어요." };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+export async function savePtMemoAction(id: string, memo: string): Promise<{ error?: string }> {
+  if (memo.length > MAX_MEMO_LENGTH) return { error: `메모는 ${MAX_MEMO_LENGTH.toLocaleString()}자까지 쓸 수 있어요.` };
+  try {
+    await savePtMemo(id, memo);
+    return {};
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
+}
+
+export async function startPtPresentationAction(id: string): Promise<PtResult> {
+  try {
+    return { state: await startPtPresentation(id) };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
 }

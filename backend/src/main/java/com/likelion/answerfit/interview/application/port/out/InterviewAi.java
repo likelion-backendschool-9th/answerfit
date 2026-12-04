@@ -17,6 +17,9 @@ public interface InterviewAi {
 
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
+    /** PT 발표를 바탕으로 질의응답 질문을 만든다. 질문 meta에 겨냥한 능력단위(rubricMeta.targetUnitIds)가 있다. */
+    PtQuestions generatePtQuestions(PtQuestionInput input) throws AiFailure;
+
     /** 모범답안을 임베딩한다. CS 답변 유사도에 다시 쓴다. */
     Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure;
 
@@ -28,6 +31,13 @@ public interface InterviewAi {
     byte[] synthesize(String requestId, String text, String voice, SpeechRate rate) throws AiFailure;
 
     record SourceDocument(long documentId, String docType, String text) {}
+
+    /** presentation은 발표를 글자로 바꾼 것이고, 바꾸지 못했으면 빈 문자열이다. memo는 없으면 빈 문자열이다. */
+    record PtQuestionInput(String requestId, String articleTitle, String articleSummary, String articlePress,
+                           String presentation, String memo, int questionCount) {}
+
+    /** presentationMeta는 발표 문항에 저장할 {"rubricMeta": ...}다. 발표와 질의응답을 한 스레드로 판정할 때 쓴다. */
+    record PtQuestions(List<GeneratedQuestion> questions, JsonNode presentationMeta) {}
 
     record Competency(long competencyId, String name, String description, String evidence) {}
 

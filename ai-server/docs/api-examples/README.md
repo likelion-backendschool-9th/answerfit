@@ -35,6 +35,8 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `/personality/question-sets` | [정상](personality-question-sets/ok.json) | 5초 |
 | `/personality/turn-checks` | [STAR 질문](personality-turn-checks/star.json), [가정형 질문](personality-turn-checks/situational.json), [가정형 답변](personality-turn-checks/situational-answer.json) | 10초 |
 | `/personality/thread-evaluations` | [가정형 답변](personality-thread-evaluations/situational.json) | 95초 |
+| `/pt/question-sets` | [정상](pt-question-sets/ok.json) | 65초 |
+| `/pt/thread-evaluations` | [정상](pt-thread-evaluations/ok.json) | 95초 |
 | `/question-answers` | [정상](question-answers/ok.json) | 30초 |
 | `/section-scores` | [경험](section-scores/experience.json), [CS](section-scores/cs.json) | 5초 |
 
@@ -47,6 +49,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `targetUnitIds`, `targetCriteriaIds`, `intent` | 경험 `question-sets` | `turn-checks`, `thread-evaluations` |
 | 은행 질문의 능력단위(`unitId`, U1~U4) | Spring 문제은행 | 인성 `question-sets` |
 | 핵심가치 이름 | 역량 추출이나 직접 입력 | 인성 `question-sets`, `thread-evaluations` |
+| `presentationMeta`, 기사 제목·요약·언론사, 메모 | PT `question-sets`와 그 요청 | PT `thread-evaluations`의 `rubricMeta`, `article`, `memo` |
 | `precheck` | 턴 점검·턴 판정 | `thread-evaluations`, `thread-feedbacks`의 각 턴 |
 | `followUp.probeId` | 경험 `turn-checks` | 다음 `askedProbeIds`, 최종 판정의 `probeId` |
 | `followUp.type` | CS `turn-evaluations` | `thread-feedbacks`의 `followUpType`, 보완이면 `supplementUsed` |
@@ -55,6 +58,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 
 - CS 턴 판정이 시간 초과로 실패하면 `judgment`가 없다. 면접이 끝난 뒤 `/cs/turn-evaluations`를 다시 불러 채운 다음 `/cs/thread-feedbacks`를 부른다. 없으면 400이다.
 - 인성 `followUp.type`이 `SITUATIONAL`이면 그 스레드의 다음 요청부터 `situationalMode`를 `true`로 보낸다.
+- PT는 발표를 메인 질문, 질의응답을 그 꼬리질문으로 보낸다. 턴 점검이 없어 각 턴의 `precheck`는 `VALID`다.
 - 메인 답변이 경험 없음(`NO_EXPERIENCE`)이고 다른 유효한 답이 없으면 0점이 아니라 `NOT_ASSESSABLE`이다.
 - 경험·인성 턴 점검이 시간 초과로 실패하면 `precheck`를 `VALID`로 보낸다. 회피와 음성 인식 실패는 LLM을 부르기 전에 정해지므로 시간 초과가 나지 않는다.
 - `section-scores`에는 같은 `rubricVersion`으로 판정한 스레드만 함께 보낸다. 서버의 기준 버전과 다르면 400이다.
