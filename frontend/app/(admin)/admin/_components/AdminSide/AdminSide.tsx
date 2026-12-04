@@ -40,6 +40,7 @@ export function AdminSide({ nickname, email, count }: Props) {
           {item(PATHS.adminMembers, "회원 관리")}
           {item(PATHS.adminQuestions, "질문 관리", count)}
           {item(PATHS.adminNotices, "공지사항")}
+          {item(PATHS.adminMessages, "메시지 보내기")}
           {item(PATHS.adminAiTokens, "AI 모델·비용")}
           {item(PATHS.adminAdmins, "관리자 계정")}
         </ul>

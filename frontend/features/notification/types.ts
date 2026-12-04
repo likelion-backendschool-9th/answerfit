@@ -1,7 +1,8 @@
 export type Notification = {
   id: string;
   content: string;
-  href: string;
+  /** 누르면 이동할 곳. 관리자 메시지처럼 한 줄 글뿐이면 null이다 */
+  href: string | null;
   createdAt: string;
   readAt: string | null;
 };

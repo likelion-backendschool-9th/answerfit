@@ -75,6 +75,17 @@
   line-height: var(--leading-sm);
 }
 
+button.item {
+  width: 100%;
+  border-width: 0 0 1px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
 .item[data-unread] {
   background: var(--color-accent-surface);
 }

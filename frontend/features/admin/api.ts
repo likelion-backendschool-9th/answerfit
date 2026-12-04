@@ -1,6 +1,7 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
 import { grantDemoAdmin, listDemoAdmins, revokeDemoAdmin } from "@/demo/admins";
+import { listDemoMessages, sendDemoAdminMessage, sendDemoMessage } from "@/demo/admin-messages";
 import { listDemoAuditLogs } from "@/demo/audit-logs";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
@@ -14,7 +15,7 @@ import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import { AUDIT_LOG_PAGE_SIZE, BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchAuditLogs, searchBank, searchErrorLogs, sortReasons, type AuditLogQuery, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
 import type { TokenRange } from "@/features/aitoken/types";
-import type { AdminAccount, AdminCategories, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay } from "./types";
+import type { AdminAccount, AdminCategories, AdminMessage, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay } from "./types";
 import { RANGE_DAYS } from "./usage";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
@@ -263,6 +264,24 @@ export async function grantAdmin(email: string) {
 export async function revokeAdmin(id: string) {
   if (await inMock()) await revokeDemoAdmin(id);
   else await call(`/admins/${segment(id)}`, "DELETE");
+}
+
+// ---------- 관리자 메시지 (docs/backend/notification/admin-message.md) ----------
+
+/** 회원 전체에게 보낸 최근 20개, 최신순 */
+export async function getMessages(): Promise<AdminMessage[]> {
+  return (await inMock()) ? listDemoMessages() : call("/messages");
+}
+
+/** 거절은 서버 문장(ApiError)으로 온다 */
+export async function sendMessage(content: string) {
+  if (await inMock()) await sendDemoMessage(content);
+  else await call("/messages", "POST", { content });
+}
+
+export async function sendAdminMessage(id: string, content: string) {
+  if (await inMock()) await sendDemoAdminMessage(id);
+  else await call(`/admins/${segment(id)}/messages`, "POST", { content });
 }
 
 type ErrorLogResponse ={ items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
