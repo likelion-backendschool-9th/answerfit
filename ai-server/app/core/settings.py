@@ -8,8 +8,13 @@ from app.core.errors import AppError, ErrorCode
 
 class Settings(BaseSettings):
     # 검증 오류 메시지에 키 값이 찍히지 않게 입력값을 숨긴다.
+    # 예시 파일을 그대로 복사해 `KEY=`로 비워 둔 값은 기본값을 쓴다(빈 모델 이름으로 STT가 실패했다).
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+        env_ignore_empty=True,
     )
 
     document_url_hosts: str = ""
