@@ -131,6 +131,9 @@
   --space-fit-md: clamp(0.5rem, 1.8dvh, 1.25rem);
   --space-flow: 8.75rem;
   --space-closing: 11.25rem;
+  /* 페이지 본문 최대 너비와 양옆 여백. 홈·푸터와 같은 폭을 써서 PC에서 화면을 넉넉히 쓴다 */
+  --page-width: 100rem;
+  --page-gutter: var(--space-10);
 
   --font-mono: var(--font-code), ui-monospace, monospace;
   --font-sans: var(--font-noto), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -328,7 +331,8 @@ h1:focus {
 
 /*
  * 면접 결과에서 문항을 바꿀 때(QuestionDetail). 흰 카드 틀은 그대로 두고 안의 내용만 넘긴다.
- * 이전 내용이 살짝 밀려나며 먼저 사라지고, 그다음 새 내용이 반대쪽에서 들어온다. 둘을 겹치면 두 장이 비쳐 어지럽다.
+ * 이전 내용이 밀려나며 사라지고, 반쯤 사라졌을 때 새 내용이 반대쪽에서 들어온다. 오래 겹치면 두 장이 비쳐 어지럽다.
+ * 문항마다 내용 길이가 달라 틀 크기를 늘이고 줄이면 내용이 출렁여 보여서, 틀은 바로 새 크기로 둔다.
  * view transition 의사 요소는 문서 루트에 붙어 CSS 모듈에 둘 수 없어 여기 둔다.
  * 문항을 옮길 때만 페이지 전체(root)를 섞지 않는다. 그대로 두면 바뀌지 않은 곳까지 겹쳐 그려져 깜빡여 보인다.
  * ResultView가 addTransitionType으로 단 종류로 가려, 같은 화면의 주간·야간 전환은 위의 root 겹침을 그대로 쓴다.
@@ -340,34 +344,33 @@ html:active-view-transition-type(result-next, result-previous)::view-transition-
 
 ::view-transition-group(.result-next),
 ::view-transition-group(.result-previous) {
-  animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  animation: none;
 }
 
 ::view-transition-old(.result-next),
 ::view-transition-old(.result-previous) {
-  animation: 160ms cubic-bezier(0.4, 0, 1, 1) both result-leave;
+  animation: 220ms cubic-bezier(0.4, 0, 0.6, 1) both result-leave;
 }
 
 ::view-transition-new(.result-next),
 ::view-transition-new(.result-previous) {
-  animation: 300ms cubic-bezier(0.25, 1, 0.5, 1) 100ms both result-arrive;
+  animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both result-arrive;
 }
 
 ::view-transition-old(.result-next) {
-  --result-shift: -1rem;
+  --result-shift: -2.5rem;
 }
 
 ::view-transition-new(.result-next) {
-  --result-shift: 1rem;
+  --result-shift: 2.5rem;
 }
 
 ::view-transition-old(.result-previous) {
-  --result-shift: 1rem;
+  --result-shift: 2.5rem;
 }
 
 ::view-transition-new(.result-previous) {
-  --result-shift: -1rem;
+  --result-shift: -2.5rem;
 }
 
 @keyframes result-leave {
@@ -402,5 +405,19 @@ html:active-view-transition-type(result-next, result-previous)::view-transition-
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --page-gutter: var(--space-5);
+  }
+}
+
+/* 야간 모드에서 인쇄해도 종이는 흰 바탕으로 뽑는다(면접 결과 보고서 PrintReport) */
+@media print {
+  html,
+  body {
+    background: #fff;
   }
 }

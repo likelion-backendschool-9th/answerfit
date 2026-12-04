@@ -42,10 +42,26 @@ export function ResultView({ result, today, likedIds, related }: Props) {
     setSelectedId(itemsOf(result, type)[0]?.id ?? selectedId);
   }
 
-  /** 꼬리 질문 카드에서 고르면 상세 맨 위로 올려 준다 */
+  /**
+   * 꼬리 질문 카드에서 고르면 상세 맨 위로 올린 뒤 넘긴다.
+   * 스크롤과 넘김이 겹치면 이전·새 내용이 위아래로 어긋난 채 겹쳐 보여서, 스크롤이 끝난 뒤에 넘긴다.
+   */
   function showDetail(id: string) {
-    select(id);
-    detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const target = detail.current;
+    if (!target || target.getBoundingClientRect().top >= 0) return select(id);
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    if (!smooth) return select(id);
+    let moved = false;
+    const go = () => {
+      if (moved) return;
+      moved = true;
+      window.removeEventListener("scrollend", go);
+      select(id);
+    };
+    window.addEventListener("scrollend", go);
+    // scrollend를 모르는 브라우저와 스크롤할 거리가 없는 경우
+    setTimeout(go, 700);
   }
 
   // shortcut: 묶은 면접도 첫 유형으로만 다시 연습한다. 준비 화면이 섹션을 주소로 받게 되면 함께 넘긴다

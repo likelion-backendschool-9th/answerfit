@@ -3,9 +3,9 @@
 }
 
 .content {
-  width: min(100%, 75rem);
+  width: min(100%, var(--page-width));
   margin: 0 auto;
-  padding: var(--space-6) var(--space-5) var(--space-section-sm);
+  padding: var(--space-6) var(--page-gutter) var(--space-section-sm);
 }
 
 .crumb {

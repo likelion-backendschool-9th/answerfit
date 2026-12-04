@@ -103,7 +103,7 @@ export function InterviewRoom({ interview }: { interview: Interview }) {
   return (
     <div className={styles.room}>
       <CameraStage stream={stream} dimmed={phase === "choosing"} className={styles.stage} />
-      {replay && <video key={replay} className={styles.replay} src={replay} autoPlay loop muted playsInline aria-label="내 답변 영상" />}
+      {replay && <video key={replay} ref={playReplay} className={styles.replay} src={replay} playsInline aria-label="내 답변 영상" />}
       <div className={styles.status}>
         <p className={styles.chip} role={analyzing ? "status" : undefined}>
           <span className={cn(styles.dot, dotStyle)} /> {statusLabel}
@@ -128,4 +128,13 @@ export function InterviewRoom({ interview }: { interview: Interview }) {
       <PauseDialog open={paused} state={state} onResume={() => dispatch({ type: "resume" })} onQuit={quit} />
     </div>
   );
+}
+
+/** 답변을 끝내며 누른 버튼 덕에 소리와 함께 재생된다. 그래도 브라우저가 막으면 소리 없이 재생한다 */
+function playReplay(video: HTMLVideoElement | null) {
+  if (!video) return;
+  video.play().catch(() => {
+    video.muted = true;
+    void video.play().catch(() => {});
+  });
 }

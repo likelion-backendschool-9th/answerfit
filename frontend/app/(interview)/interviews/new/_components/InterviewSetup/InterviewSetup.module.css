@@ -1,7 +1,7 @@
 .content {
-  width: min(100%, 62.5rem);
+  width: min(100%, var(--page-width));
   margin: 0 auto;
-  padding: var(--space-12) var(--space-5) var(--space-14);
+  padding: var(--space-12) var(--page-gutter) var(--space-14);
 }
 
 .title {

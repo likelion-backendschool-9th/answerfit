@@ -40,8 +40,9 @@ export function CheckStep({ voice, speed, onReadyChange }: Props) {
   const stopSpeaking = useRef<() => void>(undefined);
   const ready = status === "ready";
   const level = levels.length === 0 ? 0 : levels.reduce((sum, value) => sum + value, 0) / levels.length;
-  const gaze = useGaze(stream, ready);
-  const faceFound = ready && gaze.status === "ready" && gaze.seen !== "none";
+  const guide = useRef<SVGSVGElement>(null);
+  const gaze = useGaze(stream, ready, undefined, guide);
+  const faceFound = ready && gaze.status === "ready" && gaze.seen !== "none" && gaze.inGuide;
 
   useEffect(() => {
     onReadyChange(ready);
@@ -68,7 +69,7 @@ export function CheckStep({ voice, speed, onReadyChange }: Props) {
       : heard
         ? { name: "마이크 입력 정상", description: micName || "마이크", tone: "ok" }
         : { name: "마이크 연결됨", description: "말해 보세요 · 아래 막대가 움직이면 정상이에요", tone: "pending" },
-    faceCheck(ready, gaze.status, gaze.seen),
+    faceCheck(ready, gaze.status, gaze.seen, gaze.inGuide),
     gazeCheck(gaze.status),
   ];
 
@@ -90,7 +91,7 @@ export function CheckStep({ voice, speed, onReadyChange }: Props) {
           </div>
         ) : (
           <CameraStage stream={stream} className={styles.stage}>
-            <svg className={styles.guide} viewBox="0 0 210 274" aria-hidden="true">
+            <svg ref={guide} className={styles.guide} viewBox="0 0 210 274" aria-hidden="true">
               <ellipse cx="105" cy="137" rx="103" ry="135" />
             </svg>
             {faceFound && (
@@ -135,13 +136,14 @@ export function CheckStep({ voice, speed, onReadyChange }: Props) {
 }
 
 /** 얼굴 인식은 시작을 막지 않는다. 재지 못하면 시선 점수만 "측정 없음"이 된다 */
-function faceCheck(ready: boolean, status: GazeStatus, seen: GazeSeen): Check {
+function faceCheck(ready: boolean, status: GazeStatus, seen: GazeSeen, inGuide: boolean): Check {
   if (status === "failed") return { name: "얼굴 인식을 쓸 수 없어요", description: "시선 점수 없이 면접을 볼 수 있어요", tone: "warn" };
   if (!ready || status === "loading") return { name: "얼굴 인식 준비 중", description: "잠시만 기다려 주세요", tone: "pending" };
   if (seen === "none") return { name: "얼굴을 찾고 있어요", description: "가이드 안에 얼굴을 맞춰 주세요", tone: "pending" };
-  return seen === "front"
-    ? { name: "얼굴 인식됨", description: "정면을 바라보고 있어요", tone: "ok" }
-    : { name: "얼굴 인식됨", description: "화면 정면을 바라봐 주세요", tone: "warn" };
+  // 가이드 안에만 들어오면 통과다. 정면 응시는 면접 중 시선 점수로 잰다
+  return inGuide
+    ? { name: "얼굴 인식됨", description: "가이드 안에 얼굴이 들어왔어요", tone: "ok" }
+    : { name: "얼굴이 가이드 밖에 있어요", description: "점선 안에 얼굴이 모두 들어오게 맞춰 주세요", tone: "pending" };
 }
 
 function gazeCheck(status: GazeStatus): Check {

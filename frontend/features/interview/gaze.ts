@@ -15,6 +15,8 @@ export const GAZE = {
   minSeconds: 3,
   /** 장면을 이만큼 연달아 읽지 못하면(초당 5회라 2초) 측정이 멈춘 것으로 본다 */
   maxMisses: 10,
+  /** 얼굴 점이 이 비율 이상 가이드 타원 안에 있으면 얼굴이 가이드 안에 들어온 것이다 */
+  minInGuide: 0.95,
 } as const;
 
 /** 한 번 확인한 결과. 얼굴을 찾지 못했으면 null */
@@ -64,4 +66,21 @@ export function gazeScore({ total, face, front, broken }: GazeTally): number | n
   if (total * GAZE.sampleMs < GAZE.minSeconds * 1000) return null;
   if (face < total * GAZE.minFaceRatio) return null;
   return Math.round((front / total) * 100);
+}
+
+type Size = { width: number; height: number };
+/** 카메라 화면 위의 가이드 타원(px). 중심과 반지름이다 */
+export type GuideEllipse = { cx: number; cy: number; rx: number; ry: number };
+
+/**
+ * 얼굴 점(영상 기준 0~1)이 가이드 타원 안에 들어왔는지 본다.
+ * 화면의 영상은 거울처럼 좌우를 뒤집고 object-fit: cover로 잘라 보여 주므로 같은 방식으로 옮겨 잰다.
+ */
+export function faceInGuide(points: readonly { x: number; y: number }[], video: Size, stage: Size, guide: GuideEllipse) {
+  if (points.length === 0 || video.width === 0 || video.height === 0) return false;
+  const scale = Math.max(stage.width / video.width, stage.height / video.height);
+  const [width, height] = [video.width * scale, video.height * scale];
+  const [left, top] = [(stage.width - width) / 2, (stage.height - height) / 2];
+  const inside = points.filter(({ x, y }) => ((left + (1 - x) * width - guide.cx) / guide.rx) ** 2 + ((top + y * height - guide.cy) / guide.ry) ** 2 <= 1).length;
+  return inside >= points.length * GAZE.minInGuide;
 }

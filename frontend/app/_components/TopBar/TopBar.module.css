@@ -83,14 +83,6 @@
   color: var(--color-accent-hover);
 }
 
-.logout {
-  min-height: 2.25rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
 .avatar {
   background: var(--color-surface-subtle);
   color: var(--color-text);
@@ -99,14 +91,6 @@
 @media (max-width: 64rem) {
   .bar {
     padding: var(--space-1) var(--space-5);
-  }
-
-  :where(.bar:has(.logout)) .icons {
-    column-gap: var(--space-2);
-  }
-
-  :where(.bar:has(.logout)) .nav {
-    gap: var(--space-5);
   }
 }
 
@@ -136,11 +120,6 @@
     padding: var(--space-1) var(--space-4);
   }
 
-  .bar:has(.logout) {
-    padding-inline: var(--space-2);
-    column-gap: var(--space-1);
-  }
-
   .brand {
     --wordmark-height: 0.875rem;
   }
@@ -148,15 +127,6 @@
   .icons {
     --theme-option-size: 1.5rem;
     gap: var(--space-2);
-  }
-
-  .bar:has(.logout) .icons {
-    --theme-option-size: 1.25rem;
-    column-gap: var(--space-1);
-  }
-
-  .logout {
-    font-size: var(--text-xs);
   }
 
   .divider {
