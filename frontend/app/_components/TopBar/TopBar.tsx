@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
@@ -25,8 +25,14 @@ export function TopBar({ current }: { current: string }) {
       </div>
       <nav className={styles.nav} aria-label="주 메뉴">
         {MENU.map(({ href, label }) => (
-          <Link key={href} href={href} className={styles.link} aria-current={href === current ? "page" : undefined}>
+          <Link key={href} href={href} className={styles.link} aria-current={href === current ? "page" : undefined} transitionTypes={["nav-menu"]}>
             {label}
+            {/* 메뉴끼리 옮겨 가면 이전 메뉴의 밑줄이 새 메뉴로 미끄러진다. 애니메이션은 globals.css의 nav-underline */}
+            {href === current && (
+              <ViewTransition name="nav-underline" share="nav-underline" default="none">
+                <span className={styles.underline} aria-hidden="true" />
+              </ViewTransition>
+            )}
           </Link>
         ))}
       </nav>
