@@ -1,0 +1,10 @@
+.section {
+  margin-top: var(--space-8);
+}
+
+.heading {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: var(--leading-md);
+}
