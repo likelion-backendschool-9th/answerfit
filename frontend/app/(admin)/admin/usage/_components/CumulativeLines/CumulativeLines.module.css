@@ -1,0 +1,93 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-sm);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.key {
+  width: 1rem;
+  height: 0.1875rem;
+  border-radius: var(--radius-full);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.grid line {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.grid text,
+.label {
+  fill: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.line1 path,
+.line2 path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.line1 path {
+  stroke: var(--color-series-1);
+}
+
+.line2 path {
+  stroke: var(--color-series-2);
+}
+
+/* 끝점은 바탕색 테두리로 선과 떨어져 보인다 */
+.line1 circle,
+.line2 circle {
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.line1 circle,
+.legend .line1 {
+  fill: var(--color-series-1);
+  background: var(--color-series-1);
+}
+
+.line2 circle,
+.legend .line2 {
+  fill: var(--color-series-2);
+  background: var(--color-series-2);
+}
+
+.hit {
+  fill: transparent;
+}
+
+.day:hover .hit {
+  fill: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.empty {
+  padding: var(--space-8) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}

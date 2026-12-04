@@ -24,7 +24,7 @@
 }
 
 .table th {
-  height: 2.875rem;
+  height: 2.5rem;
   padding: 0;
   background: var(--color-text);
   color: var(--color-text-inverse);
@@ -32,13 +32,13 @@
 }
 
 .table td {
-  height: 4.0625rem;
+  height: 3.25rem;
   padding: 0;
 }
 
 .table th:first-child,
 .table td:first-child {
-  padding-left: var(--space-5);
+  padding-left: var(--space-4);
 }
 
 .table tbody tr + tr {
@@ -120,7 +120,7 @@
 
 .number,
 .many {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .many {
@@ -137,7 +137,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 2.25rem;
+  min-height: 2rem;
   padding: 0 var(--space-2h);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);

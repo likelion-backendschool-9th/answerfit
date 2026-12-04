@@ -1,113 +1,89 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
   margin-top: var(--space-3);
-  /* AI 모델·비용 화면과 같은 파랑 */
-  --series: #257de0;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+.group {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-.tile,
-.chart,
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-sm);
+}
+
+.heading span {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+/* 큰 칸 2 : 작은 칸 1. 좁은 화면에서는 한 줄로 쌓는다 */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+/* 큰 칸 옆에 작은 칸을 세로로 쌓고, 남는 높이는 칸들이 나눠 갖는다 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stack > * {
+  flex: 1;
+}
+
+/* 그래프의 합계. 칸 머리 아래에 한 줄로 둔다 */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  gap: var(--space-5);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.facts div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .table {
+  padding: var(--space-3) var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
 }
 
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-4) var(--space-5);
-}
-
-.label,
-.axis,
-.edges {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: var(--leading-sm);
-}
-
-.value {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-  font-weight: 500;
-  line-height: var(--leading-xl);
-}
-
-.charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: var(--space-3);
-}
-
-.chart {
-  margin: 0;
-  padding: var(--space-4) var(--space-5);
-}
-
-.chartHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.chartTitle {
-  font-weight: 700;
-}
-
-.plot {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-px-2);
-  height: 7rem;
-  margin-top: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-/* 막대보다 넓은 칸 전체가 마우스를 받는다 */
-.slot {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  height: 100%;
-  min-width: 0;
-}
-
-.slot:hover {
-  background: color-mix(in srgb, var(--series) 10%, transparent);
-}
-
-.bar {
-  width: 100%;
-  min-height: 2px;
-  border-radius: var(--space-px-2) var(--space-px-2) 0 0;
-  background: var(--series);
-}
-
-.edges {
-  display: flex;
-  justify-content: space-between;
-  margin-top: var(--space-1);
-  font-size: var(--text-xs);
-}
-
-.table {
-  padding: var(--space-3) var(--space-5);
-}
-
 .table summary {
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -138,22 +114,4 @@
 
 .table tbody tr {
   border-top: 1px solid var(--color-border);
-}
-
-/* 칸(.slot)은 그 위에 겹쳐 마우스를 받는다 */
-.line {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.line polyline {
-  fill: none;
-  stroke: var(--series);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }

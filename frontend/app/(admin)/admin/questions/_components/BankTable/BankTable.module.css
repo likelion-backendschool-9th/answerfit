@@ -18,7 +18,7 @@
 }
 
 .table th {
-  height: 2.875rem;
+  height: 2.5rem;
   padding: 0 var(--space-4) 0 0;
   background: var(--color-text);
   color: var(--color-text-inverse);
@@ -26,7 +26,7 @@
 }
 
 .table td {
-  height: 3.8125rem;
+  height: 3rem;
   padding: 0 var(--space-4) 0 0;
 }
 
@@ -43,7 +43,7 @@
 }
 
 .table .check {
-  padding-left: var(--space-5);
+  padding-left: var(--space-4);
 }
 
 .id {
@@ -163,7 +163,7 @@
 }
 
 .number {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .table .actions {
