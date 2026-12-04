@@ -108,3 +108,16 @@ export type ErrorLogSource = "BACKEND" | "AI";
 /** exception은 예외 종류와 호출 위치다. 원문이 섞일 수 있어 예외 메시지는 서버가 남기지 않는다 */
 export type ErrorLog = { id: string; at: string; source: ErrorLogSource; level: ErrorLogLevel; logger: string; message: string; exception: string | null };
 export type ErrorLogPage = PageRange & { items: ErrorLog[] };
+
+/** 관리자 이력. 화면의 이름은 AUDIT_ACTION_LABEL이 정한다(docs/backend/audit/README.md) */
+export type AuditAction =
+  | "ADMIN_GRANT" | "ADMIN_REVOKE"
+  | "MEMBER_SUSPEND" | "MEMBER_RELEASE" | "MEMBER_INTERVIEW_LIMIT"
+  | "QUESTION_CREATE" | "QUESTION_UPDATE" | "QUESTION_DELETE" | "QUESTION_RESTORE" | "QUESTION_RUBRIC_UNIT"
+  | "QUESTION_APPROVE" | "QUESTION_REJECT" | "QUESTION_REGENERATE"
+  | "REPORT_HIDE" | "REPORT_DELETE" | "REPORT_DISMISS"
+  | "AI_PROVIDER_CHANGE" | "AI_BUDGET_CHANGE"
+  | "NOTICE_CREATE" | "NOTICE_UPDATE" | "NOTICE_DELETE";
+/** actor는 탈퇴한 관리자면 null이다. target은 조치할 때의 이름이나 내용 앞부분이다 */
+export type AuditLog = { id: string; at: string; actorId: string; actor: string | null; action: AuditAction; targetId: string | null; target: string | null; reason: string | null; detail: string | null };
+export type AuditLogPage = PageRange & { items: AuditLog[] };

@@ -1,6 +1,7 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
 import { grantDemoAdmin, listDemoAdmins, revokeDemoAdmin } from "@/demo/admins";
+import { listDemoAuditLogs } from "@/demo/audit-logs";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
@@ -9,8 +10,8 @@ import { getAccessToken } from "@/features/session/session";
 import { toQuestionCategories, type CategoryResponse } from "@/features/question/read-model";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import { BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, searchErrorLogs, sortReasons, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
-import type { AdminAccount, AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
+import { AUDIT_LOG_PAGE_SIZE, BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchAuditLogs, searchBank, searchErrorLogs, sortReasons, type AuditLogQuery, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
+import type { AdminAccount, AdminCategories, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
 const segment = encodeURIComponent;
@@ -270,4 +271,16 @@ export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPag
   })}`);
   const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   return { items: result.items.map((item) => ({ ...item, id: String(item.id) })), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
+}
+
+type AuditLogResponse = { items: AuditLogPage["items"]; page: number; pageSize: number; totalCount: number; totalPages: number };
+
+/** 서버가 거르고 나눈 한 쪽. 이력은 지우지 않는다(docs/backend/audit/README.md) */
+export async function getAuditLogs(logQuery: AuditLogQuery): Promise<AuditLogPage> {
+  if (await inMock()) return searchAuditLogs(await listDemoAuditLogs(), logQuery);
+  const result = await call<AuditLogResponse>(`/audit-logs?${query({
+    actorId: logQuery.actorId, action: logQuery.action, from: logQuery.since, to: logQuery.until, page: logQuery.page, pageSize: AUDIT_LOG_PAGE_SIZE,
+  })}`);
+  const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
+  return { items: result.items, total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
 }
