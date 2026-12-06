@@ -19,12 +19,14 @@
       {
         "text": "예약 인스턴스 대신 캐시를 고른 이유는 무엇인가요?",
         "targetUnitId": "U2",
-        "intent": "접근 비교 근거 확인"
+        "intent": "접근 비교 근거 확인",
+        "targetCriterionId": null
       },
       {
         "text": "캐시 도입이 실패하면 어떻게 되돌리시겠어요?",
         "targetUnitId": "U3",
-        "intent": "실패 대응 확인"
+        "intent": "실패 대응 확인",
+        "targetCriterionId": null
       }
     ],
     "presentationMeta": {
