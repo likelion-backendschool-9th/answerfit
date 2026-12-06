@@ -69,6 +69,9 @@
   --color-pending-surface: #fcf9f5;
   --color-pending-badge: #f4eadd;
   --color-track: #e5e6ea;
+  /* 그래프 계열 색. 1은 파랑, 2는 주황이다. 상태색(성공·주의·위험)과 섞어 쓰지 않는다 */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
 
   /* 어두운 면. 다크모드가 아니라 라이트 화면 안의 어두운 부분이다 */
   --color-dark-bg: var(--palette-background-dark);
@@ -228,6 +231,8 @@ html[data-theme="dark"] {
   --color-success: var(--palette-success-dark);
   --color-warning: var(--palette-caution-dark);
   --color-danger: var(--palette-alert-dark);
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
   /* 진하게 채운 바탕(Brand·Text·Accent·Alert)이 밝아지므로 그 위 글자는 남색이다 */
   --color-text-inverse: var(--palette-suit-navy);
 

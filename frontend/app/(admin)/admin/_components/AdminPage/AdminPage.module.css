@@ -4,8 +4,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 4rem;
-  padding: 0 var(--space-10);
+  min-height: 3.5rem;
+  padding: 0 var(--space-8);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text-muted);
@@ -26,18 +26,18 @@
 }
 
 .body {
-  padding: var(--space-8) var(--space-10) var(--space-9);
+  padding: var(--space-6) var(--space-8) var(--space-8);
 }
 
 .title {
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 700;
-  line-height: var(--leading-2xl);
+  line-height: var(--leading-xl);
   letter-spacing: -0.02em;
 }
 
 .description {
-  margin: var(--space-1) 0 var(--space-6);
+  margin: var(--space-1) 0 var(--space-5);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 500;

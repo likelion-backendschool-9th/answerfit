@@ -1,0 +1,97 @@
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.ring {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+.track,
+.slice,
+.meter {
+  fill: none;
+  stroke-width: 12;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.track {
+  stroke: var(--color-track);
+}
+
+.series1 {
+  stroke: var(--color-series-1);
+  background: var(--color-series-1);
+}
+
+.series2 {
+  stroke: var(--color-series-2);
+  background: var(--color-series-2);
+}
+
+.meter {
+  stroke: var(--color-series-1);
+  stroke-linecap: round;
+}
+
+.warning .meter {
+  stroke: var(--color-warning);
+}
+
+.danger .meter {
+  stroke: var(--color-danger);
+}
+
+.centerValue {
+  fill: var(--color-text);
+  /* 예외: SVG 글자는 viewBox(100) 좌표라 rem 토큰을 쓸 수 없다 */
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.centerLabel {
+  fill: var(--color-text-muted);
+  /* 예외: SVG 글자는 viewBox(100) 좌표라 rem 토큰을 쓸 수 없다 */
+  font-size: 13px;
+}
+
+.legend {
+  display: flex;
+  min-width: 10rem;
+  max-width: 20rem;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-sm);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-xs);
+}
+
+.count {
+  margin-left: auto;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}

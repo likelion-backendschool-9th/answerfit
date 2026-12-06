@@ -207,7 +207,7 @@ label.label {
 .count,
 .over {
   margin-top: var(--space-2);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   text-align: right;
 }

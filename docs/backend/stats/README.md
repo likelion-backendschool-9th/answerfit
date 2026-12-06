@@ -16,6 +16,12 @@
   - 하루: `date`, `signups`, `withdrawals`, `activeMembers`, `interviewsStarted`, `interviewsCompleted`.
   - 가입은 `users.created_at`(탈퇴한 회원 포함), 탈퇴는 `users.deleted_at`, 면접은 `interview_sessions.started_at`(회원이 지운 회차 포함)이다.
   - `interviewsCompleted`는 그날 시작한 면접 중 지금 완료(`COMPLETED`)된 수다. 완료율은 이 값을 시작 수로 나누고 프론트가 계산한다.
+- 기간 요약은 `GET /api/v1/admin/usage/summary?range=7|30|90`(기본 30)이다. 날짜별 응답(`List<Day>`)은 대시보드도 쓰므로 모양을 바꾸지 않고 따로 둔다. 기간 전체를 한 묶음으로 본다. (2026-12-05)
+  - `activeMembers`: 기간 중 하루라도 활성인 회원. `returningMembers`: 그중 이틀 이상 활성인 회원(재방문).
+  - `interviewers`: 기간 안에 면접을 시작했고 기간 안에 활성 기록도 있는 회원(면접 전환). 회차에는 회원 열이 없어 섹션 표(`interview.users_id`)로 찾는다. 활성 기록과 겹치게 해서 전환율이 100%를 넘지 않는다.
+  - `companyTypes`·`statuses`: 기간 안에 시작한 회차를 회사 유형(`PRIVATE`·`PUBLIC`)·상태별로 센 수. 분석 실패율은 프론트가 `ANALYSIS_FAILED / (COMPLETED + ANALYSIS_FAILED)`로 낸다. 진행 중·분석 중은 아직 결과가 없어 뺀다.
+  - `interviewTypes`: 그 회차의 섹션을 면접 유형(`EXPERIENCE`·`CS`·`PERSONALITY`·`PT`)별로 센 수. 실전 모드는 한 회차에 유형을 여럿 묶으므로 회차 수와 합이 다르다.
+  - `startsByWeekdayHour`: 한국 시간 `[요일 월=0..일=6][0..23시]` 면접 시작 수.
 - 기간 안의 행을 읽어 서버에서 날짜로 묶는다. 면접이 아주 많아지면 SQL에서 묶는다. (2026-12-05)
 - 질문 통계는 `GET /api/v1/admin/question-stats?kind=CS|PERSONALITY|EXPERIENCE&range=7|30|90`(기본 CS, 30)이다. 기간 안에 낸 메인 질문만 센다. 꼬리질문은 메인 질문의 점수를 복사해 두므로 세지 않는다. 많이 나온 순서로 최대 100줄이다. (2026-12-05)
   - CS·인성은 문제은행 질문(`bank_question_id`)으로 묶는다. 내용은 지금 질문 내용이고, 질문이 지워졌으면 출제 때 내용이다. `code`는 질문 관리 화면의 코드(Q-0001, U-0001)이고 질문이 지워졌으면 null이다. 문제은행 밖에서 만든 질문은 뺀다.
