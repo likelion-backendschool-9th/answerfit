@@ -1,14 +1,14 @@
 .card {
   position: relative;
   z-index: 1;
-  width: min(100%, 30rem);
+  width: min(100%, 26rem);
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
 .body {
-  padding: var(--space-10);
+  padding: var(--space-7);
 }
 
 .top {
@@ -37,7 +37,7 @@
 }
 
 .title {
-  margin-top: var(--space-6);
+  margin-top: var(--space-4);
   font-size: var(--text-xl);
   font-weight: 500;
   line-height: var(--leading-xl);
@@ -51,14 +51,14 @@
 
 /* 폼이 오기 전까지 같은 높이를 잡아 모달이 흔들리지 않게 한다 */
 .loading {
-  height: 33.8125rem;
+  height: 24.875rem;
 }
 
 .divider {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  margin: var(--space-6) 0;
+  margin: var(--space-4) 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -76,7 +76,7 @@
 .footer {
   display: grid;
   place-items: center;
-  min-height: 5rem;
+  min-height: 3.5rem;
   background: var(--color-surface-subtle);
 }
 

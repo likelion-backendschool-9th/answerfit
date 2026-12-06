@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import styles from "./SectionHeading.module.css";
 
-type Props = { id: string; eyebrow: string; title: string; description: string; dark?: boolean };
+type Props = { id: string; eyebrow: string; title: string; description?: string; dark?: boolean };
 
 export function SectionHeading({ id, eyebrow, title, description, dark }: Props) {
   return (
@@ -10,7 +10,7 @@ export function SectionHeading({ id, eyebrow, title, description, dark }: Props)
       <h2 id={id} className={styles.title}>
         {title}
       </h2>
-      <p className={styles.description}>{description}</p>
+      {description && <p className={styles.description}>{description}</p>}
     </div>
   );
 }

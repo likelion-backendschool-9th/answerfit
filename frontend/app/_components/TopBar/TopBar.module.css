@@ -29,6 +29,7 @@
 }
 
 .link {
+  position: relative;
   color: var(--color-text-muted);
 }
 
@@ -36,8 +37,20 @@
   color: var(--color-text);
 }
 
+/* 지금 보고 있는 메뉴는 색과 밑줄로 표시한다 */
 .link[aria-current="page"] {
   color: var(--color-primary);
+}
+
+/* 글자 장식(text-decoration)은 움직일 수 없어 요소로 그린다 */
+.underline {
+  position: absolute;
+  right: 0;
+  bottom: -0.375rem;
+  left: 0;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: currentColor;
 }
 
 .icons {
