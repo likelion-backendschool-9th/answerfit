@@ -14,6 +14,8 @@
 8. 면접을 끝내면 발표와 질의응답 전체를 AI 서버가 한 번에 판정하고 결과에 반영한다(#90 평가 흐름)
 9. 다른 회원의 PT 회차는 조회(404)·변경(403)할 수 없다. 단계에 맞지 않는 요청(준비 중 답변, 끝난 회차의 메모)은 409 `INTERVIEW_STATE_CONFLICT`다. 기사 고르기·메모·발표 시작은 면접 종료와 같은 회차 잠금을 잡고 상태를 확인해서, 종료와 동시에 온 요청도 종료 뒤 상태로 거절한다
 10. 기사 본문·발표 글·메모를 로그에 남기지 않는다. 기사 제목·요약은 AI에 데이터로만 넘기고, 그 안의 지시를 따르지 않게 프롬프트에서 감싼다
+11. 공기업 PT 면접을 만들면 기사 대신 AI 서버의 NCS 발표과제(`pt_tasks.json`) 중 후보 3개를 무작위로 골라 저장한다. 과제를 받지 못하거나 3개보다 적으면 회차를 만들지 않고 503 `PT_TASKS_UNAVAILABLE`이다. 뉴스 검색으로 대신하지 않는다
+12. 공기업 과제를 고른 뒤의 준비(20분)·메모·발표(6분)·질의응답은 사기업과 같다. 질문 생성과 최종 판정은 과제 ID로 공기업 기준을 쓴다
 
 ## API
 
@@ -41,17 +43,28 @@
 
 | 요청 | 보내는 것 | 받는 것 |
 | --- | --- | --- |
-| `POST /internal/v1/pt/question-sets` | `requestId`, `article: {title, summary, press}`, `presentation`, `memo`, `questionCount`(1~8) | `questions: [{text, targetUnitId, intent}]`, `presentationMeta: {targetUnitIds, targetCriteriaIds}`. 빈 질문·500자 넘는 질문·중복을 빼고 질문 수만큼 자른다. 하나도 없으면 422 |
-| `POST /internal/v1/pt/thread-evaluations` | 기존 스레드 판정 요청(발표가 메인 턴, 질의응답이 꼬리 턴, `rubricMeta`는 `presentationMeta`)에 `article`, `memo`를 더한다 | 기존 스레드 판정 응답. 기본 역량은 발표 전달력(핵심 메시지·구성·근거 자료)이다 |
+| `POST /internal/v1/pt/question-sets` | `requestId`, `companyType`(기본 `PRIVATE`), `article: {title, summary, press}`, `presentation`, `memo`, `questionCount`(1~8), `presentationSeconds`. 공기업은 `taskId`가 있어야 한다 | `questions: [{text, targetUnitId, intent, targetCriterionId}]`, `presentationMeta: {targetUnitIds, targetCriteriaIds}`. 빈 질문·500자 넘는 질문·중복을 빼고 질문 수만큼 자른다. 하나도 없으면 422 |
+| `POST /internal/v1/pt/thread-evaluations` | 기존 스레드 판정 요청(발표가 메인 턴, 질의응답이 꼬리 턴, `rubricMeta`는 `presentationMeta`)에 `article`, `memo`, `presentationSeconds`를 더한다. 공기업은 `taskId`를 더하고, 질의응답 턴의 `probeId`가 그 질문이 확인하려던 평가준거다 | 기존 스레드 판정 응답. 사기업 기본 역량은 발표 전달력(핵심 메시지·구성·근거 자료), 공기업은 과제의 직업기초능력 하위능력이다 |
+| `POST /internal/v1/pt/tasks` | `requestId` | `tasks: [{taskId, track, title, instruction, background, artifact}]`. 공기업 과제 중 지원자 서류가 필요한 과제는 뺀다 |
 
 판정 규칙(`pt.json`): 메모에만 있는 내용도 준거 근거로 인정하고 발표 전달력 근거로는 쓰지 않는다. PT는 앞으로의 제안을 보므로 가정형 상한을 두지 않는다. 기사는 요약만 보내므로 피드백의 확인하지 못한 점에 요약 기준으로 판정했다고 덧붙인다. 요청·응답 예시는 [AI 서버 API 예시](../../../ai-server/docs/api-examples/README.md)에 있다.
 
 #145의 발표 판정(`presentation-evaluations`)은 따로 만들지 않는다. 질문 생성이 약한 단위를 스스로 고르고, 최종 판정이 발표까지 함께 보므로 호출만 늘기 때문이다.
 
+### 공기업 PT
+
+- 과제 후보는 `interview_pt_articles`에 기사와 같이 둔다. `title`은 과제명, `summary`는 지시문, `press`는 직무(정보기술운영·정보기술개발), `task_id`·`background`·`artifact`(none·code·diagram)는 과제에만 있고 `url`·`published_at`은 비운다. 회차 생성·고르기·메모·발표 시작 API와 화면 흐름을 사기업과 그대로 같이 쓰려는 것이다(`backend/sql/public-pt-postgresql.sql`).
+- AI 서버는 기준 소유자의 원본 프롬프트(`app/prompts/public/pt.py`) 흐름을 사기업 계약에 맞춰 나눈다. 질문 생성은 발표를 먼저 판정해 덜 드러난 평가준거(none → partial → mostly 순)를 고르고, 그 준거를 묻는 질문을 만든다. 최종 판정은 발표를 다시 판정하고 질의응답 답변을 하나씩 판정해, 같은 준거의 판정 중 높은 쪽(`merge_policy: max`)을 남긴다. 직무 80%와 직업기초능력 20%로 합친다(`pt_tasks.json`의 `_scoring`).
+- 질문 생성은 LLM을 두 번 차례로 불러, Spring은 공기업 PT 질문 생성만 응답을 130초까지 기다린다(사기업 65초).
+- 발표 판정을 Spring에 저장하지 않고 최종 판정 때 다시 부른다. 발표 문항의 저장 계약(`rubricMeta`)을 바꾸지 않으려는 것이다.
+- 과제마다 능력단위 ID가 U1·U2로 겹친다. 섹션 점수는 ID별로 모으고, 한 회차는 과제 하나라 과제에 없는 단위는 측정되지 않은 단위로 빠진다.
+
 ## 범위 밖
 
 - 기사 원문 전체 저장·표시(네이버 API는 요약만 주고, 원문 수집은 언론사 약관 문제)
-- 공기업 PT, PT와 다른 유형 묶기
+- PT와 다른 유형 묶기
+- 공기업 과제 중 지원자 서류가 필요한 과제(PT-ITD-01 "내가 수행한 가장 큰 프로젝트"). 과제를 면접 시작 뒤에 고르므로, 넣으려면 면접 준비에서 서류 그룹을 먼저 받아야 한다
+- 공기업 과제의 원래 준비·발표 시간(준비 30~60분, 발표 5~15분). 발표 10분을 넘으면 음성이 STT 한도(25MB)를 넘어, 사기업과 같은 20분·6분으로 둔다
 - 발표 자료 파일 올리기
 
 ## 작업 순서
@@ -69,6 +82,7 @@
 - "랜덤 IT 기사"는 검색어 목록(예: 생성형 AI, 클라우드, 보안, 반도체, 데이터센터, 개인정보)에서 하나를 무작위로 골라 최근 7일 기사를 최신순으로 받고, 같은 언론사·같은 제목을 뺀 뒤 3개를 무작위로 고른다.
 - 6분 발표 음성(16kHz WAV, 약 11.5MB)은 STT 25MB 한도 안이다. AI 서버 STT 시간 제한(`stt_timeout_s` 10초)이 긴 발표에 모자라는지는 6단계에서 실제 발표로 확인하고, 모자라면 늘린다.
 - 발표 시간 초과·과소 사용(`pt.json` `_notes`)은 참고 지표라 이번에는 계산하지 않는다.
+- 공기업 과제 데이터(`pt_tasks.json`)는 NCS 발표면접 과제를 옮긴 것이다. 원본 출처에 "서비스 반영 전 공공누리 이용조건 확인 필요"라고 적혀 있어, 운영 공개 전에 이용조건을 확인한다.
 
 ## 참고
 
