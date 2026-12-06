@@ -110,6 +110,9 @@ class AdminQuestionStatsIntegrationTest {
         asked("PERSONALITY", often, null, "VALID", 80, now);
         asked("PERSONALITY", often, null, "EVASIVE", 40, now);
         asked("PERSONALITY", often, null, null, null, now);
+        // 녹음·인식 문제와 주제 이탈은 회피·경험 없음이 아니다
+        asked("PERSONALITY", often, null, "STT_NOISE", null, now);
+        asked("PERSONALITY", often, null, "OFF_TOPIC", null, now);
         asked("PERSONALITY", once, null, "VALID", 70, now);
         asked("PERSONALITY", once, null, "VALID", 10, now.minus(Duration.ofDays(10)));
 
@@ -118,8 +121,8 @@ class AdminQuestionStatsIntegrationTest {
                 .andExpect(jsonPath("$.data[0].key").value(String.valueOf(often)))
                 .andExpect(jsonPath("$.data[0].code").value(String.format("Q-%04d", often)))
                 .andExpect(jsonPath("$.data[0].content").value("협업하다 갈등이 생긴 경험을 말해 주세요."))
-                .andExpect(jsonPath("$.data[0].asked").value(3))
-                .andExpect(jsonPath("$.data[0].answered").value(3))
+                .andExpect(jsonPath("$.data[0].asked").value(5))
+                .andExpect(jsonPath("$.data[0].answered").value(5))
                 .andExpect(jsonPath("$.data[0].evasive").value(1))
                 .andExpect(jsonPath("$.data[0].scored").value(2))
                 .andExpect(jsonPath("$.data[0].averageScore").value(60.0))
