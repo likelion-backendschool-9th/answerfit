@@ -143,7 +143,6 @@ class InterviewProgressIntegrationTest {
     void 지원하지_않는_설정은_만들지_않는다() throws Exception {
         bank(3);
         for (String body : List.of(
-                "{\"company\":\"public\",\"mode\":\"practice\",\"type\":\"pt\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
                 "{\"company\":\"private\",\"mode\":\"practice\",\"type\":\"cs\",\"count\":9,\"deleteAfter\":\"" + KEEP + "\"}",
                 "{\"company\":null,\"mode\":\"practice\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",
                 "{\"company\":\"private\",\"mode\":\"fast\",\"type\":\"cs\",\"count\":3,\"deleteAfter\":\"" + KEEP + "\"}",

@@ -44,6 +44,8 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestionInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestions;
+import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtTask;
+import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch.NewsItem;
 import com.likelion.answerfit.user.application.port.in.SocialMemberUseCase;
@@ -188,12 +190,59 @@ class PtIntegrationTest {
     }
 
     @Test
-    void PT는_공기업이나_다른_유형과_묶어_만들지_않는다() throws Exception {
-        for (String body : List.of(PT.replace("private", "public"),
-                "{\"company\":\"private\",\"mode\":\"real\",\"sections\":[{\"type\":\"pt\",\"count\":3},{\"type\":\"cs\",\"count\":3}],\"deleteAfter\":\"" + KEEP + "\"}")) {
+    void PT는_다른_유형과_묶어_만들지_않는다() throws Exception {
+        for (String company : List.of("private", "public")) {
+            String body = "{\"company\":\"" + company + "\",\"mode\":\"real\",\"sections\":[{\"type\":\"pt\",\"count\":3},"
+                    + "{\"type\":\"cs\",\"count\":3}],\"deleteAfter\":\"" + KEEP + "\"}";
             call(post("/api/v1/interviews").contentType(MediaType.APPLICATION_JSON).content(body), member)
                     .andExpect(status().isBadRequest());
         }
+    }
+
+    @Test
+    void 공기업_PT는_NCS_과제_후보_3개를_보여_주고_고른_과제로_질의응답_질문을_만든다() throws Exception {
+        given(ai.publicPtTasks(anyString())).willReturn(List.of(
+                new PtTask("PT-ITO-02", "정보기술운영", "하둡 도입 보고", "지시2", "배경2", "none"),
+                new PtTask("PT-ITO-03", "정보기술운영", "CDC 검토", "지시3", "배경3", "none"),
+                new PtTask("PT-ITD-04", "정보기술개발", "Stack 구현", "지시4", "배경4", "code")));
+        String id = create(PT.replace("private", "public"));
+
+        JsonNode pt = state(id);
+        assertThat(pt.path("articles").size()).isEqualTo(3);
+        JsonNode picked = pt.path("articles").get(0);
+        assertThat(picked.path("taskId").asString()).startsWith("PT-IT");
+        assertThat(picked.path("url").isNull()).isTrue();
+        assertThat(picked.path("background").asString()).startsWith("배경");
+        verify(news, never()).search(anyString(), anyInt());
+
+        long presentation = questions(id).get(0);
+        call(post(base(id) + "/article").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"articleId\":\"" + picked.path("id").asString() + "\"}"), member).andExpect(status().isOk());
+        call(put(base(id) + "/memo").contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"int pop()\"}"), member);
+        call(post(base(id) + "/presentation"), member).andExpect(status().isOk());
+        given(ai.generatePtQuestions(any())).willReturn(generated("지연은 어떻게 맞추나요?"));
+
+        answer(id, presentation, "{\"seconds\":280,\"transcript\":\"CDC로 변경분만 복제합니다\"}").andExpect(status().isOk());
+
+        var sent = ArgumentCaptor.forClass(PtQuestionInput.class);
+        verify(ai).generatePtQuestions(sent.capture());
+        assertThat(sent.getValue()).extracting(PtQuestionInput::companyType, PtQuestionInput::taskId,
+                PtQuestionInput::articleTitle, PtQuestionInput::memo, PtQuestionInput::presentationSeconds)
+                .containsExactly(CompanyType.PUBLIC, picked.path("taskId").asString(), picked.path("title").asString(),
+                        "int pop()", 280);
+        assertThat(state(id).path("phase").asString()).isEqualTo("qna");
+    }
+
+    @Test
+    void 공기업_과제를_가져오지_못하면_회차를_만들지_않는다() throws Exception {
+        given(ai.publicPtTasks(anyString())).willThrow(new InterviewAi.AiFailure("down"));
+        Integer before = sessions();
+
+        call(post("/api/v1/interviews").contentType(MediaType.APPLICATION_JSON).content(PT.replace("private", "public")), member)
+                .andExpect(status().isServiceUnavailable());
+        assertThat(sessions()).isEqualTo(before);
+        // 공기업은 뉴스 기사로 대신하지 않는다.
+        verify(news, never()).search(anyString(), anyInt());
     }
 
     @Test
@@ -282,7 +331,11 @@ class PtIntegrationTest {
     }
 
     private String create() throws Exception {
-        String response = call(post("/api/v1/interviews").contentType(MediaType.APPLICATION_JSON).content(PT), member)
+        return create(PT);
+    }
+
+    private String create(String setup) throws Exception {
+        String response = call(post("/api/v1/interviews").contentType(MediaType.APPLICATION_JSON).content(setup), member)
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JSON.readTree(response).at("/data/id").asString();
     }
