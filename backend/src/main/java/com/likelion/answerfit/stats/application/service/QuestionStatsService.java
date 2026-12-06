@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -73,6 +74,9 @@ public class QuestionStatsService implements QuestionStatsUseCase {
         }
     }
 
+    /** 사전 검사가 회피(모르겠습니다 등)나 관련 경험 없음으로 본 답 */
+    private static final Set<String> UNANSWERABLE = Set.of("EVASIVE", "NO_EXPERIENCE");
+
     private static final class Tally {
         private final String code;
         private final String content;
@@ -91,7 +95,8 @@ public class QuestionStatsService implements QuestionStatsUseCase {
             asked++;
             if (row.answered()) {
                 answered++;
-                if (row.precheck() != null && !"VALID".equals(row.precheck())) evasive++;
+                // 녹음·인식 문제(STT_NOISE)와 주제 이탈(OFF_TOPIC)은 질문이 어려워 답하지 못한 것이 아니라 뺀다
+                if (row.precheck() != null && UNANSWERABLE.contains(row.precheck())) evasive++;
             }
             if (row.score() != null) {
                 scored++;
