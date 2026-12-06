@@ -3,8 +3,10 @@ package com.likelion.answerfit.audit.application.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,7 +29,7 @@ public class AdminAuditService implements RecordAdminAction, RecordAdminRead, Ad
     /** 표시 이름·사유·요약은 이만큼만 남긴다. 표의 열 길이와 같다 */
     static final int TEXT_MAX = 300;
     static final Duration RETENTION = Duration.ofDays(365);
-    /** 같은 관리자가 같은 목록을 쪽을 넘기며 볼 때 한 번만 남긴다 */
+    /** 같은 관리자가 같은 목록을 같은 검색 조건으로 쪽을 넘기며 볼 때 한 번만 남긴다 */
     static final Duration THROTTLE = Duration.ofMinutes(10);
 
     private final AdminAuditStore store;
@@ -57,7 +59,7 @@ public class AdminAuditService implements RecordAdminAction, RecordAdminRead, Ad
     @Transactional
     public void recordRead(long actorId, AdminAction action, String detail) {
         Instant now = clock.instant();
-        String key = actorId + ":" + action;
+        String key = actorId + ":" + action + ":" + withoutPaging(detail);
         Instant last = lastRead.get(key);
         if (last != null && last.plus(THROTTLE).isAfter(now)) return;
         store.save(new Entry(actorId, action, null, null, null, cut(detail)), now);
@@ -80,6 +82,14 @@ public class AdminAuditService implements RecordAdminAction, RecordAdminRead, Ad
     @Transactional
     public int purgeExpired() {
         return store.deleteBefore(clock.instant().minus(RETENTION));
+    }
+
+    /** 쪽 넘김은 같은 열람으로 보고, 검색 조건이 바뀌면 다른 열람으로 본다 */
+    static String withoutPaging(String query) {
+        if (query == null || query.isEmpty()) return "";
+        return Arrays.stream(query.split("&"))
+                .filter(pair -> !pair.startsWith("page=") && !pair.startsWith("pageSize=")).sorted()
+                .collect(Collectors.joining("&"));
     }
 
     /** code point 기준으로 자른다. 한글·이모지가 반으로 갈리지 않게 한다 */
