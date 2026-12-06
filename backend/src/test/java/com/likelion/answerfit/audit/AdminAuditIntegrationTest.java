@@ -146,4 +146,16 @@ class AdminAuditIntegrationTest {
                 .andExpect(jsonPath("$.data.items[1].action").value("MEMBER_LIST_VIEW"))
                 .andExpect(jsonPath("$.data.items[1].actorId").value(admin.getId().toString()));
     }
+
+    @Test
+    void 쪽만_넘기면_한_번만_남기고_검색_조건이_바뀌면_10분_안에도_다시_남긴다() throws Exception {
+        mvc.perform(get("/api/v1/admin/questions?keyword=Q-0001").header("Authorization", bearer(admin))).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/questions?keyword=Q-0001&page=2").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/admin/questions?keyword=Q-0002").header("Authorization", bearer(admin))).andExpect(status().isOk());
+
+        logs("").andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].detail").value("keyword=Q-0002"))
+                .andExpect(jsonPath("$.data.items[1].detail").value("keyword=Q-0001"));
+    }
 }
