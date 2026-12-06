@@ -70,7 +70,7 @@ def offered_tasks(request: PtTaskListRequest) -> PtTaskList:
                 artifact=task["requires_artifact"],
             )
             for task in load_public_pt().offered
-        ]
+        ],
     )
 
 
