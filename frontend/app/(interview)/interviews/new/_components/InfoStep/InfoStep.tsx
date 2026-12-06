@@ -18,6 +18,8 @@ const TYPES: { type: InterviewType; icon: IconName; description: string }[] = [
   { type: "personality", icon: "users", description: "가치관 · 협업 경험을 묻는 인성 질문" },
   { type: "pt", icon: "chart", description: "IT 기사 골라 20분 준비 → 5분 발표 → 질문" },
 ];
+/** 공기업 PT는 기사 대신 NCS 발표과제(정보기술운영·개발)에서 고른다 */
+const PUBLIC_PT_DESCRIPTION = "NCS 발표과제 골라 20분 준비 → 6분 발표 → 질문";
 
 export function InfoStep({ setup, groups, today, onChange }: Props) {
   const set = (change: Partial<InterviewSetup>) => onChange({ ...setup, ...change });
@@ -56,7 +58,7 @@ export function InfoStep({ setup, groups, today, onChange }: Props) {
                 name="type"
                 icon={icon}
                 title={bundled && order(type) > 0 ? `${order(type)}. ${TYPE_LABEL[type]}` : TYPE_LABEL[type]}
-                description={description}
+                description={type === "pt" && setup.company === "public" ? PUBLIC_PT_DESCRIPTION : description}
                 checked={order(type) > 0}
                 onSelect={() => set({ sections: chooseType(setup, type) })}
               />

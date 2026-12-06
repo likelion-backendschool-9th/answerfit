@@ -117,7 +117,7 @@ export async function createDemoInterview({ company, mode, sections, groupId, de
   const id = `demo-${Date.now().toString(36)}`;
   const [{ type, count }] = sections;
   await write({ id, company, mode, type, count, sections, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
-  if (type === "pt") await createDemoPt(id);
+  if (type === "pt") await createDemoPt(id, company);
   return id;
 }
 

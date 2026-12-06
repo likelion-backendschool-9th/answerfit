@@ -6,7 +6,18 @@ import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { savePtMemoAction, selectPtArticleAction, startPtPresentationAction, submitAnswerAction } from "@/features/interview/actions";
 import { CameraStage } from "@/features/interview/components/CameraStage/CameraStage";
-import { MAX_MEMO_LENGTH, clockOffset, presentedSeconds, secondsLeft, selectedArticle, shouldStartPresentation } from "@/features/interview/pt";
+import {
+  MAX_MEMO_LENGTH,
+  artifactNote,
+  candidateNoun,
+  clockOffset,
+  isTask,
+  memoPlaceholder,
+  presentedSeconds,
+  secondsLeft,
+  selectedArticle,
+  shouldStartPresentation,
+} from "@/features/interview/pt";
 import { uploadAnswerRecording } from "@/features/interview/recordings";
 import { clock } from "@/features/interview/room";
 import { MODE_LABEL } from "@/features/interview/setup";
@@ -111,6 +122,8 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
   }, [initial]);
 
   const article = selectedArticle(state);
+  // 사기업은 기사, 공기업은 NCS 발표과제 중에서 고른다
+  const noun = candidateNoun(state.articles);
   const statusLabel = step !== "live" ? "발표 분석 중" : presenting ? (stream ? "발표 녹화 중" : "녹화 안 함") : "발표 준비 중";
 
   return (
@@ -135,7 +148,7 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
         ) : article ? (
           <>
             <ArticleCard article={article} />
-            <Memo memo={memo} saved={memo === savedMemo} problem={memoProblem} onChange={setMemo} />
+            <Memo memo={memo} saved={memo === savedMemo} problem={memoProblem} placeholder={memoPlaceholder(article.artifact)} onChange={setMemo} />
             {error && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.bottom}>
               {presenting ? (
@@ -151,16 +164,16 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
           </>
         ) : (
           <>
-            <h1 className={styles.title}>발표할 기사를 하나 골라 주세요</h1>
+            <h1 className={styles.title}>발표할 {noun}를 하나 골라 주세요</h1>
             <p className={styles.help}>
-              {prepLeft === 0 ? "준비 시간이 끝났어요. 기사를 고르면 바로 발표가 시작돼요." : "고른 뒤에는 바꿀 수 없어요. 준비 시간은 지금도 흐르고 있어요."}
+              {prepLeft === 0 ? `준비 시간이 끝났어요. ${noun}를 고르면 바로 발표가 시작돼요.` : "고른 뒤에는 바꿀 수 없어요. 준비 시간은 지금도 흐르고 있어요."}
             </p>
             <ul className={styles.articles}>
               {state.articles.map((item) => (
                 <li key={item.id}>
                   <ArticleCard article={item}>
                     <Button variant="dark" disabled={pending} onClick={() => run(() => selectPtArticleAction(interview.id, item.id))}>
-                      이 기사로 준비하기
+                      이 {noun}로 준비하기
                     </Button>
                   </ArticleCard>
                 </li>
@@ -171,7 +184,7 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
               <Button variant="light" disabled>
                 발표 시작
               </Button>
-              <p className={styles.help}>기사를 골라 주세요</p>
+              <p className={styles.help}>{noun}를 골라 주세요</p>
             </div>
           </>
         )}
@@ -181,26 +194,50 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
 }
 
 function ArticleCard({ article, children }: { article: PtArticle; children?: ReactNode }) {
+  if (isTask(article)) return <TaskCard task={article}>{children}</TaskCard>;
   return (
     <article className={styles.article}>
       <h2 className={styles.articleTitle}>{article.title}</h2>
       <p className={styles.meta}>
-        {article.press} · {dateOf(article.publishedAt)}
+        {article.press}
+        {article.publishedAt && ` · ${dateOf(article.publishedAt)}`}
       </p>
       <p className={styles.summary}>{article.summary}</p>
       <div className={styles.actions}>
-        <a className={styles.link} href={article.url} target="_blank" rel="noopener noreferrer">
-          원문 보기 <Icon name="link" size={16} />
-        </a>
+        {article.url && (
+          <a className={styles.link} href={article.url} target="_blank" rel="noopener noreferrer">
+            원문 보기 <Icon name="link" size={16} />
+          </a>
+        )}
         {children}
       </div>
     </article>
   );
 }
 
-type MemoProps = { memo: string; saved: boolean; problem?: string; onChange: (memo: string) => void };
+/** 공기업 NCS 발표과제. 지시문은 늘 보이고, 긴 배경자료는 펼쳐 본다. 원문 링크와 날짜는 없다 */
+function TaskCard({ task, children }: { task: PtArticle; children?: ReactNode }) {
+  const note = artifactNote(task.artifact);
+  return (
+    <article className={styles.article}>
+      <h2 className={styles.articleTitle}>{task.title}</h2>
+      <p className={styles.meta}>NCS 발표과제 · {task.press}</p>
+      <p className={styles.summary}>{task.summary}</p>
+      {task.background && (
+        <details className={styles.background}>
+          <summary>배경자료 보기</summary>
+          <p>{task.background}</p>
+        </details>
+      )}
+      {note && <p className={styles.note}>{note}</p>}
+      {children && <div className={styles.actions}>{children}</div>}
+    </article>
+  );
+}
 
-function Memo({ memo, saved, problem, onChange }: MemoProps) {
+type MemoProps = { memo: string; saved: boolean; problem?: string; placeholder: string; onChange: (memo: string) => void };
+
+function Memo({ memo, saved, problem, placeholder, onChange }: MemoProps) {
   const note = problem ?? (saved ? "저장됨" : "저장 중");
   return (
     <div className={styles.memo}>
@@ -212,7 +249,7 @@ function Memo({ memo, saved, problem, onChange }: MemoProps) {
         className={styles.textarea}
         value={memo}
         maxLength={MAX_MEMO_LENGTH}
-        placeholder="핵심 주장, 근거, 적용 방안을 정리해 보세요. 발표 중에도 볼 수 있어요."
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
       />
     </div>

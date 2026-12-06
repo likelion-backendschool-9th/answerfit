@@ -1,4 +1,4 @@
-import type { PtState } from "./types";
+import type { PtArticle, PtArtifact, PtState } from "./types";
 
 /** 발표 제한 시간(초). 백엔드 InterviewPt.PRESENTATION과 같다 */
 export const PRESENTATION_SECONDS = 360;
@@ -24,3 +24,25 @@ export const shouldStartPresentation = (state: PtState, left: number) =>
 
 export const selectedArticle = ({ articles, selectedArticleId }: Pick<PtState, "articles" | "selectedArticleId">) =>
   articles.find(({ id }) => id === selectedArticleId) ?? null;
+
+/** 공기업 NCS 발표과제인지. 사기업 기사는 taskId가 없다 */
+export const isTask = (article: Pick<PtArticle, "taskId">) => Boolean(article.taskId);
+
+/** 화면에서 후보를 부르는 말. 후보가 과제면 "과제", 기사면 "기사" */
+export const candidateNoun = (articles: Pick<PtArticle, "taskId">[]) => (articles.some(isTask) ? "과제" : "기사");
+
+const ARTIFACT_NOTE: Record<Exclude<PtArtifact, "none">, string> = {
+  code: "이 과제는 코드 작성이 필수예요. 메모에 코드를 적어 주세요. 평가에서 메모의 코드도 함께 봐요.",
+  diagram: "이 과제는 서버·클라이언트 도식이 필수예요. 메모에 구성 요소와 화살표로 도식을 적어 주세요.",
+};
+
+/** 메모에 꼭 적어야 하는 산출물 안내. 없으면 null */
+export const artifactNote = (artifact: PtArtifact | null | undefined) => (artifact && artifact !== "none" ? ARTIFACT_NOTE[artifact] : null);
+
+const MEMO_PLACEHOLDER: Record<PtArtifact, string> = {
+  none: "핵심 주장, 근거, 적용 방안을 정리해 보세요. 발표 중에도 볼 수 있어요.",
+  code: "구현할 코드와 설명할 순서를 적어 보세요. 발표 중에도 볼 수 있어요.",
+  diagram: "예: 클라이언트 → (TCP) → 서버 → 카메라. 구성 요소와 통신 방식을 적어 보세요.",
+};
+
+export const memoPlaceholder = (artifact: PtArtifact | null | undefined) => MEMO_PLACEHOLDER[artifact ?? "none"];
