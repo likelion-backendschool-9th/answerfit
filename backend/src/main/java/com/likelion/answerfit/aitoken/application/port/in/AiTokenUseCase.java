@@ -10,14 +10,14 @@ public interface AiTokenUseCase {
 
     Overview overview(Range range);
 
-    /** 월 예산(USD). null이면 지운다. 없는 제공자나 범위 밖이면 INVALID_INPUT */
-    void changeBudget(String provider, BigDecimal monthlyBudgetUsd);
+    /** 월 예산(USD). null이면 지운다. 없는 제공자나 범위 밖이면 INVALID_INPUT. 바꾸면 관리자 이력에 남긴다 */
+    void changeBudget(long adminId, String provider, BigDecimal monthlyBudgetUsd);
 
     /**
      * 전체 기능에 쓸 LLM 제공자를 바꾼다. 없는 제공자나 AI 서버에 API 키가 없는 제공자면 INVALID_INPUT,
      * AI 서버에 닿지 못해 키를 확인하지 못하면 AI_STATUS_UNAVAILABLE
      */
-    void changeActiveProvider(String provider);
+    void changeActiveProvider(long adminId, String provider);
 
     /** 사용량을 모으는 기간. 한 번에 한 제공자만 쓰므로 둘 다 잡히게 길게 본다 */
     enum Range {

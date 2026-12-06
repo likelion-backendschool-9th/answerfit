@@ -2,6 +2,8 @@ package com.likelion.answerfit.user.adapter.out.persistence;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,6 +14,7 @@ import com.likelion.answerfit.user.adapter.out.persistence.entity.UserJpaEntity;
 import com.likelion.answerfit.user.adapter.out.persistence.repository.UserJpaRepository;
 import com.likelion.answerfit.user.application.exception.DuplicateUserException;
 import com.likelion.answerfit.user.application.port.out.UserPort;
+import com.likelion.answerfit.user.domain.model.Role;
 import com.likelion.answerfit.user.domain.model.User;
 
 import lombok.RequiredArgsConstructor;
@@ -55,6 +58,16 @@ public class UserPersistenceAdapter implements UserPort {
     public Optional<InterviewLimitSetting> findActiveInterviewLimit(Long userId) {
         return repository.findActiveInterviewLimit(userId)
                 .map(row -> new InterviewLimitSetting(row.getCustom(), row.isUnlimited()));
+    }
+
+    @Override
+    public Set<Long> lockAdminIds() {
+        return repository.lockAdmins().stream().map(UserJpaEntity::getId).collect(Collectors.toSet());
+    }
+
+    @Override
+    public void changeRole(Long userId, Role role, Long grantedBy, Instant grantedAt) {
+        repository.updateRole(userId, role, grantedBy, grantedAt);
     }
 
     @Override

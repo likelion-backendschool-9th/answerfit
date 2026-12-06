@@ -19,11 +19,11 @@ public interface AdminMemberUseCase {
     void suspend(Long adminId, Long memberId, LocalDate releaseOn, String reason);
 
     /** 정지를 푼다. 정지 중이 아니면 NOT_SUSPENDED */
-    void release(Long memberId);
+    void release(Long adminId, Long memberId);
 
     /**
      * 계정당 면접 한도를 정한다. unlimited면 무제한, 아니고 limit이 null이면 기본값으로 돌아간다.
      * 0~100이 아니면 INVALID_INPUT, 없는 회원은 USER_NOT_FOUND
      */
-    void changeInterviewLimit(Long memberId, Integer limit, boolean unlimited);
+    void changeInterviewLimit(Long adminId, Long memberId, Integer limit, boolean unlimited);
 }

@@ -19,6 +19,7 @@ import com.likelion.answerfit.global.config.SecurityConfig;
 import com.likelion.answerfit.auth.adapter.in.security.ActiveMemberJwtAuthenticationConverter;
 import com.likelion.answerfit.question.auth.QuestionJwtAuthenticationConverter;
 import com.likelion.answerfit.user.application.port.in.MemberUseCase;
+import com.likelion.answerfit.user.application.port.in.RecordMemberActivity;
 import com.likelion.answerfit.user.application.port.in.SignupUseCase;
 
 @WebMvcTest(NicknameAvailabilityController.class)
@@ -46,6 +47,9 @@ class NicknameAvailabilityControllerTest {
 
 
     private MemberUseCase memberUseCase;
+
+    @MockitoBean
+    private RecordMemberActivity recordMemberActivity;
 
     @ParameterizedTest
     @ValueSource(strings = {"지우", "abc123abc123"})

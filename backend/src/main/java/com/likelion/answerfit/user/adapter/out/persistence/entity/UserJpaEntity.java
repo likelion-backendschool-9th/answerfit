@@ -47,9 +47,17 @@ public class UserJpaEntity {
     @Column(name = "profile_image_key", length = 500)
     private String profileImageKey;
 
+    /** 가입할 때만 정하고, 뒤로는 UserPort.changeRole로만 바꾼다. 먼저 읽은 회원을 저장해 바뀐 역할을 되돌리지 않기 위해서다 */
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 20)
+    @Column(name = "role", nullable = false, length = 20, updatable = false)
     private Role role;
+
+    /** 관리자로 지정한 시각과 지정한 관리자. SQL로 지정한 첫 관리자와 임시 관리자는 비어 있다. UserPort.changeRole로만 바꾼다 */
+    @Column(name = "admin_granted_at", insertable = false, updatable = false)
+    private Instant adminGrantedAt;
+
+    @Column(name = "admin_granted_by", insertable = false, updatable = false)
+    private Long adminGrantedBy;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -92,17 +100,17 @@ public class UserJpaEntity {
 
     public static UserJpaEntity from(User user) {
         UserJpaEntity entity = new UserJpaEntity();
+        entity.role = user.getRole();
         entity.apply(user);
         return entity;
     }
 
-    /** 도메인 회원의 값으로 바꾼다. ID는 바꾸지 않는다. 이메일은 탈퇴할 때만 바뀐다 */
+    /** 도메인 회원의 값으로 바꾼다. ID와 역할은 바꾸지 않는다(역할은 UserPort.changeRole). 이메일은 탈퇴할 때만 바뀐다 */
     public void apply(User user) {
         this.email = user.getEmail();
         this.passwordHash = user.getPasswordHash();
         this.nickname = user.getNickname();
         this.profileImageKey = user.getProfileImageKey();
-        this.role = user.getRole();
         this.status = user.getStatus();
         this.suspendedAt = user.getSuspendedAt();
         this.suspendedReason = user.getSuspendedReason();

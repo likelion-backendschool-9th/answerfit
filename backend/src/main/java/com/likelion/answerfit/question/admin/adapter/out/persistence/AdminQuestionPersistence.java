@@ -54,11 +54,13 @@ public class AdminQuestionPersistence implements AdminQuestionStore {
     @Override
     public Optional<Snapshot> lockQuestionIncludingDeleted(long id) {
         return jdbc.query("""
-                select id, major, source, status, deleted_at, revision, input_revision, author_id
+                select id, major, source, status, deleted_at, revision, input_revision, author_id, content
                 from questions where id = :id for update
                 """, Map.of("id", id), (rs, row) -> {
             Timestamp deleted = rs.getTimestamp("deleted_at");
-            return new Snapshot(id, Major.valueOf(rs.getString("major")), null, null,
+            // 신고 처리는 상태와 관리자 이력에 남길 질문 내용만 읽는다. 답안·힌트·키워드는 비워 둔다
+            return new Snapshot(id, Major.valueOf(rs.getString("major")), null,
+                    new Fields(rs.getString("content"), null, null, List.of()),
                     Source.valueOf(rs.getString("source")), Status.valueOf(rs.getString("status")),
                     null, rs.getLong("revision"), rs.getLong("input_revision"), deleted == null ? null : deleted.toInstant(),
                     rs.getObject("author_id", Long.class));

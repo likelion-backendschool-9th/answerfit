@@ -58,6 +58,22 @@ public class AdminMemberReadAdapter implements AdminMemberReadPort {
         return count("suspension_released_at", from);
     }
 
+    @Override
+    public List<AdminRow> findAdmins() {
+        // 지정한 관리자가 탈퇴했어도 행은 남아 "탈퇴회원"으로 보인다
+        return jdbc.query("""
+                select u.id, u.nickname, u.email, u.admin_granted_at, g.nickname as granted_by
+                from users u
+                left join users g on g.id = u.admin_granted_by
+                where u.deleted_at is null and u.role = 'ADMIN'
+                order by u.admin_granted_at nulls first, u.id
+                """, Map.of(), (rs, row) -> {
+            Timestamp grantedAt = rs.getTimestamp("admin_granted_at");
+            return new AdminRow(rs.getLong("id"), rs.getString("nickname"), rs.getString("email"),
+                    grantedAt == null ? null : grantedAt.toInstant(), rs.getString("granted_by"));
+        });
+    }
+
     /** column은 이 클래스 안에서 정한 열 이름만 받는다 */
     private long count(String column, Instant from) {
         Long count = jdbc.queryForObject("select count(*) from users where deleted_at is null and " + column + " >= :from",

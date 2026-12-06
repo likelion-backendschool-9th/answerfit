@@ -26,6 +26,7 @@ import com.likelion.answerfit.aitoken.application.port.out.LlmStatusPort;
 import com.likelion.answerfit.aitoken.application.port.out.UsageLedgerPort;
 import com.likelion.answerfit.aitoken.application.service.AiQuotaAlertService;
 import com.likelion.answerfit.aitoken.application.service.AiTokenService;
+import com.likelion.answerfit.audit.application.port.in.RecordAdminAction;
 import com.likelion.answerfit.notification.application.port.in.PublishNotificationEvent;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -41,9 +42,9 @@ class AiTokenConfiguration {
             @Value("${answerfit.ai-token.anthropic-url:https://api.anthropic.com}") URI anthropicUrl,
             @Value("${answerfit.ai-token.openai-url:https://api.openai.com}") URI openAiUrl,
             JsonMapper json, ObjectProvider<LlmStatusPort> statuses, BudgetPort budgets, ActiveProviderPort active,
-            UsageLedgerPort ledger) {
+            UsageLedgerPort ledger, RecordAdminAction audit) {
         return new AiTokenService(List.of(new AnthropicAdminUsage(anthropicUrl, anthropicKey, json),
-                new OpenAiAdminUsage(openAiUrl, openAiKey, json)), statuses::getIfAvailable, budgets, active, ledger,
+                new OpenAiAdminUsage(openAiUrl, openAiKey, json)), statuses::getIfAvailable, budgets, active, ledger, audit,
                 Clock.systemUTC());
     }
 

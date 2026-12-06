@@ -19,6 +19,13 @@ public interface AdminMemberReadPort {
 
     long countReleasedSince(Instant from);
 
+    /** 탈퇴하지 않은 관리자. 지정 기록이 없는 관리자(SQL로 지정한 첫 관리자 등)가 먼저, 그다음 지정한 순서다 */
+    List<AdminRow> findAdmins();
+
+    /** grantedAt·grantedBy는 지정 기록이 없으면 null. grantedBy는 지정한 관리자의 지금 닉네임이다 */
+    record AdminRow(Long id, String nickname, String email, Instant grantedAt, String grantedBy) {
+    }
+
     /** firstProvider는 가장 먼저 연결한 소셜 계정, 없으면 null. interviewLimit은 따로 정하지 않았으면 null */
     record MemberRow(Long id, String nickname, String email, boolean hasPassword, SocialProvider firstProvider,
             Instant createdAt, Instant lastLoginAt, UserStatus status, String suspendedReason, LocalDate suspendedUntil,

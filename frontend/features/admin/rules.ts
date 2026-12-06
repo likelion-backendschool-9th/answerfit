@@ -1,7 +1,7 @@
 import { addDays, daysUntil, startedLabel } from "@/features/interview/result";
 import { CS_CATEGORIES, REPORT_REASONS, TEXT_MAX, TEXT_MIN } from "@/features/question/rules";
 import type { QuestionKind } from "@/features/question/types";
-import type { AdminCategories, AdminMember, BankPage, BankQuestion, ErrorLog, ErrorLogLevel, ErrorLogSource, LoginProvider, QuestionDraft, ReportedQuestion, ReportEntry } from "./types";
+import type { AdminCategories, AdminMember, AuditAction, AuditLog, BankPage, BankQuestion, ErrorLog, ErrorLogLevel, ErrorLogSource, LoginProvider, QuestionDraft, ReportedQuestion, ReportEntry } from "./types";
 
 type Params = Record<string, string | string[] | undefined>;
 const one = (params: Params, name: string) => (typeof params[name] === "string" ? params[name] : "");
@@ -285,4 +285,47 @@ export function searchErrorLogs(logs: ErrorLog[], query: ErrorLogQuery) {
     .filter((log) => (!query.since || day(log.at) >= query.since) && (!query.until || day(log.at) <= query.until))
     .sort((a, b) => b.at.localeCompare(a.at));
   return paginate(found, query.page, ERROR_LOG_PAGE_SIZE);
+}
+
+// ---------- 관리자 이력 ----------
+export const AUDIT_LOG_PAGE_SIZE = 50;
+export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
+  ADMIN_GRANT: "관리자 지정", ADMIN_REVOKE: "관리자 해제",
+  MEMBER_SUSPEND: "회원 정지", MEMBER_RELEASE: "정지 해제", MEMBER_INTERVIEW_LIMIT: "면접 한도 변경",
+  QUESTION_CREATE: "질문 등록", QUESTION_UPDATE: "질문 수정", QUESTION_DELETE: "질문 삭제", QUESTION_RESTORE: "질문 복구", QUESTION_RUBRIC_UNIT: "평가 단위 변경",
+  QUESTION_APPROVE: "질문 승인", QUESTION_REJECT: "질문 반려", QUESTION_REGENERATE: "모범 답안 재생성",
+  REPORT_HIDE: "신고 질문 숨김", REPORT_DELETE: "신고 질문 삭제", REPORT_DISMISS: "신고 기각",
+  AI_PROVIDER_CHANGE: "AI 모델 변경", AI_BUDGET_CHANGE: "AI 예산 변경",
+  NOTICE_CREATE: "공지 등록", NOTICE_UPDATE: "공지 수정", NOTICE_DELETE: "공지 삭제",
+};
+
+/** actorId·action이 null이면 모두 본다. since·until은 서울 날짜(yyyy-MM-dd)이고 비우면 기간 제한이 없다 */
+export type AuditLogQuery = { actorId: string | null; action: AuditAction | null; since: string; until: string; page: number };
+
+export function readAuditLogQuery(params: Params): AuditLogQuery {
+  const action = one(params, "action");
+  const since = one(params, "since");
+  const until = one(params, "until");
+  return {
+    actorId: one(params, "actor") || null,
+    action: Object.hasOwn(AUDIT_ACTION_LABEL, action) ? (action as AuditAction) : null,
+    since: DATE.test(since) ? since : "",
+    until: DATE.test(until) ? until : "",
+    page: pageOf(params),
+  };
+}
+
+export function auditLogsHref(query: AuditLogQuery, change: Partial<AuditLogQuery> = {}) {
+  const next = { ...query, page: 1, ...change };
+  return href("/admin/audit-logs", { actor: next.actorId, action: next.action, since: next.since, until: next.until, page: next.page > 1 ? next.page : null });
+}
+
+/** 목업 이력을 서버와 같은 규칙으로 거르고 나눈다 */
+export function searchAuditLogs(logs: AuditLog[], query: AuditLogQuery) {
+  const day = (iso: string) => errorLogTime(iso).slice(0, 10);
+  const found = logs
+    .filter((log) => (query.actorId === null || log.actorId === query.actorId) && (query.action === null || log.action === query.action))
+    .filter((log) => (!query.since || day(log.at) >= query.since) && (!query.until || day(log.at) <= query.until))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  return paginate(found, query.page, AUDIT_LOG_PAGE_SIZE);
 }

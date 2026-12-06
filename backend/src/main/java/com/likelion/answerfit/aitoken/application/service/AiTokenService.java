@@ -28,7 +28,10 @@ import com.likelion.answerfit.aitoken.application.port.out.ProviderUsagePort;
 import com.likelion.answerfit.aitoken.application.port.out.ProviderUsagePort.UsageUnavailable;
 import com.likelion.answerfit.aitoken.application.port.out.UsageLedgerPort;
 import com.likelion.answerfit.aitoken.application.port.out.UsageLedgerPort.HourUsage;
+import com.likelion.answerfit.audit.application.port.in.AdminAction;
+import com.likelion.answerfit.audit.application.port.in.RecordAdminAction;
 import com.likelion.answerfit.global.exception.CustomException;
+import org.springframework.transaction.annotation.Transactional;
 import com.likelion.answerfit.global.exception.ErrorCode;
 
 /**
@@ -49,16 +52,18 @@ public class AiTokenService implements AiTokenUseCase {
     private final BudgetPort budgets;
     private final ActiveProviderPort active;
     private final UsageLedgerPort ledger;
+    private final RecordAdminAction audit;
     private final Clock clock;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     public AiTokenService(List<ProviderUsagePort> usages, Supplier<LlmStatusPort> statuses, BudgetPort budgets,
-            ActiveProviderPort active, UsageLedgerPort ledger, Clock clock) {
+            ActiveProviderPort active, UsageLedgerPort ledger, RecordAdminAction audit, Clock clock) {
         usages.forEach(usage -> this.usages.put(usage.provider(), usage));
         this.statuses = statuses;
         this.budgets = budgets;
         this.active = active;
         this.ledger = ledger;
+        this.audit = audit;
         this.clock = clock;
     }
 
@@ -148,17 +153,22 @@ public class AiTokenService implements AiTokenUseCase {
     }
 
     @Override
-    public void changeBudget(String provider, BigDecimal monthlyBudgetUsd) {
+    @Transactional
+    public void changeBudget(long adminId, String provider, BigDecimal monthlyBudgetUsd) {
         if (provider == null || !LABELS.containsKey(provider)) throw new CustomException(ErrorCode.INVALID_INPUT, "알 수 없는 AI 제공자예요.");
         if (monthlyBudgetUsd != null && (monthlyBudgetUsd.signum() <= 0 || monthlyBudgetUsd.compareTo(MAX_BUDGET) > 0
                 || monthlyBudgetUsd.stripTrailingZeros().scale() > 2)) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "월 예산은 0.01~1,000,000달러로 정해 주세요.");
         }
         budgets.save(provider, monthlyBudgetUsd);
+        audit.record(new RecordAdminAction.Entry(adminId, AdminAction.AI_BUDGET_CHANGE, provider, LABELS.get(provider), null,
+                monthlyBudgetUsd == null ? "예산 없음" : "$" + monthlyBudgetUsd.setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString()));
     }
 
+    /** 트랜잭션 안에서 AI 서버에 알린다. 그 호출은 실패해도 무시하므로 선택과 이력은 함께 남는다 */
     @Override
-    public void changeActiveProvider(String provider) {
+    @Transactional
+    public void changeActiveProvider(long adminId, String provider) {
         if (provider == null || !LABELS.containsKey(provider)) throw new CustomException(ErrorCode.INVALID_INPUT, "알 수 없는 AI 제공자예요.");
         var port = statuses.get();
         if (port == null) throw new CustomException(ErrorCode.AI_STATUS_UNAVAILABLE);
@@ -172,6 +182,8 @@ public class AiTokenService implements AiTokenUseCase {
             throw new CustomException(ErrorCode.INVALID_INPUT, LABELS.get(provider) + "는 API 키가 없어 고를 수 없어요.");
         }
         active.save(provider);
+        audit.record(new RecordAdminAction.Entry(adminId, AdminAction.AI_PROVIDER_CHANGE, provider, LABELS.get(provider), null,
+                null));
         // 저장한 선택을 바로 AI 서버에 보낸다.
         try {
             port.statuses();

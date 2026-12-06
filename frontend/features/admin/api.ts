@@ -1,15 +1,21 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
+import { grantDemoAdmin, listDemoAdmins, revokeDemoAdmin } from "@/demo/admins";
+import { listDemoAuditLogs } from "@/demo/audit-logs";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
+import { demoQuestionStats } from "@/demo/question-stats";
+import { demoUsage } from "@/demo/usage";
 import { approveDemoQuestion, generatedAnswer, listDemoBank, listDemoPending, listDemoReports, regenerateDemoAnswer, removeDemoBank, removeDemoQuestion, restoreDemoQuestion, saveDemoBank, settleDemoReport } from "@/demo/question";
 import { requireAdmin } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
 import { toQuestionCategories, type CategoryResponse } from "@/features/question/read-model";
 import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import { BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchBank, searchErrorLogs, sortReasons, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
-import type { AdminCategories, AdminMember, AnswerState, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, ReportAction, ReportedQuestion, ReportStatus, Suspension } from "./types";
+import { AUDIT_LOG_PAGE_SIZE, BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchAuditLogs, searchBank, searchErrorLogs, sortReasons, type AuditLogQuery, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
+import type { TokenRange } from "@/features/aitoken/types";
+import type { AdminAccount, AdminCategories, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay } from "./types";
+import { RANGE_DAYS } from "./usage";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
 const segment = encodeURIComponent;
@@ -242,7 +248,24 @@ export async function changeInterviewLimit(id: string, setting: LimitSetting): P
   return true;
 }
 
-type ErrorLogResponse = { items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
+// ---------- 관리자 계정 (docs/backend/user/admin-roles.md) ----------
+
+export async function getAdmins(): Promise<AdminAccount[]> {
+  return (await inMock()) ? listDemoAdmins() : call("/admins");
+}
+
+/** 거절은 서버 문장(ApiError)으로 온다 */
+export async function grantAdmin(email: string) {
+  if (await inMock()) await grantDemoAdmin(email);
+  else await call("/admins", "POST", { email });
+}
+
+export async function revokeAdmin(id: string) {
+  if (await inMock()) await revokeDemoAdmin(id);
+  else await call(`/admins/${segment(id)}`, "DELETE");
+}
+
+type ErrorLogResponse ={ items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
 
 /** 서버가 거르고 나눈 한 쪽. 서버는 14일 동안의 경고·오류를 보관한다 */
 export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPage> {
@@ -252,4 +275,28 @@ export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPag
   })}`);
   const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   return { items: result.items.map((item) => ({ ...item, id: String(item.id) })), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
+}
+
+type AuditLogResponse = { items: AuditLogPage["items"]; page: number; pageSize: number; totalCount: number; totalPages: number };
+
+/** 서버가 거르고 나눈 한 쪽. 이력은 지우지 않는다(docs/backend/audit/README.md) */
+export async function getAuditLogs(logQuery: AuditLogQuery): Promise<AuditLogPage> {
+  if (await inMock()) return searchAuditLogs(await listDemoAuditLogs(), logQuery);
+  const result = await call<AuditLogResponse>(`/audit-logs?${query({
+    actorId: logQuery.actorId, action: logQuery.action, from: logQuery.since, to: logQuery.until, page: logQuery.page, pageSize: AUDIT_LOG_PAGE_SIZE,
+  })}`);
+  const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
+  return { items: result.items, total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
+}
+
+/** 오늘을 포함한 최근 기간을 하루씩, 오래된 날부터 (docs/backend/stats/README.md) */
+export async function getUsage(range: TokenRange): Promise<UsageDay[]> {
+  const days = RANGE_DAYS[range];
+  return (await inMock()) ? demoUsage(days) : call<UsageDay[]>(`/usage?range=${days}`);
+}
+
+/** 많이 나온 순서로 최대 100줄 (docs/backend/stats/README.md) */
+export async function getQuestionStats(kind: StatsKind, range: TokenRange): Promise<QuestionStat[]> {
+  const days = RANGE_DAYS[range];
+  return (await inMock()) ? demoQuestionStats(kind, days) : call<QuestionStat[]>(`/question-stats?kind=${kind.toUpperCase()}&range=${days}`);
 }
