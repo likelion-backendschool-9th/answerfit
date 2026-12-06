@@ -6,7 +6,7 @@
 }
 
 .button {
-  min-height: 2.75rem;
+  min-height: 3rem;
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface-subtle);
