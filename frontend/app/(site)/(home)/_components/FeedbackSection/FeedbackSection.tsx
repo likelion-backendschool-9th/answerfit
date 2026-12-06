@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Chip } from "@/components/ui/Chip/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon/Icon";
 import { cn } from "@/lib/cn";
+import { LoopVideo } from "../LoopVideo/LoopVideo";
 import { SectionHeading } from "../SectionHeading/SectionHeading";
 import styles from "./FeedbackSection.module.css";
 
@@ -21,9 +22,9 @@ export function FeedbackSection() {
         <SectionHeading dark id="feedback-title" eyebrow="03 — FEEDBACK" title="말한 그대로, 숫자와 문장으로 돌려받으세요" />
         <div className={styles.grid}>
           <div className={styles.video}>
-            {/* 녹화 영상 예시(소리 없는 MP4, 첫 장면을 포스터로 먼저 보인다). 얼굴 가이드·인식 알림은 면접 화면(CheckStep, DeviceChips)과 같은 모양으로 그 위에 그린다 */}
+            {/* 녹화 영상 예시(소리 없는 MP4, 첫 장면을 포스터로 먼저 보인다. 동작 줄이기 설정이면 재생하지 않는다). 얼굴 가이드·인식 알림은 면접 화면(CheckStep, DeviceChips)과 같은 모양으로 그 위에 그린다 */}
             <div className={styles.stage}>
-              <video className={styles.clip} src="/images/feedback-interview.mp4" poster="/images/feedback-interview.jpg" autoPlay muted loop playsInline aria-hidden="true" />
+              <LoopVideo className={styles.clip} src="/images/feedback-interview.mp4" poster="/images/feedback-interview.jpg" aria-hidden="true" />
               <p className={styles.question}>
                 <span className={styles.number}>Q 02</span> 트랜잭션 격리 수준을 설명해 주세요
               </p>
