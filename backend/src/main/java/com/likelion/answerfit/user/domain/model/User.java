@@ -57,7 +57,7 @@ public class User {
         return create(email, null, nickname);
     }
 
-    /** 비밀번호 없는 관리자. 운영 배포 전 삭제: 임시 관리자 로그인(#69)만 쓴다 */
+    /** 비밀번호 없는 관리자. 테스트에서만 쓴다. 운영의 관리자는 가입한 회원을 SQL이나 관리자 계정 화면으로 지정한다 */
     public static User createAdmin(String email, String nickname) {
         requireText(email, "이메일은 필수입니다.");
         requireText(nickname, "닉네임은 필수입니다.");

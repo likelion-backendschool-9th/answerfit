@@ -21,7 +21,7 @@ export default async function AdminAuditLogsPage({ searchParams }: Props) {
   const actors = Object.fromEntries(admins.map((admin) => [admin.id, admin.nickname]));
   if (query.actorId && !actors[query.actorId]) actors[query.actorId] = items[0]?.actor ?? "해제된 관리자";
   return (
-    <AdminPage title="관리자 이력" description="관리자가 회원·질문·공지·AI 설정을 바꾼 기록을 최근 것부터 봐요. 기록은 지우지 않아요." today={todayInSeoul(new Date())}>
+    <AdminPage title="관리자 이력" description="관리자가 회원·질문·공지·AI 설정을 바꾼 기록을 최근 것부터 봐요. 1년이 지난 기록은 지워져요." today={todayInSeoul(new Date())}>
       <div className={styles.filters}>
         <AuditLogFilters key={auditLogsHref(query)} query={query} actors={actors} />
       </div>

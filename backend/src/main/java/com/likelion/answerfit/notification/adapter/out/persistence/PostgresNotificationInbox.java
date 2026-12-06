@@ -118,6 +118,14 @@ public final class PostgresNotificationInbox implements NotificationInboxStore, 
     }
 
     @Override
+    public Optional<String> adminMessage(long messageId) {
+        return jdbc.query("""
+                select case when m.recipient_id is null then m.content else u.nickname || ': ' || m.content end
+                from admin_messages m join users u on u.id = m.sender_id where m.id = :id
+                """, Map.of("id", messageId), (rs, row) -> rs.getString(1)).stream().findFirst();
+    }
+
+    @Override
     public Map<Long, Version> versions(Set<Long> memberIds) {
         if (memberIds.isEmpty()) return Map.of();
         var values = new HashMap<Long, Long>();

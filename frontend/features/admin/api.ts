@@ -1,6 +1,7 @@
 import "server-only";
 import { demoMemberSummary, listDemoMembers, releaseDemoMember, setDemoInterviewLimit, suspendDemoMember } from "@/demo/members";
 import { grantDemoAdmin, listDemoAdmins, revokeDemoAdmin } from "@/demo/admins";
+import { listDemoMessages, sendDemoAdminMessage, sendDemoMessage } from "@/demo/admin-messages";
 import { listDemoAuditLogs } from "@/demo/audit-logs";
 import { listDemoErrorLogs } from "@/demo/error-logs";
 import { getDataMode } from "@/demo/mode";
@@ -14,7 +15,7 @@ import { todayInSeoul } from "@/features/interview/setup";
 import { ApiError, callBackend } from "@/lib/backend-http";
 import { AUDIT_LOG_PAGE_SIZE, BANK_PAGE_SIZE, changedFields, ERROR_LOG_PAGE_SIZE, KIND_NAME, LIST_LIMIT, MOCK_CATEGORIES, reasonLabel, searchAuditLogs, searchBank, searchErrorLogs, sortReasons, type AuditLogQuery, type BankQuery, type ErrorLogQuery, type LimitSetting } from "./rules";
 import type { TokenRange } from "@/features/aitoken/types";
-import type { AdminAccount, AdminCategories, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay } from "./types";
+import type { AdminAccount, AdminCategories, AdminMessage, AdminMember, AnswerState, AuditLogPage, BankPage, BankQuestion, ErrorLog, ErrorLogPage, MemberSummary, PendingQuestion, QuestionCounts, QuestionDraft, QuestionStat, ReportAction, ReportedQuestion, ReportStatus, StatsKind, Suspension, UsageDay } from "./types";
 import { RANGE_DAYS } from "./usage";
 
 const call = async <T>(path: string, method = "GET", body?: object) => callBackend<T>(`/api/v1/admin${path}`, { method, body, token: await getAccessToken() });
@@ -265,6 +266,24 @@ export async function revokeAdmin(id: string) {
   else await call(`/admins/${segment(id)}`, "DELETE");
 }
 
+// ---------- 관리자 메시지 (docs/backend/notification/admin-message.md) ----------
+
+/** 회원 전체에게 보낸 최근 20개, 최신순 */
+export async function getMessages(): Promise<AdminMessage[]> {
+  return (await inMock()) ? listDemoMessages() : call("/messages");
+}
+
+/** 거절은 서버 문장(ApiError)으로 온다 */
+export async function sendMessage(content: string) {
+  if (await inMock()) await sendDemoMessage(content);
+  else await call("/messages", "POST", { content });
+}
+
+export async function sendAdminMessage(id: string, content: string) {
+  if (await inMock()) await sendDemoAdminMessage(id);
+  else await call(`/admins/${segment(id)}/messages`, "POST", { content });
+}
+
 type ErrorLogResponse ={ items: (Omit<ErrorLog, "id"> & { id: number })[]; page: number; pageSize: number; totalCount: number; totalPages: number };
 
 /** 서버가 거르고 나눈 한 쪽. 서버는 14일 동안의 경고·오류를 보관한다 */
@@ -279,7 +298,7 @@ export async function getErrorLogs(logQuery: ErrorLogQuery): Promise<ErrorLogPag
 
 type AuditLogResponse = { items: AuditLogPage["items"]; page: number; pageSize: number; totalCount: number; totalPages: number };
 
-/** 서버가 거르고 나눈 한 쪽. 이력은 지우지 않는다(docs/backend/audit/README.md) */
+/** 서버가 거르고 나눈 한 쪽. 1년이 지난 이력은 서버가 지운다(docs/backend/audit/README.md) */
 export async function getAuditLogs(logQuery: AuditLogQuery): Promise<AuditLogPage> {
   if (await inMock()) return searchAuditLogs(await listDemoAuditLogs(), logQuery);
   const result = await call<AuditLogResponse>(`/audit-logs?${query({

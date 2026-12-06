@@ -9,15 +9,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** 운영 배포 전 삭제 (#69): 설정이 꺼져 있으면 임시 관리자 로그인 주소가 없다. 각자의 .env 값과 상관없이 끈 상태로 본다 */
-@SpringBootTest(properties = "answerfit.dev-admin.enabled=false")
+// 권한 확인 테스트 포함: 지우지 않는다 (docs/testing.md)
+/** 임시 관리자 로그인(#69)을 지웠다. 옛 설정을 켜 두어도 토큰 없이 관리자 토큰을 받는 주소가 없다 */
+@SpringBootTest(properties = "answerfit.dev-admin.enabled=true")
 @AutoConfigureMockMvc
-class DevAdminLoginDisabledIntegrationTest {
+class RemovedDevAdminLoginIntegrationTest {
 
     @Autowired private MockMvc mvc;
 
     @Test
-    void 설정이_꺼져_있으면_관리자_토큰을_주지_않는다() throws Exception {
+    void 임시_관리자_로그인_주소는_없다() throws Exception {
         mvc.perform(post("/api/v1/auth/dev/admin")).andExpect(status().isNotFound());
     }
 }

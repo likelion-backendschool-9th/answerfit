@@ -98,6 +98,9 @@ export type AdminMember = {
 export type MemberSummary = { joinedThisWeek: number; seenToday: number; interviewsThisMonth: number; releasedThisWeek: number };
 
 /** 지정 기록이 없으면(SQL로 지정한 첫 관리자 등) grantedOn·grantedBy가 null이다. self는 로그인한 관리자 자신인지다 */
+/** 회원 전체에게 보낸 한 줄 메시지. sentAt은 ISO 시각 */
+export type AdminMessage = { id: string; sender: string | null; content: string; sentAt: string };
+
 export type AdminAccount = { id: string; nickname: string; email: string; /** YYYY-MM-DD */ grantedOn: string | null; grantedBy: string | null; self: boolean };
 
 export type ActionResult = { error?: string };
@@ -117,7 +120,9 @@ export type AuditAction =
   | "QUESTION_APPROVE" | "QUESTION_REJECT" | "QUESTION_REGENERATE"
   | "REPORT_HIDE" | "REPORT_DELETE" | "REPORT_DISMISS"
   | "AI_PROVIDER_CHANGE" | "AI_BUDGET_CHANGE"
-  | "NOTICE_CREATE" | "NOTICE_UPDATE" | "NOTICE_DELETE";
+  | "NOTICE_CREATE" | "NOTICE_UPDATE" | "NOTICE_DELETE"
+  | "MESSAGE_SEND_ALL" | "MESSAGE_SEND_ADMIN"
+  | "MEMBER_LIST_VIEW" | "ADMIN_LIST_VIEW" | "QUESTION_LIST_VIEW" | "REPORT_LIST_VIEW";
 /** actor는 탈퇴한 관리자면 null이다. target은 조치할 때의 이름이나 내용 앞부분이다 */
 export type AuditLog = { id: string; at: string; actorId: string; actor: string | null; action: AuditAction; targetId: string | null; target: string | null; reason: string | null; detail: string | null };
 export type AuditLogPage = PageRange & { items: AuditLog[] };

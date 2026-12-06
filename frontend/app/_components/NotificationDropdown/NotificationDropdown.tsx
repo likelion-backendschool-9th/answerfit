@@ -97,10 +97,12 @@ export function NotificationDropdown({ initialInbox, live, loadAction, readActio
     };
   }, [positionPanel]);
 
-  async function visit(event: MouseEvent<HTMLAnchorElement>, item: Notification) {
+  async function visit(event: MouseEvent<HTMLElement>, item: Notification) {
     // 보조 키로 새 탭을 열 때도 읽음 처리하되 브라우저의 링크 동작은 유지한다.
     if (item.readAt) return;
-    const separateTab = event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    // 이동할 곳이 없는 알림(관리자 메시지)은 읽음만 표시하고 목록을 연 채로 둔다
+    const separateTab = item.href === null
+      || event.button === 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
     if (!separateTab) event.preventDefault();
     if (reading.current) return;
     reading.current = true;
@@ -117,6 +119,7 @@ export function NotificationDropdown({ initialInbox, live, loadAction, readActio
         items: value.items.map((entry) => entry.id === item.id
           ? { ...entry, readAt: result.readAt ?? new Date().toISOString() } : entry),
       }));
+      if (item.href === null) return;
       panel.current?.hidePopover();
       if (!separateTab) router.push(notificationHref(item.href));
     } catch {
@@ -171,17 +174,25 @@ export function NotificationDropdown({ initialInbox, live, loadAction, readActio
         {(error || inbox.error) && <p role="status" className={styles.message}>{error || inbox.error}</p>}
         {!inbox.error && inbox.items.length === 0 && <p className={styles.message}>아직 받은 알림이 없어요.</p>}
         {!inbox.error && <ul className={styles.list} aria-label="알림 목록" aria-busy={pending !== null}>
-          {newestFirst(inbox.items).map((item) => <li key={item.id}>
-            <Link href={notificationHref(item.href)} prefetch={false} className={styles.item} data-unread={!item.readAt || undefined}
-              onClick={(event) => void visit(event, item)} onAuxClick={(event) => { if (event.button === 1) void visit(event, item); }}
-              onNavigate={() => panel.current?.hidePopover()}>
+          {newestFirst(inbox.items).map((item) => {
+            const body = <>
               <span className={styles.content}>{!item.readAt && <>
                 <span className={styles.dot} aria-hidden="true" />
                 <span className={styles.srOnly}>읽지 않음: </span>
               </>}{item.content}</span>
               <time dateTime={item.createdAt}>{notificationTime(item.createdAt)}</time>
-            </Link>
-          </li>)}
+            </>;
+            return <li key={item.id}>
+              {item.href !== null
+                ? <Link href={notificationHref(item.href)} prefetch={false} className={styles.item} data-unread={!item.readAt || undefined}
+                  onClick={(event) => void visit(event, item)} onAuxClick={(event) => { if (event.button === 1) void visit(event, item); }}
+                  onNavigate={() => panel.current?.hidePopover()}>{body}</Link>
+                : item.readAt
+                  ? <div className={styles.item}>{body}</div>
+                  : <button type="button" className={styles.item} data-unread aria-label={`${item.content}, 읽음으로 표시`}
+                    onClick={(event) => void visit(event, item)}>{body}</button>}
+            </li>;
+          })}
         </ul>}
         {!inbox.error && inbox.nextCursor && <Button variant="light" disabled={loadingMore} onClick={() => void loadMore()}>
           {loadingMore ? "불러오는 중" : "알림 더 보기"}

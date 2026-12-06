@@ -15,10 +15,10 @@
 | [#55](https://github.com/likelion-backendschool-9th/answerfit/issues/55) | 회원 탈퇴 | [withdrawal.md](withdrawal.md) |
 | [#61](https://github.com/likelion-backendschool-9th/answerfit/issues/61) | 프로필·비밀번호 변경 | [profile.md](profile.md) |
 | [#63](https://github.com/likelion-backendschool-9th/answerfit/issues/63) | 이메일 로그인 | [local-login.md](local-login.md) |
-| [#69](https://github.com/likelion-backendschool-9th/answerfit/issues/69) | 임시 관리자 로그인 (운영 배포 전 삭제) | [dev-admin-login.md](dev-admin-login.md) |
+| [#69](https://github.com/likelion-backendschool-9th/answerfit/issues/69) | 임시 관리자 로그인. 관리자 계정 지정 화면이 생겨 지웠다(2026-12-05) | 없음 |
 | [#71](https://github.com/likelion-backendschool-9th/answerfit/issues/71) | 관리자 회원 관리와 정지 회원 차단 | [admin-members.md](admin-members.md) |
 | [#72](https://github.com/likelion-backendschool-9th/answerfit/issues/72), [#124](https://github.com/likelion-backendschool-9th/answerfit/issues/124) | 계정당 면접 이용 한도(처음에는 하루 한도) | [interview-limit.md](interview-limit.md) |
-| (이슈 미정) | 관리자 계정 지정·해제 | [admin-roles.md](admin-roles.md) |
+| [#173](https://github.com/likelion-backendschool-9th/answerfit/issues/173) | 관리자 계정 지정·해제 | [admin-roles.md](admin-roles.md) |
 
 ## 정한 것
 
@@ -95,5 +95,4 @@ auth/
 - [ ] 관리자 권한 확인. 토큰에 `role` 클레임은 있지만 Spring Security 권한(`GrantedAuthority`)으로 연결하지 않았다. 관리자 API를 만들 때 `JwtAuthenticationConverter`를 설정한다.
 - [ ] 탈퇴 회원의 서류·경험·질문·면접 기록을 지울지, 언제 지울지 (각 도메인)
 - [ ] 계정 설정의 소셜 계정 연결·해제
-- [ ] **운영 배포 전 임시 관리자 로그인(#69) 삭제.** 누구나 관리자가 된다. 그 전에 관리자 지정 화면이 있어야 하고, 첫 관리자는 운영 DB에서 SQL로 지정한다([관리자 화면 구성 2단계](../../frontend/admin.md#2-관리자-계정))
 - [ ] application 계층이 `global`의 `CustomException`·`ErrorCode`(HTTP 상태 포함)에 의존한다. `global`을 정리할 때 도메인 예외와 HTTP 변환을 나눌지 같이 본다. (#51 리뷰)
