@@ -272,6 +272,10 @@ public class InterviewProgressPersistence implements InterviewStore {
             em.persist(new InterviewPtArticle(sessionId, seq++, article.title(), article.summary(), article.press(),
                     article.url(), article.publishedAt()));
         }
+        for (var task : start.tasks()) {
+            em.persist(InterviewPtArticle.task(sessionId, seq++, task.taskId(), task.title(), task.instruction(),
+                    task.track(), task.background(), task.artifact()));
+        }
     }
 
     private void ownedGroup(long memberId, long groupId) {
@@ -423,9 +427,11 @@ public class InterviewProgressPersistence implements InterviewStore {
             var article = em.find(InterviewPtArticle.class, pt.getSelectedArticleId());
             int count = em.createQuery("select i.questionCount from Interview i where i.session.id = :id", Short.class)
                     .setParameter("id", sessionId).setMaxResults(1).getSingleResult();
-            return Optional.of(new PtQuestionInput(UUID.randomUUID().toString(), article.getTitle(), article.getSummary(),
-                    article.getPress(), question.getAnswerText() == null ? "" : question.getAnswerText(), pt.getMemo() == null ? "" : pt.getMemo(),
-                    count));
+            int seconds = question.getAnswerSeconds() == null ? 0 : question.getAnswerSeconds();
+            return Optional.of(new PtQuestionInput(UUID.randomUUID().toString(), question.getSession().getCompanyType(),
+                    article.getTaskId(), article.getTitle(), article.getSummary(), article.getPress(),
+                    question.getAnswerText() == null ? "" : question.getAnswerText(), pt.getMemo() == null ? "" : pt.getMemo(),
+                    seconds, count));
         });
     }
 

@@ -32,14 +32,16 @@ public class PtController {
 
     private final PtUseCase pt;
 
-    public record ArticleResponse(String id, String title, String summary, String press, String url, Instant publishedAt) {}
+    /** 공기업 과제는 taskId·background·artifact가 있고 url·publishedAt이 null이다. */
+    public record ArticleResponse(String id, String title, String summary, String press, String url, Instant publishedAt,
+                                  String taskId, String background, String artifact) {}
 
     public record PtResponse(String phase, List<ArticleResponse> articles, String selectedArticleId, String memo,
                              Instant prepEndsAt, Instant presentationEndsAt, Instant serverTime) {
         static PtResponse of(PtView view) {
             return new PtResponse(view.phase().name().toLowerCase(Locale.ROOT),
                     view.articles().stream().map(a -> new ArticleResponse(String.valueOf(a.id()), a.title(), a.summary(),
-                            a.press(), a.url(), a.publishedAt())).toList(),
+                            a.press(), a.url(), a.publishedAt(), a.taskId(), a.background(), a.artifact())).toList(),
                     view.selectedArticleId() == null ? null : String.valueOf(view.selectedArticleId()), view.memo(),
                     view.prepEndsAt(), view.presentationEndsAt(), view.serverTime());
         }

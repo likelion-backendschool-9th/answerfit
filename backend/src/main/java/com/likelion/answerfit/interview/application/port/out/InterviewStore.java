@@ -35,7 +35,8 @@ public interface InterviewStore {
 
     /**
      * 섹션 하나의 질문. 인성은 planned, 경험은 generated만 쓰고 CS·PT는 둘 다 비어 있다.
-     * PT는 질문 대신 기사 후보와 후보를 보여 준 시각(pt)을 저장한다. 다른 유형은 pt가 null이다.
+     * PT는 질문 대신 과제 후보(사기업은 기사, 공기업은 NCS 발표과제)와 후보를 보여 준 시각(pt)을 저장한다.
+     * 다른 유형은 pt가 null이다.
      */
     record SectionPlan(Section section, List<PlannedQuestion> planned, List<GeneratedQuestion> generated, PtStart pt) {
         public SectionPlan(Section section, List<PlannedQuestion> planned, List<GeneratedQuestion> generated) {
@@ -43,7 +44,17 @@ public interface InterviewStore {
         }
     }
 
-    record PtStart(List<NewsSearch.NewsItem> articles, Instant shownAt) {}
+    /** 사기업은 articles, 공기업은 tasks만 채운다. */
+    record PtStart(List<NewsSearch.NewsItem> articles, List<InterviewAi.PtTask> tasks, Instant shownAt) {
+
+        public static PtStart ofArticles(List<NewsSearch.NewsItem> articles, Instant shownAt) {
+            return new PtStart(articles, List.of(), shownAt);
+        }
+
+        public static PtStart ofTasks(List<InterviewAi.PtTask> tasks, Instant shownAt) {
+            return new PtStart(List.of(), tasks, shownAt);
+        }
+    }
 
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);

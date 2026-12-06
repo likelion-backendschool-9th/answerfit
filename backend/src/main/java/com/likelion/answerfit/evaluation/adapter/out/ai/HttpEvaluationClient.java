@@ -68,8 +68,9 @@ public final class HttpEvaluationClient implements EvaluationClient {
             }
             case PT -> {
                 var pt = input.pt();
-                body.put("memo", pt.memo()).putObject("article").put("title", pt.title())
-                        .put("summary", pt.summary()).put("press", pt.press());
+                body.put("memo", pt.memo()).put("presentationSeconds", pt.presentationSeconds())
+                        .putObject("article").put("title", pt.title()).put("summary", pt.summary()).put("press", pt.press());
+                if (pt.taskId() != null) body.put("taskId", pt.taskId());
                 yield "/pt/thread-evaluations";
             }
         };

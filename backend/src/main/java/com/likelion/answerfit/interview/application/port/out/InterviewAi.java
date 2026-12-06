@@ -17,8 +17,14 @@ public interface InterviewAi {
 
     TurnOutcome checkTurn(TurnInput input) throws AiFailure;
 
-    /** PT 발표를 바탕으로 질의응답 질문을 만든다. 질문 meta에 겨냥한 능력단위(rubricMeta.targetUnitIds)가 있다. */
+    /**
+     * PT 발표를 바탕으로 질의응답 질문을 만든다. 질문 meta에 겨냥한 능력단위(rubricMeta.targetUnitIds)가 있다.
+     * 공기업은 확인하려는 평가준거를 probeId로 두어, 최종 판정 때 그 준거와 답변을 짝짓는다.
+     */
     PtQuestions generatePtQuestions(PtQuestionInput input) throws AiFailure;
+
+    /** 공기업 PT 발표과제 목록(NCS). 회차를 만들 때 이 중 후보를 고른다. */
+    List<PtTask> publicPtTasks(String requestId) throws AiFailure;
 
     /** 모범답안을 임베딩한다. CS 답변 유사도에 다시 쓴다. */
     Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure;
@@ -32,9 +38,16 @@ public interface InterviewAi {
 
     record SourceDocument(long documentId, String docType, String text) {}
 
-    /** presentation은 발표를 글자로 바꾼 것이고, 바꾸지 못했으면 빈 문자열이다. memo는 없으면 빈 문자열이다. */
-    record PtQuestionInput(String requestId, String articleTitle, String articleSummary, String articlePress,
-                           String presentation, String memo, int questionCount) {}
+    /**
+     * presentation은 발표를 글자로 바꾼 것이고, 바꾸지 못했으면 빈 문자열이다. memo는 없으면 빈 문자열이다.
+     * 공기업은 taskId(NCS 발표과제)가 있고, article에는 과제 제목·지시문·직무가 들어 있다. 사기업은 taskId가 null이다.
+     */
+    record PtQuestionInput(String requestId, CompanyType companyType, String taskId, String articleTitle,
+                           String articleSummary, String articlePress, String presentation, String memo,
+                           int presentationSeconds, int questionCount) {}
+
+    /** 공기업 PT 발표과제. artifact는 메모에 꼭 적어야 하는 산출물(none·code·diagram)이다. */
+    record PtTask(String taskId, String track, String title, String instruction, String background, String artifact) {}
 
     /** presentationMeta는 발표 문항에 저장할 {"rubricMeta": ...}다. 발표와 질의응답을 한 스레드로 판정할 때 쓴다. */
     record PtQuestions(List<GeneratedQuestion> questions, JsonNode presentationMeta) {}

@@ -124,14 +124,15 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
                 turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList(), registeredExperiences(main, section),
-                main.getInterviewType() == InterviewType.PT ? pt(session.getId()) : null);
+                main.getInterviewType() == InterviewType.PT ? pt(session.getId(), main) : null);
     }
 
-    private PtContext pt(long sessionId) {
+    private PtContext pt(long sessionId, InterviewQuestion presentation) {
         var pt = em.find(InterviewPt.class, sessionId);
         var article = em.find(InterviewPtArticle.class, pt.getSelectedArticleId());
+        int seconds = presentation.getAnswerSeconds() == null ? 0 : presentation.getAnswerSeconds();
         return new PtContext(article.getTitle(), article.getSummary(), article.getPress(),
-                pt.getMemo() == null ? "" : pt.getMemo());
+                pt.getMemo() == null ? "" : pt.getMemo(), article.getTaskId(), seconds);
     }
 
     /** 경험 적합도는 사기업 경험 면접에서 등록 경험이 있는 회원만 본다(#140). */
