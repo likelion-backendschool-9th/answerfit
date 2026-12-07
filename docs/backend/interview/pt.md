@@ -79,7 +79,8 @@
 
 ## 가정
 
-- 네이버 뉴스 검색 API 키는 팀 계정으로 발급해 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`으로 둔다. 하루 25,000회 한도는 회차 생성 1회에 1~3회 호출이라 충분하다.
+- 네이버 뉴스 검색 API 키는 팀 계정으로 네이버 클라우드 NAVER API HUB에서 발급해 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`으로 둔다. 하루 25,000회 한도는 회차 생성 1회에 1~3회 호출이라 충분하다. (고침: 네이버 개발자센터의 검색 API가 NAVER API HUB로 옮겨져 개발자센터에서 새로 신청할 수 없고, 개발자센터 키는 Hub에 쓸 수 없음, 2026-12-07)
+- NAVER API HUB는 무료 한도 안에서도 네이버 클라우드 회원가입·실명인증과 결제수단 등록이 있어야 신청된다.
 - "랜덤 IT 기사"는 검색어 목록(예: 생성형 AI, 클라우드, 보안, 반도체, 데이터센터, 개인정보)에서 하나를 무작위로 골라 최근 7일 기사를 최신순으로 받고, 같은 언론사·같은 제목을 뺀 뒤 3개를 무작위로 고른다.
 - 6분 발표 음성(16kHz WAV, 약 11.5MB)은 STT 25MB 한도 안이다. AI 서버 STT 시간 제한(`stt_timeout_s` 10초)이 긴 발표에 모자라는지는 6단계에서 실제 발표로 확인하고, 모자라면 늘린다.
 - 발표 시간 초과·과소 사용(`pt.json` `_notes`)은 참고 지표라 이번에는 계산하지 않는다.
@@ -87,5 +88,5 @@
 
 ## 참고
 
-- 네이버 뉴스 검색: `GET https://openapi.naver.com/v1/search/news.json?query=&display=&sort=date`, 헤더 `X-Naver-Client-Id`, `X-Naver-Client-Secret`. 응답 항목은 `title`, `originallink`, `link`, `description`, `pubDate`이고 제목·요약에 `<b>` 태그가 섞여 온다. [API 문서](https://developers.naver.com/docs/serviceapi/search/news/news.md)
+- 네이버 뉴스 검색(NAVER API HUB): `GET https://naverapihub.apigw.ntruss.com/search/v1/news?query=&display=&sort=date`, 헤더 `X-NCP-APIGW-API-KEY-ID`(Client ID), `X-NCP-APIGW-API-KEY`(Client Secret). 응답 항목은 개발자센터와 같은 `title`, `originallink`, `link`, `description`, `pubDate`이고 제목·요약에 `<b>` 태그가 섞여 온다. [API 문서](https://api.ncloud-docs.com/docs/naver-api-hub-search-news), [이관 가이드](https://guide.ncloud-docs.com/docs/apihub-migration)
 - 언론사 이름은 응답에 없다. `originallink`의 도메인으로 표시하거나 도메인→언론사 표를 둔다.
