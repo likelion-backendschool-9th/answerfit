@@ -47,7 +47,7 @@ class InterviewProgressConfiguration {
         return new NaverNewsSearch(clientId, clientSecret);
     }
 
-    /** 검색어(쉼표로 나눔) 중 하나를 무작위로 골라 최근 IT 기사를 찾는다. 비우면 기본 검색어를 쓴다. */
+    /** 검색어(쉼표로 나눔) 중 하나를 무작위로 골라 최근 AI·IT 이슈 기사를 찾는다. 비우면 기본 검색어를 쓴다. */
     @Bean
     PtArticlePicker ptArticlePicker(NewsSearch news, @Value("${answerfit.pt.queries:}") List<String> queries) {
         return new PtArticlePicker(news, queries.isEmpty() ? PtArticlePicker.DEFAULT_QUERIES : queries, Clock.systemUTC(),

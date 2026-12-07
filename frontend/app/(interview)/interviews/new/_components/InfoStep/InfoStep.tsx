@@ -16,7 +16,7 @@ const TYPES: { type: InterviewType; icon: IconName; description: string }[] = [
   { type: "experience", icon: "file", description: "자소서 · 직무기술서로 만든 심층 질문" },
   { type: "cs", icon: "message", description: "문제 은행 질문 + 답변 따라 꼬리 질문" },
   { type: "personality", icon: "users", description: "가치관 · 협업 경험을 묻는 인성 질문" },
-  { type: "pt", icon: "chart", description: "IT 기사 골라 20분 준비 → 5분 발표 → 질문" },
+  { type: "pt", icon: "chart", description: "AI·IT 이슈 기사 골라 20분 준비 → 6분 견해 발표 → 질문" },
 ];
 /** 공기업 PT는 기사 대신 NCS 발표과제(정보기술운영·개발)에서 고른다 */
 const PUBLIC_PT_DESCRIPTION = "NCS 발표과제 골라 20분 준비 → 6분 발표 → 질문";

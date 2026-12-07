@@ -17,8 +17,8 @@ import com.likelion.answerfit.interview.application.port.out.NewsSearch.NewsItem
 public final class PtArticlePicker {
 
     // properties 파일은 한글을 바로 쓰기 어려워 기본값을 코드에 둔다.
-    public static final List<String> DEFAULT_QUERIES = List.of("생성형 AI", "클라우드", "사이버 보안", "반도체", "데이터센터",
-            "개인정보 보호", "오픈소스", "자율주행", "핀테크", "빅데이터");
+    public static final List<String> DEFAULT_QUERIES = List.of("AI 규제", "AI 저작권", "딥페이크", "개인정보 유출", "플랫폼 규제",
+            "AI 일자리", "망 사용료", "데이터 주권", "사이버 보안 사고", "디지털 격차");
     static final int CANDIDATES = 3;
     private static final int FETCH = 50;
     private static final Duration RECENT = Duration.ofDays(7);

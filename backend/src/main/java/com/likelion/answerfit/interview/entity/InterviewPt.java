@@ -30,7 +30,7 @@ public class InterviewPt {
     public static final int MAX_MEMO_LENGTH = 5_000;
     /** 발표는 회차의 첫 문항으로 둔다. 녹화 업로드·글자 변환·영상 보관을 다른 답변과 같이 쓴다. */
     public static final String PRESENTATION_INTENT = "PT_PRESENTATION";
-    public static final String PRESENTATION_TEXT = "고른 기사의 기술이나 사건을 분석하고, 우리 서비스에 어떻게 적용하거나 대비할지 발표해 주세요.";
+    public static final String PRESENTATION_TEXT = "고른 기사의 이슈를 설명하고, 이에 대한 자신의 견해를 근거와 함께 발표해 주세요.";
 
     @Id
     @Column(name = "session_id")
