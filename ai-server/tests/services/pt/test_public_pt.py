@@ -84,7 +84,7 @@ def ask(llm: FakeLLMClient, **overrides: Any) -> httpx2.Response:
     return client(llm).post("/internal/v1/pt/question-sets", json=body, headers=HEADERS)
 
 
-def evaluate(llm: FakeLLMClient) -> httpx2.Response:
+def evaluate(llm: FakeLLMClient, *extra_turns: dict[str, Any]) -> httpx2.Response:
     body = {
         "requestId": REQUEST_ID,
         "companyType": "PUBLIC",
@@ -106,6 +106,7 @@ def evaluate(llm: FakeLLMClient) -> httpx2.Response:
                     "precheck": "VALID",
                     "probeId": "U1-C3",
                 },
+                *extra_turns,
             ],
         },
     }
@@ -200,3 +201,14 @@ def test_off_topic_presentation_scores_zero() -> None:
     assert body["scores"]["totalScore"] == 0.0
     assert body["scores"]["zeroReason"] == "OFF_TOPIC"
     assert body["criteria"] == []
+
+
+def test_answer_to_a_general_question_is_not_judged() -> None:
+    general = {"questionId": 12, "kind": "FOLLOW_UP", "text": "한계는요?", "answerText": "비용", "precheck": "VALID"}
+    llm = make_llm(presentation(), qa("full", "트랜잭션 로그를 읽어"))
+
+    response = evaluate(llm, general)
+
+    # 확인할 준거가 없는 답은 합칠 곳이 없어 발표와 준거 있는 답 두 번만 부른다.
+    assert response.status_code == 200
+    assert llm.calls == 2
