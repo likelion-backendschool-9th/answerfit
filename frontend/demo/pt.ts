@@ -3,8 +3,9 @@ import { MAX_MEMO_LENGTH, PRESENTATION_SECONDS } from "@/features/interview/pt";
 import type { PtArticle, PtState } from "@/features/interview/types";
 import { readStore, writeStore } from "./store";
 
-/** 실제 서버와 같은 문장이다(InterviewPt.PRESENTATION_TEXT) */
+/** 실제 서버와 같은 문장이다(InterviewPt.PRESENTATION_TEXT, PUBLIC_PRESENTATION_TEXT) */
 export const DEMO_PRESENTATION_TEXT = "고른 기사의 이슈를 설명하고, 이에 대한 자신의 견해를 근거와 함께 발표해 주세요.";
+export const DEMO_PUBLIC_PRESENTATION_TEXT = "고른 과제의 지시문과 배경자료를 바탕으로 발표해 주세요.";
 const PREPARATION_MS = 20 * 60_000;
 
 /** 시연용으로 지어낸 기사다. 원문 링크는 열리지 않는 예시 주소다 */
