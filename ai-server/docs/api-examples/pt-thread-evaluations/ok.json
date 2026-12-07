@@ -55,7 +55,7 @@
   "response": {
     "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
     "mainQuestionId": 501,
-    "rubricVersion": "private-v4-2026-12-01/private-pt-v4-2026-12-01",
+    "rubricVersion": "private-v4-2026-12-01/private-pt-v5-2026-12-07",
     "status": "DONE",
     "criteria": [
       {
@@ -248,7 +248,7 @@
       "promptId": "pt_thread_evaluation",
       "promptVersion": "v1",
       "promptHash": "0123456789abcdef",
-      "rubricVersion": "private-v4-2026-12-01/private-pt-v4-2026-12-01",
+      "rubricVersion": "private-v4-2026-12-01/private-pt-v5-2026-12-07",
       "inputTokens": 1200,
       "outputTokens": 300,
       "latencyMs": 1500
