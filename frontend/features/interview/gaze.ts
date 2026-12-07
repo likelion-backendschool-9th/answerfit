@@ -15,8 +15,13 @@ export const GAZE = {
   minSeconds: 3,
   /** 장면을 이만큼 연달아 읽지 못하면(초당 5회라 2초) 측정이 멈춘 것으로 본다 */
   maxMisses: 10,
-  /** 얼굴 점이 이 비율 이상 가이드 타원 안에 있으면 얼굴이 가이드 안에 들어온 것이다 */
-  minInGuide: 0.95,
+  /**
+   * 얼굴 점이 이 비율 이상 가이드 타원 안에 있으면 얼굴이 가이드 안에 들어온 것이다.
+   * 이마·턱 끝 점이 점선에 걸리기 쉬워 0.95로는 얼굴을 다 넣어도 실패하는 일이 잦았다.
+   */
+  minInGuide: 0.85,
+  /** 판정할 때만 가이드 타원 반지름을 이 배수로 넓혀 본다. 점선 가장자리에 조금 걸친 얼굴도 통과한다 */
+  guideMargin: 1.2,
 } as const;
 
 /** 한 번 확인한 결과. 얼굴을 찾지 못했으면 null */
@@ -81,6 +86,7 @@ export function faceInGuide(points: readonly { x: number; y: number }[], video: 
   const scale = Math.max(stage.width / video.width, stage.height / video.height);
   const [width, height] = [video.width * scale, video.height * scale];
   const [left, top] = [(stage.width - width) / 2, (stage.height - height) / 2];
-  const inside = points.filter(({ x, y }) => ((left + (1 - x) * width - guide.cx) / guide.rx) ** 2 + ((top + y * height - guide.cy) / guide.ry) ** 2 <= 1).length;
+  const [rx, ry] = [guide.rx * GAZE.guideMargin, guide.ry * GAZE.guideMargin];
+  const inside = points.filter(({ x, y }) => ((left + (1 - x) * width - guide.cx) / rx) ** 2 + ((top + y * height - guide.cy) / ry) ** 2 <= 1).length;
   return inside >= points.length * GAZE.minInGuide;
 }

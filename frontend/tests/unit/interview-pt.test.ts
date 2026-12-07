@@ -3,8 +3,10 @@ import {
   artifactNote,
   candidateNoun,
   clockOffset,
+  isShortPresentation,
   isTask,
   memoPlaceholder,
+  MIN_PRESENTATION_SECONDS,
   presentedSeconds,
   PRESENTATION_SECONDS,
   secondsLeft,
@@ -56,6 +58,14 @@ describe("발표 시작", () => {
   it("고른 기사를 찾는다", () => {
     expect(selectedArticle(state())).toBeNull();
     expect(selectedArticle(state({ selectedArticleId: "1" }))?.title).toBe("클라우드");
+  });
+});
+
+describe("짧은 발표 확인", () => {
+  it("30초가 안 돼 마치려 하면 한 번 묻는다", () => {
+    expect(isShortPresentation(2)).toBe(true);
+    expect(isShortPresentation(MIN_PRESENTATION_SECONDS - 1)).toBe(true);
+    expect(isShortPresentation(MIN_PRESENTATION_SECONDS)).toBe(false);
   });
 });
 

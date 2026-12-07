@@ -11,8 +11,10 @@ import {
   artifactNote,
   candidateNoun,
   clockOffset,
+  isShortPresentation,
   isTask,
   memoPlaceholder,
+  PRESENTATION_SECONDS,
   presentedSeconds,
   secondsLeft,
   selectedArticle,
@@ -45,6 +47,8 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
   const [step, setStep] = useState<Step>("live");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  // 30초 안에 발표를 마치려 하면 한 번 묻는다
+  const [confirming, setConfirming] = useState(false);
   // 메모는 발표를 마칠 때도 남아 있어야 해서 방이 들고 있는다. 메모 칸이 사라져도 저장 대기가 취소되지 않는다
   const [memo, setMemo] = useState(initial.memo ?? "");
   const [savedMemo, setSavedMemo] = useState(initial.memo ?? "");
@@ -109,6 +113,16 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
     }
   }
 
+  function requestFinish() {
+    if (isShortPresentation(presentedSeconds(state, 0, now))) setConfirming(true);
+    else void finish();
+  }
+
+  function confirmFinish() {
+    setConfirming(false);
+    void finish();
+  }
+
   // 마감은 서버 시각으로 1초마다 확인한다. 준비가 끝나면 발표를 시작하고, 발표가 끝나면 올린다
   const tick = useEffectEvent((serverNow: number) => {
     setNow(serverNow);
@@ -147,18 +161,44 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
           <Sending failed={step === "failed"} error={error} onRetry={() => void finish()} />
         ) : article ? (
           <>
+            {presenting && (
+              <div className={styles.cue} role="status">
+                <p className={styles.cueTitle}>
+                  <span className={cn(styles.dot, styles.red)} /> 지금 발표해 주세요
+                </p>
+                <p className={styles.cueText}>{presentation.text}</p>
+                <p className={styles.help}>카메라를 보고 말씀하시면 녹화돼요. 발표를 다 마친 뒤 &quot;발표 마치기&quot;를 눌러 주세요.</p>
+              </div>
+            )}
             <ArticleCard article={article} />
             <Memo memo={memo} saved={memo === savedMemo} problem={memoProblem} placeholder={memoPlaceholder(article.artifact)} onChange={setMemo} />
             {error && <p className={styles.error} role="alert">{error}</p>}
             <div className={styles.bottom}>
-              {presenting ? (
-                <Button variant="light" onClick={() => void finish()}>
+              {presenting && confirming ? (
+                <div className={styles.confirm} role="alertdialog" aria-labelledby="pt-confirm">
+                  <p id="pt-confirm" className={styles.confirmText}>
+                    발표한 지 {presentedSeconds(state, 0, now)}초밖에 안 됐어요. 지금 마치면 이 발표로 평가하고, 발표가 거의 없으면 0점이 될 수 있어요.
+                  </p>
+                  {/* 아래에 붙는 영역이라 마지막 버튼이 원래 "발표 마치기" 자리에 온다.
+                      계속하기를 마지막에 둬서 같은 자리를 한 번 더 눌러도 발표가 이어진다 */}
+                  <Button variant="dark" onClick={confirmFinish}>
+                    그래도 마치기
+                  </Button>
+                  <Button variant="light" autoFocus onClick={() => setConfirming(false)}>
+                    계속 발표하기
+                  </Button>
+                </div>
+              ) : presenting ? (
+                <Button key="finish" variant="light" onClick={requestFinish}>
                   발표 마치기 <Icon name="arrow" size={20} />
                 </Button>
               ) : (
-                <Button variant="light" disabled={pending} onClick={start}>
-                  발표 시작 <Icon name="arrow" size={20} />
-                </Button>
+                <>
+                  <Button key="start" variant="light" disabled={pending} onClick={start}>
+                    발표 시작 <Icon name="arrow" size={20} />
+                  </Button>
+                  <p className={styles.help}>누르면 최대 {PRESENTATION_SECONDS / 60}분 동안 말로 발표하고, 이어서 질의응답을 해요.</p>
+                </>
               )}
             </div>
           </>

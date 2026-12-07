@@ -18,6 +18,10 @@ export function secondsLeft(endsAt: string | null, offset: number, now: number) 
 export const presentedSeconds = (state: Pick<PtState, "presentationEndsAt">, offset: number, now: number) =>
   PRESENTATION_SECONDS - secondsLeft(state.presentationEndsAt, offset, now);
 
+/** 이보다 짧게 마치려 하면 한 번 묻는다. "발표 시작"과 "발표 마치기"가 같은 자리라 시작하자마자 잘못 누르기 쉽다 */
+export const MIN_PRESENTATION_SECONDS = 30;
+export const isShortPresentation = (seconds: number) => seconds < MIN_PRESENTATION_SECONDS;
+
 /** 준비 시간이 끝났고 기사를 골랐으면 발표를 시작한다. 고르지 않았으면 고를 때 서버가 시작한다 */
 export const shouldStartPresentation = (state: PtState, left: number) =>
   state.phase === "preparing" && left === 0 && state.selectedArticleId !== null;
