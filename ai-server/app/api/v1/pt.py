@@ -18,7 +18,9 @@ def install(app: FastAPI, deps: Deps) -> None:
     app.state.pt_question_generator = PtQuestionGenerator(deps.llm_runner, deps.rubrics)
     app.state.pt_thread_evaluator = PtThreadEvaluator(deps.llm_runner, deps.rubrics, timeout_s)
     app.state.public_pt_question_generator = PublicPtQuestionGenerator(deps.llm_runner, deps.rubrics)
-    app.state.public_pt_thread_evaluator = PublicPtThreadEvaluator(deps.llm_runner, deps.rubrics, timeout_s)
+    app.state.public_pt_thread_evaluator = PublicPtThreadEvaluator(
+        deps.llm_runner, deps.rubrics, deps.settings.public_pt_thread_evaluation_timeout_s
+    )
 
 
 @router.post("/tasks")

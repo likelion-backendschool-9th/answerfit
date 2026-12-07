@@ -190,7 +190,10 @@ class PublicPtThreadEvaluator:
         if main.precheck is PrecheckResult.STT_NOISE:
             return _respond(request, bundle, data, task, feedback=unscored("발표 음성을 알아듣지 못해"))
 
-        answers = [turn for turn in thread.turns if turn.kind is QuestionKind.FOLLOW_UP]
+        # 확인할 준거가 없는 일반 질문의 답은 준거 판정에 합칠 곳이 없어 부르지 않는다.
+        # 호출이 적을수록 시간 안에 끝난다.
+        criteria = {criterion for unit in units(task) for criterion in unit.criterion_ids}
+        answers = [turn for turn in thread.turns if turn.kind is QuestionKind.FOLLOW_UP and turn.probe_id in criteria]
         answers = [turn for turn in answers if turn.precheck is not PrecheckResult.STT_NOISE]
         runs = await asyncio.gather(
             _judge_presentation(self._runner, bundle, data, task, request, main.answer_text),

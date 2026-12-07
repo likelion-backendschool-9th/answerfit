@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     question_answer_timeout_s: float = Field(default=28, gt=0)
     # 피드백 재생성과 대기를 포함한 스레드 최종 판정 전체 시간
     thread_evaluation_timeout_s: float = Field(default=90, gt=0)
+    # 공기업 PT 최종 판정은 발표와 질의응답 답변을 하나씩 판정한다. 질문 8개면 9번을
+    # 배경 동시 호출 수(동시 호출의 절반)로 나눠 부르므로 90초로는 모자라다.
+    # Spring 읽기 제한(250초)과 평가 작업 점유(300초)보다 짧게 둔다.
+    public_pt_thread_evaluation_timeout_s: float = Field(default=240, gt=0)
     # 메인 질문 하나에 낼 꼬리질문과 STT 재요청 수 (10_experience 4-3)
     max_probes_per_main: int = Field(default=2, ge=0)
     max_stt_retries: int = Field(default=1, ge=0)

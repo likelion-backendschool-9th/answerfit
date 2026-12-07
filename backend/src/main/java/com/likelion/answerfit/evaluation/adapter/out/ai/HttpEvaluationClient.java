@@ -25,6 +25,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class HttpEvaluationClient implements EvaluationClient {
 
     private final RestClient client;
+    private final RestClient publicPt;
     private final String base;
     private final JsonMapper json;
 
@@ -36,12 +37,18 @@ public final class HttpEvaluationClient implements EvaluationClient {
         }
         this.base = base.toString().replaceAll("/+$", "");
         this.json = json;
+        // AI 서버는 스레드 판정을 90초 안에 끝낸다.
+        this.client = client(token, Duration.ofSeconds(100));
+        // 공기업 PT는 발표와 질의응답 답변을 하나씩 판정해 240초까지 쓴다. 평가 작업 점유(300초)보다 짧다.
+        this.publicPt = client(token, Duration.ofSeconds(250));
+    }
+
+    private static RestClient client(String token, Duration readTimeout) {
         var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
         var factory = new JdkClientHttpRequestFactory(transport);
-        // AI 서버는 스레드 판정을 90초 안에 끝낸다.
-        factory.setReadTimeout(Duration.ofSeconds(100));
-        this.client = RestClient.builder().requestFactory(factory)
+        factory.setReadTimeout(readTimeout);
+        return RestClient.builder().requestFactory(factory)
                 .defaultHeaders(headers -> { if (!token.isBlank()) headers.set("X-Internal-Token", token); }).build();
     }
 
@@ -89,7 +96,8 @@ public final class HttpEvaluationClient implements EvaluationClient {
                     ? new String[] {"followUpType", "judgment", "similarity"} : new String[] {"probeId"};
             for (String key : keys) item.set(key, turn.meta().get(key));
         }
-        return post(path, body);
+        boolean publicPtTask = input.type() == InterviewType.PT && input.pt().taskId() != null;
+        return post(publicPtTask ? publicPt : client, path, body);
     }
 
     @Override
@@ -167,6 +175,10 @@ public final class HttpEvaluationClient implements EvaluationClient {
     }
 
     private JsonNode post(String path, ObjectNode body) throws EvaluationFailure {
+        return post(client, path, body);
+    }
+
+    private JsonNode post(RestClient client, String path, ObjectNode body) throws EvaluationFailure {
         try {
             String response = client.post().uri(URI.create(base + "/internal/v1" + path))
                     .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body))
