@@ -34,7 +34,7 @@ const ROOMS: { type: RecordType; title: string; description: string; tags: strin
     type: "pt",
     title: "PT 면접",
     description: "AI·IT 이슈 기사 3개 중 하나를 골라 20분 준비, 6분 견해 발표, 질의응답까지 실전 그대로.",
-    tags: ["준비 20분", "발표 5분"],
+    tags: ["준비 20분", "발표 6분"],
     art: <PresentationArt />,
   },
 ];
