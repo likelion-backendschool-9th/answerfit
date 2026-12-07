@@ -260,7 +260,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             }
             // 발표만 먼저 두고, 질의응답 질문은 발표를 마친 뒤 만든다.
             case PT -> questions.add(InterviewQuestion.createGenerated(session, InterviewType.PT, seq,
-                    InterviewPt.PRESENTATION_TEXT, InterviewPt.PRESENTATION_INTENT, null, null));
+                    InterviewPt.presentationText(session.getCompanyType()), InterviewPt.PRESENTATION_INTENT, null, null));
         }
         return questions;
     }

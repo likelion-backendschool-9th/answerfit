@@ -31,6 +31,12 @@ public class InterviewPt {
     /** 발표는 회차의 첫 문항으로 둔다. 녹화 업로드·글자 변환·영상 보관을 다른 답변과 같이 쓴다. */
     public static final String PRESENTATION_INTENT = "PT_PRESENTATION";
     public static final String PRESENTATION_TEXT = "고른 기사의 기술이나 사건을 분석하고, 우리 서비스에 어떻게 적용하거나 대비할지 발표해 주세요.";
+    /** 공기업은 기사가 아니라 NCS 발표과제를 고른다 */
+    public static final String PUBLIC_PRESENTATION_TEXT = "고른 과제의 지시문과 배경자료를 바탕으로 발표해 주세요.";
+
+    public static String presentationText(CompanyType companyType) {
+        return companyType == CompanyType.PUBLIC ? PUBLIC_PRESENTATION_TEXT : PRESENTATION_TEXT;
+    }
 
     @Id
     @Column(name = "session_id")

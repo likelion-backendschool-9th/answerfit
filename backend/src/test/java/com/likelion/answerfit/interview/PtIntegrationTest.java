@@ -46,6 +46,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuest
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestions;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtTask;
 import com.likelion.answerfit.interview.entity.CompanyType;
+import com.likelion.answerfit.interview.entity.InterviewPt;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch.NewsItem;
 import com.likelion.answerfit.user.application.port.in.SocialMemberUseCase;
@@ -216,6 +217,7 @@ class PtIntegrationTest {
         verify(news, never()).search(anyString(), anyInt());
 
         long presentation = questions(id).get(0);
+        assertThat(questionText(presentation)).isEqualTo(InterviewPt.PUBLIC_PRESENTATION_TEXT);
         call(post(base(id) + "/article").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"articleId\":\"" + picked.path("id").asString() + "\"}"), member).andExpect(status().isOk());
         call(put(base(id) + "/memo").contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"int pop()\"}"), member);
@@ -288,6 +290,7 @@ class PtIntegrationTest {
     void 질문_생성이_실패하면_502이고_같은_답을_다시_보내면_다시_만든다() throws Exception {
         String id = create();
         long presentation = questions(id).get(0);
+        assertThat(questionText(presentation)).isEqualTo(InterviewPt.PRESENTATION_TEXT);
         String article = state(id).path("articles").get(0).path("id").asString();
         call(post(base(id) + "/article").contentType(MediaType.APPLICATION_JSON).content("{\"articleId\":\"" + article + "\"}"), member);
         call(post(base(id) + "/presentation"), member);
@@ -318,6 +321,10 @@ class PtIntegrationTest {
     private ResultActions answer(String id, long question, String body) throws Exception {
         return call(post("/api/v1/interviews/" + id + "/questions/" + question + "/answer")
                 .contentType(MediaType.APPLICATION_JSON).content(body), member);
+    }
+
+    private String questionText(long questionId) {
+        return jdbc.queryForObject("select question_text from interview_questions where id = ?", String.class, questionId);
     }
 
     private List<Long> questions(String id) throws Exception {
