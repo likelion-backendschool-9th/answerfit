@@ -77,6 +77,9 @@ describe("공기업 NCS 발표과제", () => {
     expect(artifactNote("none")).toBeNull();
     expect(artifactNote(undefined)).toBeNull();
     expect(memoPlaceholder("diagram")).toContain("→");
-    expect(memoPlaceholder(null)).toBe(memoPlaceholder("none"));
+    // 견해 발표 안내는 사기업 기사(artifact 없음)에만 보이고, 산출물 없는 공기업 과제에는 보이지 않는다
+    expect(memoPlaceholder(null)).toContain("내 입장");
+    expect(memoPlaceholder(undefined)).toBe(memoPlaceholder(null));
+    expect(memoPlaceholder("none")).not.toContain("입장");
   });
 });
