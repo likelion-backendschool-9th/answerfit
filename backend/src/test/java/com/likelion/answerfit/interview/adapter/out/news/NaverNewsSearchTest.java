@@ -22,7 +22,7 @@ import com.likelion.answerfit.interview.application.port.out.NewsSearch.NewsItem
 class NaverNewsSearchTest {
 
     private static final String REQUEST =
-            "https://openapi.naver.com/v1/search/news.json?query=%ED%81%B4%EB%9D%BC%EC%9A%B0%EB%93%9C&display=50&sort=date";
+            "https://naverapihub.apigw.ntruss.com/search/v1/news?query=%ED%81%B4%EB%9D%BC%EC%9A%B0%EB%93%9C&display=50&sort=date";
 
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -30,8 +30,8 @@ class NaverNewsSearchTest {
 
     @Test
     void 키를_헤더로_보내고_태그와_엔티티를_벗긴_기사를_돌려준다() throws Exception {
-        server.expect(requestTo(REQUEST)).andExpect(header("X-Naver-Client-Id", "id"))
-                .andExpect(header("X-Naver-Client-Secret", "secret"))
+        server.expect(requestTo(REQUEST)).andExpect(header("X-NCP-APIGW-API-KEY-ID", "id"))
+                .andExpect(header("X-NCP-APIGW-API-KEY", "secret"))
                 .andRespond(withSuccess("""
                         {"items":[
                           {"title":"<b>클라우드</b> 비용 &quot;절감&quot;","originallink":"https://www.zdnet.co.kr/view/1",
