@@ -48,5 +48,7 @@ const MEMO_PLACEHOLDER: Record<PtArtifact, string> = {
   code: "구현할 코드와 설명할 순서를 적어 보세요. 발표 중에도 볼 수 있어요.",
   diagram: "예: 클라이언트 → (TCP) → 서버 → 카메라. 구성 요소와 통신 방식을 적어 보세요.",
 };
+/** 사기업 기사는 산출물이 없어(artifact 없음) 견해 발표 순서로 안내한다 */
+const ARTICLE_MEMO_PLACEHOLDER = "쟁점, 내 입장, 근거, 반대 관점, 시사점을 정리해 보세요. 발표 중에도 볼 수 있어요.";
 
-export const memoPlaceholder = (artifact: PtArtifact | null | undefined) => MEMO_PLACEHOLDER[artifact ?? "none"];
+export const memoPlaceholder = (artifact: PtArtifact | null | undefined) => (artifact ? MEMO_PLACEHOLDER[artifact] : ARTICLE_MEMO_PLACEHOLDER);

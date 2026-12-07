@@ -53,4 +53,4 @@ class PtThreadEvaluator(ThreadEvaluator[PtThreadRequest]):
 
     def evasive_goal(self, thread: Thread, units: Sequence[Unit]) -> str:
         """메인 질문 의도는 코드 값이라 쓰지 않는다."""
-        return "기사 분석과 적용 제안"
+        return "AI·IT 이슈에 대한 견해 발표"
