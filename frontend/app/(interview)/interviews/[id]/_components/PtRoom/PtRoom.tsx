@@ -179,12 +179,13 @@ export function PtRoom({ interview, initial }: { interview: Interview; initial: 
                   <p id="pt-confirm" className={styles.confirmText}>
                     발표한 지 {presentedSeconds(state, 0, now)}초밖에 안 됐어요. 지금 마치면 이 발표로 평가하고, 발표가 거의 없으면 0점이 될 수 있어요.
                   </p>
-                  {/* 계속하기를 원래 버튼 자리에 둬서 한 번 더 잘못 눌러도 발표가 이어진다 */}
-                  <Button variant="light" autoFocus onClick={() => setConfirming(false)}>
-                    계속 발표하기
-                  </Button>
+                  {/* 아래에 붙는 영역이라 마지막 버튼이 원래 "발표 마치기" 자리에 온다.
+                      계속하기를 마지막에 둬서 같은 자리를 한 번 더 눌러도 발표가 이어진다 */}
                   <Button variant="dark" onClick={confirmFinish}>
                     그래도 마치기
+                  </Button>
+                  <Button variant="light" autoFocus onClick={() => setConfirming(false)}>
+                    계속 발표하기
                   </Button>
                 </div>
               ) : presenting ? (
