@@ -159,3 +159,17 @@ def test_thread_uses_presentation_delivery_and_memo_evidence_without_hypothetica
     assert body["llm"]["promptId"] == "pt_thread_evaluation"
     system, _ = llm.prompts[0]
     assert "<memo>" in system and "발표 전달력" in system
+
+
+def test_opinion_presentation_is_judged_on_reasoning_not_on_the_side_taken() -> None:
+    _, llm = evaluate({})
+    system, _ = llm.prompts[0]
+    # 견해 발표라 어느 입장을 골랐는지로 점수를 달리하지 않는다는 규칙이 판정 프롬프트에 들어간다.
+    assert "자신의 견해를 근거와 함께 발표" in system
+    assert "어느 입장(찬성·반대·조건부)을 택했는지로 점수를 달리하지 않는다" in system
+
+    questions = make_llm({"questions": [question("반대 의견은요?")]})
+    ask(questions, count=1)
+    system, _ = questions.prompts[0]
+    assert "특정 입장을 정답처럼 유도하는 질문" in system
+    assert "반대 관점(U2-C3)이나 한계(U3-C3)를 묻는 질문을 하나 이상" in system
