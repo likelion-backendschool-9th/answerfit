@@ -82,6 +82,11 @@ describe("가이드 안 얼굴 판정", () => {
     expect(faceInGuide(face(0.5, 0.5, 80), video, video, guide)).toBe(true);
   });
 
+  it("얼굴 가장자리가 점선에 조금 걸쳐도 통과한다", () => {
+    // 반지름 110 원은 가로 반지름 100 타원의 좌우를 조금 넘는다
+    expect(faceInGuide(face(0.5, 0.5, 110), video, video, guide)).toBe(true);
+  });
+
   it("얼굴이 타원보다 크거나 밖에 있으면 통과하지 않는다", () => {
     expect(faceInGuide(face(0.5, 0.5, 160), video, video, guide)).toBe(false);
     expect(faceInGuide(face(0.2, 0.5, 80), video, video, guide)).toBe(false);
