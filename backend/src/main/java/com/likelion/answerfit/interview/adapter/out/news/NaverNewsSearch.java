@@ -21,11 +21,14 @@ import com.likelion.answerfit.interview.application.port.out.NewsSearch;
 
 import lombok.extern.slf4j.Slf4j;
 
-/** https://developers.naver.com/docs/serviceapi/search/news/news.md */
+/**
+ * 네이버 뉴스 검색(NAVER API HUB). https://api.ncloud-docs.com/docs/naver-api-hub-search-news
+ * 네이버 개발자센터의 검색 API는 NAVER API HUB로 옮겨져 새 키는 Hub에서만 받는다. 개발자센터 키는 Hub에 쓸 수 없다.
+ */
 @Slf4j
 public final class NaverNewsSearch implements NewsSearch {
 
-    static final String URL = "https://openapi.naver.com/v1/search/news.json";
+    static final String URL = "https://naverapihub.apigw.ntruss.com/search/v1/news";
 
     private final RestClient client;
     private final boolean configured;
@@ -37,8 +40,8 @@ public final class NaverNewsSearch implements NewsSearch {
     NaverNewsSearch(RestClient.Builder builder, String clientId, String clientSecret) {
         this.configured = !clientId.isBlank() && !clientSecret.isBlank();
         this.client = builder.defaultHeaders(headers -> {
-            headers.set("X-Naver-Client-Id", clientId);
-            headers.set("X-Naver-Client-Secret", clientSecret);
+            headers.set("X-NCP-APIGW-API-KEY-ID", clientId);
+            headers.set("X-NCP-APIGW-API-KEY", clientSecret);
         }).build();
     }
 
