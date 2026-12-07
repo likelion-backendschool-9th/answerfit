@@ -1,7 +1,7 @@
 """공기업 PT(발표) 면접 프롬프트. 원본은 기준 소유자의 pt_prompts.py v4, 데이터는 pt_tasks.json이다.
 
 흐름: 발표 판정(PT_PRESENTATION_EVALUATOR) → 후속 질문 생성(PT_QUESTION_GENERATOR) → 답변마다 판정(PT_QA_EVALUATOR).
-프롬프트 문장은 원본 그대로다. 사전·사후 검사와 점수 계산은 트랙을 붙일 때 옮긴다(common.py 참고).
+프롬프트 문장은 원본 그대로다. 근거 대조·점수 계산·준거 합치기는 app/services/pt/public.py가 한다.
 """
 
 from __future__ import annotations

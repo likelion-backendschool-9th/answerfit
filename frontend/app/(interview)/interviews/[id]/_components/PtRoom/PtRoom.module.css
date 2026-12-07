@@ -147,6 +147,38 @@
   margin-top: var(--space-4);
 }
 
+/* 공기업 과제의 배경자료는 길어서 펼쳐 본다. 원문은 줄바꿈을 그대로 둔다 */
+.background {
+  margin-top: var(--space-3);
+  color: var(--color-dark-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+}
+
+.background summary {
+  color: var(--color-dark-accent);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.background p {
+  margin-top: var(--space-2);
+  white-space: pre-line;
+}
+
+/* 코드·도식처럼 메모에 꼭 적어야 하는 것 */
+.note {
+  margin-top: var(--space-3);
+  color: var(--color-dark-accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.article:has(.background) .actions,
+.article:has(.note) .actions {
+  justify-content: flex-end;
+}
+
 .link {
   display: inline-flex;
   align-items: center;

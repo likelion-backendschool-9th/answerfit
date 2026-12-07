@@ -61,11 +61,13 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final Map<SpeechVoice, String> voices;
     private final Clock clock;
     private final PtArticlePicker articles;
+    private final PtTaskPicker tasks;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
             UsageUseCase usages, BlobStoragePort files, Map<SpeechVoice, String> voices, Clock clock,
-            PtArticlePicker articles) {
+            PtArticlePicker articles, PtTaskPicker tasks) {
         this.articles = articles;
+        this.tasks = tasks;
         this.store = store;
         this.ai = ai;
         this.members = members;
@@ -95,7 +97,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
                             client.planPersonalityQuestions(store.personalitySource(memberId, part)), List.of());
                     case EXPERIENCE -> new SectionPlan(section, List.of(),
                             client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), part)));
-                    case PT -> new SectionPlan(section, List.of(), List.of(), new PtStart(ptArticles(), clock.instant()));
+                    case PT -> new SectionPlan(section, List.of(), List.of(), ptStart(setup.company(), client));
                 });
             }
             return store.create(memberId, setup, plans);
@@ -104,10 +106,20 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         }
     }
 
-    /** 네이버 뉴스 키가 없거나 후보를 찾지 못하면 회차를 만들지 않는다. */
-    private List<NewsSearch.NewsItem> ptArticles() {
+    /**
+     * 사기업은 뉴스 기사, 공기업은 NCS 발표과제가 후보다.
+     * 네이버 뉴스 키가 없거나 AI 서버에서 과제를 받지 못해 후보가 모자라면 회차를 만들지 않는다.
+     */
+    private PtStart ptStart(CompanyType company, InterviewAi client) {
+        if (company == CompanyType.PUBLIC) {
+            try {
+                return PtStart.ofTasks(tasks.pick(client), clock.instant());
+            } catch (PtTaskPicker.Unavailable unavailable) {
+                throw new CustomException(ErrorCode.PT_TASKS_UNAVAILABLE);
+            }
+        }
         try {
-            return articles.pick();
+            return PtStart.ofArticles(articles.pick(), clock.instant());
         } catch (NewsSearch.Unavailable unavailable) {
             throw new CustomException(ErrorCode.PT_ARTICLES_UNAVAILABLE);
         }
@@ -131,11 +143,10 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
         if (sections.size() > MAX_SECTIONS) throw invalid("면접 유형은 " + MAX_SECTIONS + "개까지 묶을 수 있어요.");
         if (sections.size() > 1 && setup.mode() != RunMode.REAL) throw invalid("유형 묶기는 실전 모드에서만 할 수 있어요.");
         if (sections.stream().map(Section::type).distinct().count() != sections.size()) throw invalid("같은 유형은 한 번만 고를 수 있어요.");
-        // 공기업은 경험면접만 공기업 기준으로 평가하고, CS·인성은 사기업 기준을 쓴다(AI 서버가 정한다).
-        if (sections.stream().anyMatch(section -> section.type() == InterviewType.PT)
-                && (sections.size() > 1 || setup.company() != CompanyType.PRIVATE)) {
-            // PT 평가 기준(pt.json)은 사기업 기사 과제뿐이고, 준비·발표 시간이 있어 다른 유형과 묶지 않는다.
-            throw invalid("PT 면접은 사기업으로 따로 볼 수 있어요.");
+        // 공기업은 경험면접·PT만 공기업 기준으로 평가하고, CS·인성은 사기업 기준을 쓴다(AI 서버가 정한다).
+        if (sections.stream().anyMatch(section -> section.type() == InterviewType.PT) && sections.size() > 1) {
+            // 준비·발표 시간이 있어 다른 유형과 묶지 않는다.
+            throw invalid("PT 면접은 다른 유형과 묶지 않고 따로 볼 수 있어요.");
         }
         if (sections.stream().anyMatch(section -> section.count() < 3 || section.count() > 8)) {
             throw invalid("질문 수는 유형마다 3~8개로 골라 주세요.");

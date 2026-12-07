@@ -57,8 +57,23 @@ export type AnswerResult = { ok: true; followUp: Question | null } | { ok: false
 
 /** PT 단계. 질의응답이 끝난 뒤는 면접 상태(분석 중·완료)로 본다 */
 export type PtPhase = "preparing" | "presenting" | "qna";
-/** 원문은 언론사 링크로만 연다. publishedAt은 ISO 시각 */
-export type PtArticle = { id: string; title: string; summary: string; press: string; url: string; publishedAt: string };
+/** 메모에 꼭 적어야 하는 산출물. none이면 없다 */
+export type PtArtifact = "none" | "code" | "diagram";
+/**
+ * 과제 후보. 사기업은 기사로, 원문은 언론사 링크(url)로만 연다. publishedAt은 ISO 시각이다.
+ * 공기업은 NCS 발표과제로, taskId가 있고 summary는 지시문, press는 직무, background는 배경자료다. url·publishedAt은 없다.
+ */
+export type PtArticle = {
+  id: string;
+  title: string;
+  summary: string;
+  press: string;
+  url: string | null;
+  publishedAt: string | null;
+  taskId?: string | null;
+  background?: string | null;
+  artifact?: PtArtifact | null;
+};
 /** 시각은 모두 서버 기준 ISO 시각이다. 화면은 serverTime과의 차이로 남은 시간을 그린다 */
 export type PtState = {
   phase: PtPhase;

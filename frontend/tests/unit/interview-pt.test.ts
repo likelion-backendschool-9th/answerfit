@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { clockOffset, presentedSeconds, PRESENTATION_SECONDS, secondsLeft, selectedArticle, shouldStartPresentation } from "@/features/interview/pt";
+import {
+  artifactNote,
+  candidateNoun,
+  clockOffset,
+  isTask,
+  memoPlaceholder,
+  presentedSeconds,
+  PRESENTATION_SECONDS,
+  secondsLeft,
+  selectedArticle,
+  shouldStartPresentation,
+} from "@/features/interview/pt";
 import type { PtState } from "@/features/interview/types";
 
 const at = (iso: string) => Date.parse(iso);
@@ -45,5 +56,27 @@ describe("발표 시작", () => {
   it("고른 기사를 찾는다", () => {
     expect(selectedArticle(state())).toBeNull();
     expect(selectedArticle(state({ selectedArticleId: "1" }))?.title).toBe("클라우드");
+  });
+});
+
+describe("공기업 NCS 발표과제", () => {
+  const article = { taskId: null };
+  const task = { taskId: "PT-ITD-04" };
+
+  it("과제 ID가 있으면 과제이고, 후보 중 하나라도 과제면 화면에서 과제라고 부른다", () => {
+    expect(isTask(task)).toBe(true);
+    expect(isTask(article)).toBe(false);
+    expect(isTask({})).toBe(false);
+    expect(candidateNoun([task, task, task])).toBe("과제");
+    expect(candidateNoun([article, article])).toBe("기사");
+  });
+
+  it("코드·도식 과제만 메모 안내를 보이고 메모 예시 문구를 바꾼다", () => {
+    expect(artifactNote("code")).toContain("코드");
+    expect(artifactNote("diagram")).toContain("도식");
+    expect(artifactNote("none")).toBeNull();
+    expect(artifactNote(undefined)).toBeNull();
+    expect(memoPlaceholder("diagram")).toContain("→");
+    expect(memoPlaceholder(null)).toBe(memoPlaceholder("none"));
   });
 });

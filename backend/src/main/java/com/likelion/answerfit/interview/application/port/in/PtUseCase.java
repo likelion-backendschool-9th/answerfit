@@ -20,5 +20,7 @@ public interface PtUseCase {
     record PtView(PtPhase phase, List<Article> articles, Long selectedArticleId, String memo, Instant prepEndsAt,
                   Instant presentationEndsAt, Instant serverTime) {}
 
-    record Article(long id, String title, String summary, String press, String url, Instant publishedAt) {}
+    /** 사기업 기사는 taskId·background·artifact가 null이고, 공기업 과제는 url·publishedAt이 null이다. */
+    record Article(long id, String title, String summary, String press, String url, Instant publishedAt, String taskId,
+                   String background, String artifact) {}
 }

@@ -759,6 +759,10 @@ def pt_thread(responses: Responses) -> Case:
     )
 
 
+def pt_tasks(_: Responses) -> Case:
+    return Case("pt-tasks/ok", "pt/tasks", {"requestId": REQUEST_ID})
+
+
 def _section(name: str, interview_type: str, version: str, threads: list[tuple[int, dict[str, Any]]]) -> Case:
     request = private(
         interviewType=interview_type,
@@ -841,6 +845,7 @@ CASES = (
     personality_thread,
     pt_question_set,
     pt_thread,
+    pt_tasks,
     section_experience,
     section_cs,
     error_track,

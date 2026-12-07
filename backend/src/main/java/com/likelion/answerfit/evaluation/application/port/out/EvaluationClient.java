@@ -35,7 +35,8 @@ public interface EvaluationClient {
                        List<RegisteredExperience> experiences, PtContext pt) {}
 
     /** 고른 기사와 준비 메모. 메모가 없으면 빈 문자열이다. */
-    record PtContext(String title, String summary, String press, String memo) {}
+    /** 공기업은 taskId(NCS 발표과제)가 있고, 사기업은 null이다. presentationSeconds는 발표에 실제로 쓴 시간이다. */
+    record PtContext(String title, String summary, String press, String memo, String taskId, int presentationSeconds) {}
 
     /** threads는 저장한 스레드 판정 응답들이다. */
     record SectionInput(String requestId, InterviewType type, CompanyType companyType, String rubricVersion,

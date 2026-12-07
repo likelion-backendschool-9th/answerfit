@@ -118,7 +118,8 @@ public class PtPersistence implements PtStore {
     private PtView view(InterviewPt pt, Instant now) {
         var articles = em.createQuery("select a from InterviewPtArticle a where a.sessionId = :id order by a.seq",
                 InterviewPtArticle.class).setParameter("id", pt.getSessionId()).getResultList().stream()
-                .map(a -> new Article(a.getId(), a.getTitle(), a.getSummary(), a.getPress(), a.getUrl(), a.getPublishedAt()))
+                .map(a -> new Article(a.getId(), a.getTitle(), a.getSummary(), a.getPress(), a.getUrl(), a.getPublishedAt(),
+                        a.getTaskId(), a.getBackground(), a.getArtifact()))
                 .toList();
         return new PtView(pt.getPhase(), articles, pt.getSelectedArticleId(), pt.getMemo(), pt.getPrepEndsAt(),
                 pt.getPresentationEndsAt(), now);

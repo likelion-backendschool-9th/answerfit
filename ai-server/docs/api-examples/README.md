@@ -37,6 +37,7 @@ Spring에서 AI 서버를 부를 때 쓰는 요청·응답 예시다. JSON 파�
 | `/personality/thread-evaluations` | [가정형 답변](personality-thread-evaluations/situational.json) | 95초 |
 | `/pt/question-sets` | [정상](pt-question-sets/ok.json) | 65초 |
 | `/pt/thread-evaluations` | [정상](pt-thread-evaluations/ok.json) | 95초 |
+| `/pt/tasks` | [공기업 과제 목록](pt-tasks/ok.json) | 5초 |
 | `/question-answers` | [정상](question-answers/ok.json) | 30초 |
 | `/section-scores` | [경험](section-scores/experience.json), [CS](section-scores/cs.json) | 5초 |
 

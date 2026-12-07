@@ -39,7 +39,7 @@ class HttpEvaluationClientPtTest {
         var turns = List.of(new Turn(1, true, "발표해 주세요.", "발표", null, meta),
                 new Turn(2, false, "왜요?", "비용 때문입니다", null, JSON.createObjectNode()));
         var input = new ThreadInput("r1", InterviewType.PT, CompanyType.PRIVATE, 1, "PT_PRESENTATION", turns, null,
-                false, List.of(), List.of(), new PtContext("클라우드 비용", "요약", "IT뉴스", "메모"));
+                false, List.of(), List.of(), new PtContext("클라우드 비용", "요약", "IT뉴스", "메모", null, 300));
 
         client.evaluateThread(input);
 
@@ -49,6 +49,25 @@ class HttpEvaluationClientPtTest {
         assertThat(body.at("/thread/rubricMeta/targetCriteriaIds/0").asString()).isEqualTo("U1-C1");
         assertThat(body.at("/thread/turns/1/kind").asString()).isEqualTo("FOLLOW_UP");
         assertThat(body.at("/thread/turns/1/precheck").asString()).isEqualTo("VALID");
+    }
+
+    @Test
+    void 공기업_PT는_과제_ID와_발표_시간을_보내고_질의응답이_확인할_준거를_probeId로_보낸다() throws Exception {
+        var client = new HttpEvaluationClient(URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "token", JSON);
+        JsonNode meta = JSON.readTree("{\"rubricMeta\":{\"targetUnitIds\":[\"U1\"],\"targetCriteriaIds\":[\"U1-C1\"]}}");
+        JsonNode probe = JSON.readTree("{\"rubricMeta\":{\"targetUnitIds\":[\"U1\"]},\"probeId\":\"U1-C1\"}");
+        var turns = List.of(new Turn(1, true, "발표해 주세요.", "발표", null, meta),
+                new Turn(2, false, "지연은요?", "로그를 읽습니다", null, probe));
+        var input = new ThreadInput("r2", InterviewType.PT, CompanyType.PUBLIC, 1, "PT_PRESENTATION", turns, null,
+                false, List.of(), List.of(), new PtContext("CDC 검토", "지시문", "정보기술운영", "메모", "PT-ITO-03", 280));
+
+        client.evaluateThread(input);
+
+        JsonNode body = JSON.readTree(sent.get());
+        assertThat(body.path("companyType").asString()).isEqualTo("PUBLIC");
+        assertThat(body.path("taskId").asString()).isEqualTo("PT-ITO-03");
+        assertThat(body.path("presentationSeconds").asInt()).isEqualTo(280);
+        assertThat(body.at("/thread/turns/1/probeId").asString()).isEqualTo("U1-C1");
     }
 
     private HttpServer start() {

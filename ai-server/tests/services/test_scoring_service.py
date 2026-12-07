@@ -104,8 +104,15 @@ def test_other_rubric_version_is_rejected() -> None:
     assert (response.status_code, response.json()["code"]) == (400, "INVALID_INPUT")
 
 
-def test_unregistered_track_is_422() -> None:
-    assert post([ANSWERED], companyType="PUBLIC", interviewType="PT").json()["code"] == "TRACK_NOT_SUPPORTED"
+def test_public_pt_section_counts_only_the_units_its_task_has() -> None:
+    """공기업 PT 과제는 능력단위가 하나뿐일 수 있다. 없는 U2는 측정되지 않은 단위로 빠진다."""
+    version = load_bundles()[InterviewType.PT, CompanyType.PUBLIC].version
+    one_unit = thread(301, {"U1": 90.0}, 100.0, 92.0)
+    response = post([one_unit], companyType="PUBLIC", interviewType="PT", rubricVersion=version)
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["sectionTotal"], body["sectionJob"], body["sectionBasic"]) == (92.0, 90.0, 100.0)
+    assert body["coverage"] == {"measuredUnits": ["U1"], "unmeasuredUnits": ["U2"]}
 
 
 def test_needs_internal_token() -> None:

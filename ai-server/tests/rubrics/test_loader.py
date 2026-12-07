@@ -43,6 +43,7 @@ def data_dir(tmp_path: Path) -> Path:
 def test_loads_private_rubrics() -> None:
     public = {(InterviewType.EXPERIENCE, CompanyType.PUBLIC), (InterviewType.CS, CompanyType.PUBLIC)}
     public.add((InterviewType.PERSONALITY, CompanyType.PUBLIC))
+    public.add((InterviewType.PT, CompanyType.PUBLIC))
     private = {(interview_type, CompanyType.PRIVATE) for interview_type in PRIVATE_TYPES}
     assert set(load_bundles()) == private | public
     bundle = load()
@@ -69,7 +70,8 @@ def test_reads_only_whitelisted_underscore_keys() -> None:
 
 
 def test_unregistered_track_is_422() -> None:
-    registry = RubricRegistry(load_bundles())
+    bundles = load_bundles()
+    registry = RubricRegistry({key: bundle for key, bundle in bundles.items() if key[1] is CompanyType.PRIVATE})
     assert registry.get(InterviewType.CS, CompanyType.PRIVATE).task.id == "CS-PRIVATE"
     with pytest.raises(AppError) as caught:
         registry.get(InterviewType.PT, CompanyType.PUBLIC)

@@ -51,7 +51,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Repository
 public class AnswerEvaluationJobs implements EvaluationJobs {
 
-    // 작업 중 서버가 꺼지면 이 시간이 지난 뒤 다른 작업이 이어받는다. AI 호출 제한(100초)보다 길다.
+    // 작업 중 서버가 꺼지면 이 시간이 지난 뒤 다른 작업이 이어받는다. AI 호출 제한(공기업 PT 250초, 그 밖 100초)보다 길다.
     private static final long LEASE_SECONDS = 300;
     private static final String NO_ANSWER = "답변이 없어 평가하지 않았어요.";
 
@@ -124,14 +124,15 @@ public class AnswerEvaluationJobs implements EvaluationJobs {
                 .setParameter("type", DocType.JOB_DESCRIPTION).getSingleResult() > 0;
         return new ThreadInput(token, main.getInterviewType(), session.getCompanyType(), mainId, main.getIntent(),
                 turns, bank, hasJobDescription, Stream.concat(session.getCoreValues().stream(), coreValues(section).stream()).distinct().toList(), registeredExperiences(main, section),
-                main.getInterviewType() == InterviewType.PT ? pt(session.getId()) : null);
+                main.getInterviewType() == InterviewType.PT ? pt(session.getId(), main) : null);
     }
 
-    private PtContext pt(long sessionId) {
+    private PtContext pt(long sessionId, InterviewQuestion presentation) {
         var pt = em.find(InterviewPt.class, sessionId);
         var article = em.find(InterviewPtArticle.class, pt.getSelectedArticleId());
+        int seconds = presentation.getAnswerSeconds() == null ? 0 : presentation.getAnswerSeconds();
         return new PtContext(article.getTitle(), article.getSummary(), article.getPress(),
-                pt.getMemo() == null ? "" : pt.getMemo());
+                pt.getMemo() == null ? "" : pt.getMemo(), article.getTaskId(), seconds);
     }
 
     /** 경험 적합도는 사기업 경험 면접에서 등록 경험이 있는 회원만 본다(#140). */

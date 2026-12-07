@@ -41,6 +41,8 @@ public final class HttpInterviewAi implements InterviewAi {
     private static final String NOT_CONFIGURED = "SPEECH_NOT_CONFIGURED";
     // AI 서버는 질문 생성을 60초, 턴 점검을 8초 안에 끝낸다.
     private final RestClient generation;
+    // 공기업 PT 질문은 발표 판정과 질문 생성 두 번을 차례로 부른다.
+    private final RestClient twoStepGeneration;
     private final RestClient turns;
     // STT는 10초 안에 끝나고, 녹음 파일(최대 25MB) 전송 시간을 더한다.
     private final RestClient speech;
@@ -54,6 +56,7 @@ public final class HttpInterviewAi implements InterviewAi {
         this.base = base.toString().replaceAll("/+$", "");
         this.json = json;
         this.generation = client(token, Duration.ofSeconds(65));
+        this.twoStepGeneration = client(token, Duration.ofSeconds(130));
         this.turns = client(token, Duration.ofSeconds(12));
         this.speech = client(token, Duration.ofSeconds(30));
     }
@@ -107,11 +110,14 @@ public final class HttpInterviewAi implements InterviewAi {
     @Override
     public PtQuestions generatePtQuestions(PtQuestionInput input) throws AiFailure {
         ObjectNode body = json.createObjectNode().put("requestId", input.requestId())
+                .put("companyType", input.companyType().name())
                 .put("presentation", input.presentation()).put("memo", input.memo())
-                .put("questionCount", input.questionCount());
+                .put("questionCount", input.questionCount()).put("presentationSeconds", input.presentationSeconds());
+        if (input.taskId() != null) body.put("taskId", input.taskId());
         body.putObject("article").put("title", input.articleTitle()).put("summary", input.articleSummary())
                 .put("press", input.articlePress());
-        JsonNode response = post(generation, "/pt/question-sets", body, "발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        RestClient client = input.taskId() == null ? generation : twoStepGeneration;
+        JsonNode response = post(client, "/pt/question-sets", body, "발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
         JsonNode target = response.path("presentationMeta");
         if (target.path("targetUnitIds").isEmpty() || target.path("targetCriteriaIds").isEmpty()) {
             throw new AiFailure("발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
@@ -124,6 +130,8 @@ public final class HttpInterviewAi implements InterviewAi {
             if (text.isEmpty() || text.length() > 500) continue;
             ObjectNode meta = json.createObjectNode();
             meta.putObject("rubricMeta").putArray("targetUnitIds").add(question.path("targetUnitId").asString(""));
+            String criterion = question.path("targetCriterionId").asString(null);
+            if (criterion != null && !criterion.isBlank()) meta.put("probeId", criterion);
             questions.add(new GeneratedQuestion(text, question.path("intent").asString(null), null, null, meta));
         }
         if (questions.isEmpty()) throw new AiFailure("발표 질문을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
@@ -229,6 +237,21 @@ public final class HttpInterviewAi implements InterviewAi {
             next = new FollowUp(followUp.path("text").asString(), followUp.path("intent").asString(null), meta);
         }
         return new TurnOutcome(response.path("precheck").asString(null), currentMeta, next);
+    }
+
+    @Override
+    public List<PtTask> publicPtTasks(String requestId) throws AiFailure {
+        ObjectNode body = json.createObjectNode().put("requestId", requestId);
+        JsonNode response = post(turns, "/pt/tasks", body, "PT 발표 과제를 불러오지 못했어요.");
+        List<PtTask> tasks = new ArrayList<>();
+        for (JsonNode task : response.path("tasks")) {
+            String id = task.path("taskId").asString("");
+            String title = task.path("title").asString("");
+            if (id.isBlank() || title.isBlank()) continue;
+            tasks.add(new PtTask(id, task.path("track").asString(""), title, task.path("instruction").asString(""),
+                    task.path("background").asString(""), task.path("artifact").asString("none")));
+        }
+        return tasks;
     }
 
     @Override

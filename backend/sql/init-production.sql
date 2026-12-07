@@ -14,6 +14,7 @@ BEGIN;
 \i /answerfit/sql/ai-token-budget-postgresql.sql
 \i /answerfit/sql/error-logs-postgresql.sql
 \i /answerfit/sql/pt-interview-postgresql.sql
+\i /answerfit/sql/public-pt-postgresql.sql
 \i /answerfit/sql/admin-roles-postgresql.sql
 \i /answerfit/sql/admin-audit-logs-postgresql.sql
 \i /answerfit/sql/user-daily-activities-postgresql.sql
