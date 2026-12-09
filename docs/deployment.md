@@ -34,13 +34,15 @@ PostgreSQL의 신규 볼륨은 `backend/sql/init-production.sql`로 초기화한
 
 ```sh
 docker compose -f compose.prod.yaml config --quiet
-docker compose -f compose.prod.yaml pull
+docker compose --parallel 1 -f compose.prod.yaml pull
 docker compose -f compose.prod.yaml up -d --no-build --wait --wait-timeout 120
 ```
 
 `nginx/server.conf`는 파일 단위로 마운트되어 내용만 바뀌면 Compose가 컨테이너를 다시 만들지 않는다. 그래서 워크플로는 배포 커밋에서 이 파일이 바뀌었을 때 nginx만 다시 만든다. 손으로 설정을 반영할 때도 `docker compose -f compose.prod.yaml up -d --no-build --force-recreate nginx`를 실행한다.
 
 배포에 성공하면 워크플로가 성공한 배포 커밋을 최근 두 개까지 `.git/answerfit-deploy-history`에 기록한다. 그리고 서비스마다 지금 이미지와 직전 성공 배포의 이미지만 남기고 이 앱의 다른 이미지를 지운다. 실패한 배포는 기록하지 않아, 그 사이 실패가 있어도 마지막으로 정상이던 이미지가 남는다. 직전 성공 이미지로는 받지 않고 바로 롤백할 수 있고, 그보다 오래된 커밋은 `pull`로 다시 받는다. 같은 호스트의 다른 이미지는 지우지 않는다.
+
+이미지는 `--parallel 1`로 하나씩 받는다. 운영 서버의 Docker(containerd 이미지 저장소)는 여러 이미지가 같은 층을 동시에 풀면 `failed to extract layer … lchown … no such file`로 실패한다. 첫 운영 배포에서 이 오류로 `pull`이 실패했고, 하나씩 받으면 정상으로 받아졌다. 받는 시간이 조금 늘지만 재시도 없이 배포된다.
 
 소스를 보유한 머신에서 직접 빌드해 검증하려면 `docker compose -f compose.prod.yaml up -d --build --wait`를 실행한다.
 

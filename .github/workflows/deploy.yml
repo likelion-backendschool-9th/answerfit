@@ -194,7 +194,9 @@ jobs:
             # 서버의 Compose 파일은 서비스별로 ${IMAGE_PREFIX}-<서비스>:${IMAGE_TAG}를 사용한다.
             IMAGE_PREFIX="ghcr.io/$(printf '%s' "$IMAGE_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
             export IMAGE_PREFIX IMAGE_TAG
-            docker compose -f compose.prod.yaml pull
+            # 이미지를 한 번에 하나씩 받는다. 운영 서버의 containerd 이미지 저장소는 여러 이미지가 같은 층을
+            # 동시에 풀면 "failed to extract layer … lchown … no such file"로 실패한다(첫 운영 배포에서 겪음).
+            docker compose --parallel 1 -f compose.prod.yaml pull
             docker compose -f compose.prod.yaml up -d --no-build --wait --wait-timeout 120
             # nginx/server.conf는 파일 단위 bind mount라 내용만 바뀌면 Compose가 nginx를 다시 만들지 않는다.
             if [ "$nginx_before" != "$(git rev-parse HEAD:nginx/server.conf)" ]; then
