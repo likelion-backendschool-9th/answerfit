@@ -28,7 +28,7 @@ bash deploy/host/check-host.sh /path/to/deploy
 
 ## 데이터와 이미지
 
-PostgreSQL의 신규 볼륨은 `backend/sql/init-production.sql`로 초기화한다. 앱은 `answerfit_app` 계정으로 접속하고 시작 시 JPA 스키마를 검증한다. 이미 데이터가 있는 볼륨에 필요한 스키마 변경과 계정 설정은 DB 담당자가 사전에 적용한다. DB와 서류·면접 영상 원본은 각각 `postgres_data`, `uploads_data` 볼륨에 저장되므로 배포 사이에 Compose 프로젝트 이름을 유지한다.
+PostgreSQL의 신규 볼륨은 `backend/sql/init-production.sql`로 초기화한다. DB 이름(`POSTGRES_DB`)과 관리자 계정(`POSTGRES_USER`, 기본 `postgres`)·비밀번호(`POSTGRES_PASSWORD`)는 `.env`에서 정하고, 볼륨을 처음 만들 때만 적용된다. 이미 만든 볼륨에서 이 값을 바꾸면 백엔드가 없는 DB로 접속해 뜨지 않으므로, 바꾸려면 데이터를 옮기거나 버린 뒤 볼륨을 새로 만든다. 앱은 관리자 계정이 아니라 최소 권한의 `answerfit_app` 계정으로 접속하고 시작 시 JPA 스키마를 검증한다. 이미 데이터가 있는 볼륨에 필요한 스키마 변경과 계정 설정은 DB 담당자가 사전에 적용한다. DB와 서류·면접 영상 원본은 각각 `postgres_data`, `uploads_data` 볼륨에 저장되므로 배포 사이에 Compose 프로젝트 이름을 유지한다.
 
 `main` 푸시로 배포할 때 워크플로가 현재 커밋에 해당하는 `IMAGE_PREFIX`와 `IMAGE_TAG`를 전달한다. 수동으로 같은 이미지를 반영하거나 롤백하려면 서버의 `.env`에 해당 값을 지정하고 아래 명령을 실행한다. 운영 설정 확인에는 비밀값을 출력하지 않는 `config --quiet`를 사용한다.
 
@@ -52,11 +52,11 @@ docker compose -f compose.prod.yaml up -d --no-build --wait --wait-timeout 120
 2. 첫 관리자는 운영 DB에서 SQL로 한 번 지정한다([관리자 계정 지정·해제](backend/user/admin-roles.md)). 그다음 관리자는 관리자 화면 `/admin/admins`에서 이메일로 지정한다.
 
    ```sh
-   docker compose -f compose.prod.yaml exec postgres psql -U postgres -d answerfit \
-     -c "UPDATE users SET role = 'ADMIN' WHERE lower(email) = lower('<관리자 이메일>') AND deleted_at IS NULL;"
+   docker compose -f compose.prod.yaml exec postgres sh -c 'psql -U "${POSTGRES_USER:-postgres}" -d "$POSTGRES_DB" -c "$0"' \
+     "UPDATE users SET role = 'ADMIN' WHERE lower(email) = lower('<관리자 이메일>') AND deleted_at IS NULL;"
    ```
 
-   `UPDATE 1`이 나와야 한다. 바뀐 역할은 다시 로그인하지 않아도 다음 요청부터 반영된다.
+   컨테이너 안의 `POSTGRES_USER`(없으면 `postgres`)·`POSTGRES_DB`를 써서 `.env`의 DB 이름·관리자 계정과 상관없이 같은 명령으로 된다. `UPDATE 1`이 나와야 한다. 바뀐 역할은 다시 로그인하지 않아도 다음 요청부터 반영된다.
 3. 관리자 화면 `/admin/questions`에서 출제할 질문을 등록하고 승인한다. 면접 한 회차는 유형마다 3~8개를 고르므로, 고를 수 있는 최대 개수만큼 질문이 있어야 그 개수로 면접을 만들 수 있다.
    - CS: 승인되고 모범답안이 있는 질문. 모자라면 "출제할 수 있는 CS 질문이 부족해요"로 면접 생성이 실패한다.
    - 인성: 승인되고 평가 단위(능력단위)가 지정된 질문. 모자라면 "출제할 수 있는 인성 질문이 부족해요"다.
