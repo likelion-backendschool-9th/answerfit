@@ -15,7 +15,7 @@
 | (P1) 메인 질문마다 | `/experience/experience-fits` | ✅ 1회 | 점수에 넣지 않음 |
 
 - 턴 점검은 꼬리질문을 고르기 위한 중간 분석이다. 점수를 만들지 않고, 그 결과를 최종 판정에 쓰지 않는다. 최종 판정은 면접 종료 후 메인 질문 단위 대화 묶음으로 1회(`experience.json _notes[0]`).
-- 트랙: PRIVATE만. PUBLIC(NCS 문항 선택·다듬기 방식, 프로토타입 `exp_prompts.py`)은 `exp_guide.json`을 받은 뒤 별도 계획으로 연결한다.
+- 트랙: PRIVATE와 PUBLIC. PUBLIC은 `exp_guide.json`(직무별 NCS 능력단위·평가 기준)을 쓴다. 주 질문은 사기업 생성기가 서류로 만들고 목표만 NCS 능력단위로 바꾸며, 은행의 주 질문은 쓰지 않는다(`rubrics/public_experience.py`).
 
 ## 2. 직무역량·핵심가치 추출 — `POST /internal/v1/competency-extractions`
 

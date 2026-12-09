@@ -10,7 +10,7 @@ Claude Code 작업 규칙: 이 문서에서 "결정"이 있는 항목은 그대�
 |---|---|---|---|
 | C1 | 팀원: "기존 OpenAI TTS 재사용" / 기획: STT·TTS는 Azure AI Speech | Azure. OpenAI는 LLM·임베딩만 (고침 2026-12-03: 비용 때문에 STT는 Groq Whisper, TTS는 키 없는 Edge 소리 내어 읽기) | 결정 |
 | C2 | 팀원: Python이 pgvector 직접 검색 / 사용자 제약: Python DB 연결 없음 | 벡터 저장·검색은 Spring, Python은 임베딩 생성·재정렬만 | 결정 |
-| C3 | JSON·`_prompt_rules`: `not_observed` / 프로토: `not_measured`, PT `not_applicable` / 팀원: `not_measured` 권장 | `not_observed` 하나로 통일. 사기업 JSON 4개와 프롬프트 규칙이 이미 이 이름이고, Python 코드는 새로 쓰므로 바꿀 비용이 없음. `not_applicable`은 PT를 붙일 때 결정 | 결정 |
+| C3 | JSON·`_prompt_rules`: `not_observed` / 프로토: `not_measured`, PT `not_applicable` / 팀원: `not_measured` 권장 | `not_observed` 하나로 통일. 사기업 JSON 4개와 프롬프트 규칙이 이미 이 이름이고, Python 코드는 새로 쓰므로 바꿀 비용이 없음. `not_applicable`은 공통 enum에 넣지 않고 공기업 PT 프롬프트에서만 받아 `not_observed`로 바꾼다(40_pt) | 결정 |
 | C4 | JSON `_precheck.min_chars=20` / 프로토 `MIN_MAIN_ANSWER_CHARS=10` | JSON 값만 읽고 코드 상수 삭제. 유형 JSON에 `_precheck.min_chars`가 있으면 우선(CS에서 짧은 정답이 0점 처리되는지 검증 세트로 확인 후 조정) | 결정 + 확인 필요 |
 | C5 | JSON: 근거 부족 시 한 단계 하향 / 프로토: full·mostly 모두 partial | 한 단계(full→mostly, mostly→partial, 상→중) | 결정 |
 | C6 | JSON `situational_cap` / 프로토 `ScoreConfig`가 읽지 않음 | 읽고 적용. 준거마다 `basis` 판정 + 인성은 가정형 질문 턴 근거를 코드로도 확인 | 결정 |
@@ -20,8 +20,8 @@ Claude Code 작업 규칙: 이 문서에서 "결정"이 있는 항목은 그대�
 | C10 | 기획 2-2: 키워드 누락·점수 미달·유사도 미달 중 하나면 꼬리질문 / JSON `_followup_policy`: 정답→심화, 부분→보완 1회, 오답·회피→다음 (`[미정, Q1]`) | JSON 정책. 숫자는 `_followup_policy`에 키(`correct_keyword_ratio`, `similarity_threshold`) 추가 | 확인 필요 (Q-R6) |
 | C11 | 팀원: "턴 점검은 점수 없음" + "OFF_TOPIC은 턴 점검에서 0점" / JSON `_precheck.off_topic`: 턴 점검 LLM이 표시 → 0점 / CS JSON: 턴마다 판정 | 경험·인성: 턴 점검은 진행만 결정, 0점(동문서답)은 최종 판정의 `off_topic`으로 확정. 코드 사전 검사 EVASIVE는 그대로 0점. CS: 턴 판정이 채점 판정이므로 턴의 `off_topic`이 0점 근거 | 결정 |
 | C12 | JSON `evasive_phrases`에 "없습니다", "못 했습니다" / 팀원: NO_EXPERIENCE는 회피와 따로 | 발화 전체가 그 문장일 때만 매칭. 경험·인성에서는 NO_EXPERIENCE, CS에서는 EVASIVE | 결정 |
-| C13 | 프로토 `exp_prompts.py`·`pt_prompts.py`는 NCS 공기업용(`exp_guide.json`, `pt_tasks.json` 미수령), `max_probes` 기본 3 / 사기업 JSON 2 | 프로토는 PUBLIC 참고 자료로만. 사기업은 JSON 기준(메인당 2) | 결정 |
-| C14 | 기획 미정: "경험 면접 질문 방식 — 자소서 기반 생성 vs NCS 문항 선택·다듬기" | 트랙으로 나뉜다: PRIVATE=생성(`experience.json`), PUBLIC=NCS 문항(`exp_prompts.py`) | 확인 필요 |
+| C13 | 프로토 `exp_prompts.py`·`pt_prompts.py`는 NCS 공기업용(`exp_guide.json`·`pt_tasks.json`은 뒤에 받아 `rubrics/data/public/`에 둠), `max_probes` 기본 3 / 사기업 JSON 2 | 프로토는 PUBLIC 참고 자료로만. 사기업은 JSON 기준(메인당 2) | 결정 |
+| C14 | 기획 미정: "경험 면접 질문 방식 — 자소서 기반 생성 vs NCS 문항 선택·다듬기" | 두 트랙 모두 서류 기반 생성. PUBLIC은 주 질문을 사기업 생성기로 만들고 목표만 `exp_guide.json`의 NCS 능력단위로 바꾼다. 은행 주 질문은 쓰지 않는다(`rubrics/public_experience.py`) | 결정 |
 | C15 | 팀원 STEP 3: 경험면접 RAG / 기획에 없음 | 한도(15,000자)를 넘는 서류만 요청마다 조각·임베딩해 발췌(#139, `10_experience.md` 3-3) | 결정 |
 | C16 | 팀원 13-1 약점 추천 / 기획에 없음 | P2, 경계 재설계(`90_recommendation.md`) | 결정 |
 | C17 | DB: 인성은 `document_group_id` 필수 / `personality.json`: 핵심가치는 없을 수 있고 사용자가 직접 입력 가능, 없으면 U5 미측정 | 선택으로 둔다. 필수로 하면 서류 없는 사용자가 인성 면접을 못 봄. 면접 준비 화면에 "서류 없이 보기"를 둔다(#143) | 결정 |
@@ -89,7 +89,7 @@ ERD 참고(Python 영향 없음, Spring 확인용): `interview_sessions.id2`·`p
 ## 4-1. 제품 결정 (Q-P)
 | ID | 질문 | 기본안 |
 |---|---|---|
-| Q-P1 | 기존 화면에서 공기업(PUBLIC)을 고를 수 있는가 | 고를 수 있다면 Spring이 Python 422 `TRACK_NOT_SUPPORTED`를 기존 오류 처리로 안내 |
+| Q-P1 | 기존 화면에서 공기업(PUBLIC)을 고를 수 있는가 | 고를 수 있다. 경험면접·PT는 공기업 기준, CS·인성은 공기업 기준이 없어 사기업 기준으로 진행한다(`rubrics/loader.py`). 기준 파일이 없는 조합만 422 `TRACK_NOT_SUPPORTED` |
 | Q-P2 | 작업별 LLM 모델 | 턴 점검·CS 턴 판정은 빠른 모델, 최종 판정은 상위 모델. `providers.py`에서 결정 |
 | Q-P3 | 인성 면접이 성격 검사로 읽히지 않게 하기 | 화면 명칭은 그대로 두고, 피드백 문장에서 성향 단정 표현을 코드로 막음(30_personality 5장) |
 
@@ -103,7 +103,6 @@ ERD 참고(Python 영향 없음, Spring 확인용): `interview_sessions.id2`·`p
 | 측정 범위 | Spring 저장만 | 측정한 역량·못 한 역량 표시 → 다른 회차와 잘못 비교하는 것을 막음 (5장 2번) | `coverage` |
 | 핵심가치 없음(U5 미측정) | `notVerified` 문장 | 결과 화면 안내 문구 | `unmeasurableUnits` |
 | 인성 면접 명칭 | 그대로 | "컬쳐핏(행동) 면접" — 성격 검사로 오해 방지 (Q-P3) | — |
-| 공기업 선택 | 기존 오류 처리 | "준비 중" 안내 (Q-P1) | 422 `TRACK_NOT_SUPPORTED` |
 | 판정 근거 보기 | 없음 | 준거별 판정과 답변 인용 펼쳐 보기 → 피드백 신뢰도 | `criteria[].evidence` |
 
 ## 5. 평가 설계 검토 (심리측정 관점)
@@ -125,10 +124,10 @@ ERD 참고(Python 영향 없음, Spring 확인용): `interview_sessions.id2`·`p
 | 두 LLM 제공자 스키마 호환 | 제공자 전환 시 실패 | 공통 부분집합 스키마 + 첫날 live 스모크 |
 | 긴 서류 발췌 | 관련도 낮은 경험이 빠짐 | 직무역량·등록 경험으로 검색, 임베딩 실패 시 고르게 발췌 (#139) |
 | 앵커 0개 | 판정 일관성 저하 | Q-R9 |
-| 공기업 자료 미수령 | PUBLIC 시연 불가 | 422 + Spring 기존 오류 처리 |
+| 공기업 기준 파일이 배포에서 빠짐 | 공기업 경험면접·PT 불가 | 그 조합만 422 `TRACK_NOT_SUPPORTED`, Spring 기존 오류 처리 |
 
 ## 7. 추가로 필요한 자료
-1. 공기업 평가 기준 파일(`exp_guide.json`, `pt_tasks.json`, 공기업 common·`공기업_PT.json`) — PUBLIC을 붙일 때
+1. 공기업 평가 기준 파일(`exp_guide.json`, `pt_tasks.json`, 공기업 common·`공기업_PT.json`) — `exp_guide.json`·`pt_tasks.json`은 받음. 공기업 common은 따로 없이 사기업 공통 기준을 쓴다
 2. Spring `ApiResponse`·`ErrorCode` 실제 코드(또는 예시 JSON) — Python 오류 매핑용
 3. Azure Speech 리소스 리전, 쓸 목소리 1~2종 이름
 4. 유형별 정답지(답변 20~30건 + 2인 판정) — T12 검증
@@ -150,4 +149,4 @@ ERD 참고(Python 영향 없음, Spring 확인용): `interview_sessions.id2`·`p
 | 문제은행 답안 생성(Q-S12) | AI 서버에 `POST /question-answers`로 구현. Spring 어댑터도 `X-Internal-Token`을 보낸다. 화면과 같이 확인 절차 없이 바로 공개하고, 첫 문단을 요약으로 쓴다. 인성은 답변 방향을 안내한다 |
 | 모범답안 벡터 | `text-embedding-3-small`, 1536차원, 모델 이름 함께 저장 |
 | 녹음 | 추천은 음성만 따로 녹음해 S3 업로드(프론트) |
-| 공기업 선택 | 추천은 화면에 "준비 중" 표시(프론트) |
+| 공기업 선택 | 고를 수 있다. 경험면접·PT는 공기업 기준, CS·인성은 사기업 기준(Q-P1) |

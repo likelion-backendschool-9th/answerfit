@@ -10,7 +10,7 @@
    - `docs/plan/10_experience.md` (P0)
    - `docs/plan/20_cs.md` (P0)
    - `docs/plan/30_personality.md` (P1)
-   - `docs/plan/40_pt.md` (보류 — 구현하지 않음)
+   - `docs/plan/40_pt.md` (P1 — 구현됨. 흐름·API는 `../docs/backend/interview/pt.md`)
    - `docs/plan/90_recommendation.md` (P2 — 구현하지 않음)
 5. `docs/plan/99_open_issues.md` — 충돌·미정 사항. 여기서 "미정"인 값은 임의로 정하지 말고 설정 키로 남긴다.
 
