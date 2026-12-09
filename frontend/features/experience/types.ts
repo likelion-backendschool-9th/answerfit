@@ -37,3 +37,6 @@ export type Column = "title" | "type" | "period" | "organization" | "role" | "ke
 
 /** 셀 하나를 고칠 때 바뀌는 값 */
 export type Patch = Partial<Omit<Experience, "id">>;
+
+/** 서버 검색 결과. ids는 서버 ID, interpretedKeyword는 검색어를 넓혀 찾은 사전 대표어 */
+export type ExperienceHits = { ids: string[]; interpretedKeyword: string | null };

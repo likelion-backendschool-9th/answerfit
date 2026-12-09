@@ -59,9 +59,11 @@ const ORDER: Record<RecordSort, (a: InterviewRecord, b: InterviewRecord) => numb
   score: (a, b) => b.score - a.score || byTime(a, b),
 };
 
-export function searchRecords(records: InterviewRecord[], query: RecordQuery) {
+/** matched는 서버가 검색어로 찾은 기록 ID다. 없으면(데모) 제목에 글자 그대로 든 기록을 찾는다 */
+export function searchRecords(records: InterviewRecord[], query: RecordQuery, matched?: ReadonlySet<string>) {
   const keyword = query.keyword.toLowerCase();
-  const found = records.filter((record) => (!query.type || hasRecordType(record, query.type)) && record.title.toLowerCase().includes(keyword)).sort(ORDER[query.sort]);
+  const hasKeyword = (record: InterviewRecord) => (matched ? !keyword || matched.has(record.id) : record.title.toLowerCase().includes(keyword));
+  const found = records.filter((record) => (!query.type || hasRecordType(record, query.type)) && hasKeyword(record)).sort(ORDER[query.sort]);
   const pages = Math.max(1, Math.ceil(found.length / RECORD_PAGE_SIZE));
   const page = Math.min(query.page, pages);
   return { items: found.slice((page - 1) * RECORD_PAGE_SIZE, page * RECORD_PAGE_SIZE), page, pages };

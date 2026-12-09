@@ -28,6 +28,8 @@ export type QuestionListResponse = {
   pageSize: number;
   totalPages: number;
   majorCounts: Record<BackendQuestionMajor, number>;
+  /** 검색어를 사전의 이 말로 넓혀 찾았다 */
+  interpretedKeyword?: string | null;
 };
 
 export type QuestionDetailResponse = QuestionListItem & {

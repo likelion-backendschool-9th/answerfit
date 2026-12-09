@@ -40,6 +40,7 @@ type AdminItem = {
 type AdminQuestions = {
   items: AdminItem[]; totalCount: number; page: number; pageSize: number; totalPages: number;
   counts: { bank: number; pending: number; bankByMajor: Record<string, number> };
+  interpretedKeyword?: string | null;
 };
 type ReportGroupDto = {
   questionId: string; code: string; content: string; questionStatus: AdminItem["status"]; deletedAt: string | null;
@@ -118,7 +119,8 @@ export async function getBankPage(bankQuery: BankQuery): Promise<BankPage> {
     major: bankQuery.kind && MAJOR[bankQuery.kind], categoryId: bankQuery.category, keyword: bankQuery.keyword, page: bankQuery.page, pageSize: BANK_PAGE_SIZE,
   })}`);
   const from = result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
-  return { items: result.items.map(toBankQuestion), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1 };
+  return { items: result.items.map(toBankQuestion), total: result.totalCount, page: result.page, pages: result.totalPages, from, to: from === 0 ? 0 : from + result.items.length - 1,
+    interpretedKeyword: result.interpretedKeyword ?? null };
 }
 
 /** 승인을 기다리는 사용자 CS 질문. 최근 것부터 LIST_LIMIT개를 받고, 전체 수(total)를 함께 준다 */

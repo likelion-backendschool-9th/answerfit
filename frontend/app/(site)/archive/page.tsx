@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { TopBar } from "@/app/_components/TopBar/TopBar";
 import { PATHS } from "@/app/_lib/paths";
 import { Pagination } from "@/components/ui/Pagination/Pagination";
+import { SearchNote } from "@/components/ui/SearchNote/SearchNote";
 import { getArchive } from "@/features/question/api";
 import { RegisterButton } from "@/features/question/components/RegisterButton/RegisterButton";
 import { archiveHref, KIND_LABEL, readQuery } from "@/features/question/rules";
@@ -39,7 +40,7 @@ export default function ArchivePage({ searchParams }: Props) {
 async function Archive({ searchParams }: Props) {
   const requested = readQuery(await searchParams);
   await requireMember(archiveHref(requested, { page: requested.page }));
-  const { items, total, page, pages, majorCounts, categories, query } = await getArchive(requested);
+  const { items, total, page, pages, majorCounts, interpretedKeyword, categories, query } = await getArchive(requested);
   const kinds = (["cs", "personality"] as const).map((kind) => ({ kind,
     label: categories.find((group) => group.kind === kind)?.label ?? KIND_LABEL[kind], count: majorCounts[kind] }));
   const filtered = Boolean(query.keyword || query.likedOnly);
@@ -47,6 +48,7 @@ async function Archive({ searchParams }: Props) {
     <>
       <ArchiveTabs query={query} kinds={kinds} categories={categories.find(({ kind }) => kind === query.kind)?.categories ?? []} />
       <ArchiveFilters key={archiveHref(query)} query={query} />
+      <SearchNote term={interpretedKeyword} />
       {items.length > 0 ? <QuestionList items={items} /> : <p className={styles.empty}>{filtered ? "조건에 맞는 질문이 없어요." : "아직 질문이 없어요."}</p>}
       <p className={styles.hidden} role="status">
         질문 {total}개
