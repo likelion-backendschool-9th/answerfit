@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-# 배포가 활성화된 main 실행은 이미지 게시부터 서버 반영까지 직렬화한다.
+# 배포가 활성화된 main 실행(push, Actions 탭의 수동 실행)은 이미지 게시부터 서버 반영까지 직렬화한다.
 concurrency:
-  group: ${{ vars.PRODUCTION_DEPLOY_ENABLED == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production-deploy' || format('ci-{0}', github.run_id) }}
+  group: ${{ vars.PRODUCTION_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && 'production-deploy' || format('ci-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -97,7 +97,8 @@ jobs:
     name: Publish ${{ matrix.service }} image
     needs: [backend, frontend, ai-server]
     # 세 서비스 Dockerfile과 운영 서버를 준비한 뒤 저장소 변수에서 활성화한다.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    # 수동 실행은 서버 준비를 마친 뒤 첫 배포나 재배포를 커밋 없이 하려는 것이다.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -176,6 +177,7 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ vars.DEPLOY_SSH_PORT || '22' }}
           fingerprint: ${{ vars.DEPLOY_SSH_FINGERPRINT }}
           envs: DEPLOY_PATH,IMAGE_REPOSITORY,IMAGE_TAG,DEPLOY_SHA
           script: |
