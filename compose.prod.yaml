@@ -114,6 +114,8 @@ services:
     image: postgres:17
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-answerfit}
+      # DB 관리자 계정. 앱은 이 계정이 아니라 answerfit_app으로 접속한다.
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD}
     volumes:
