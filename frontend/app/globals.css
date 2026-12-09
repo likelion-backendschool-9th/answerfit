@@ -1,0 +1,441 @@
+:root {
+  /*
+   * 디자인 규칙 색상표. 화면 코드는 이 값을 직접 쓰지 않고 아래 --color-* 토큰을 쓴다.
+   * 대표 색: Suit Navy(Brand 주간) · Shirt White(Brand 야간, 야간 CTA) · Tie Blue(Accent 주간)
+   */
+  --palette-suit-navy: #1d2c6b;
+  --palette-shirt-white: #e9edf6;
+  --palette-tie-blue: #3567db;
+  /* 01 Brand: 메인 CTA 버튼 · 로고 · 헤더 강조 */
+  --palette-brand-light: var(--palette-suit-navy);
+  --palette-brand-dark: var(--palette-shirt-white);
+  /* 02 Accent: 링크 · 진행 바 · 포커스 링 · 선택 상태 */
+  --palette-accent-light: var(--palette-tie-blue);
+  --palette-accent-dark: #7ea1f7;
+  /* 03 Text: 제목 · 본문 */
+  --palette-text-light: #15171c;
+  --palette-text-dark: #ecedf0;
+  /* 04 Text Sub: 보조 텍스트 · 캡션 · 플레이스홀더 */
+  --palette-text-sub-light: #676b74;
+  --palette-text-sub-dark: #9c9fa7;
+  /* 05 Line: 구분선 · 카드 · 입력창 테두리 (장식 전용) */
+  --palette-line-light: #e5e6ea;
+  --palette-line-dark: #2b2d33;
+  /* 06 Background: 페이지 바탕 */
+  --palette-background-light: #ffffff;
+  --palette-background-dark: #121316;
+  /* 07 Fill: 입력창 · 섹션 구분 면 / 다크 카드 면 */
+  --palette-fill-light: #f5f6f8;
+  --palette-fill-dark: #1b1c20;
+  /* 08 Success: 높은 점수 · "준수" · 완료 · 승인 */
+  --palette-success-light: #11845b;
+  --palette-success-dark: #43cc98;
+  /* 09 Caution: 개선 필요 점수 · 빠름/느림 · 시간 임박 */
+  --palette-caution-light: #b5600a;
+  --palette-caution-dark: #f2ae4e;
+  /* 10 Alert: 녹화 중(REC) · 오류 · 시간 초과 (한정 사용) */
+  --palette-alert-light: #d7342c;
+  --palette-alert-dark: #ff6b60;
+
+  /* 화면이 쓰는 토큰(주간). 야간 값은 아래 html[data-theme="dark"]에 있다 */
+  --color-text: var(--palette-text-light);
+  --color-text-muted: var(--palette-text-sub-light);
+  --color-text-inverse: var(--palette-background-light);
+  --color-surface: var(--palette-background-light);
+  --color-surface-subtle: var(--palette-fill-light);
+  --color-border: var(--palette-line-light);
+  --color-primary: var(--palette-brand-light);
+  --color-primary-hover: #16225a;
+  --color-accent: var(--palette-accent-light);
+  --color-success: var(--palette-success-light);
+  --color-danger: var(--palette-alert-light);
+  --color-danger-surface: #fae6e5;
+  --color-danger-row: #fdf7f7;
+  /* 목업에 없는 값 */
+  --color-kakao: #fee500;
+  --color-overlay: rgb(21 23 28 / 56%);
+  --color-warning: var(--palette-caution-light);
+  --color-chip: #e6ecfa;
+  --color-warning-surface: #f9f3ec;
+  --color-warning-border: #ead0b7;
+  --color-warning-badge: #f7efe6;
+  --color-accent-surface: #f3f6fd;
+  --color-accent-soft: #eff3fd;
+  --color-accent-hover: #2d59c0;
+  --color-success-surface: #e7f2ee;
+  --color-success-badge: #e2f0eb;
+  --color-warning-tag: #f6ece1;
+  --color-muted-badge: #ececef;
+  --color-pending-surface: #fcf9f5;
+  --color-pending-badge: #f4eadd;
+  --color-track: #e5e6ea;
+  /* 그래프 계열 색. 1은 파랑, 2는 주황이다. 상태색(성공·주의·위험)과 섞어 쓰지 않는다 */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+
+  /* 어두운 면. 다크모드가 아니라 라이트 화면 안의 어두운 부분이다 */
+  --color-dark-bg: var(--palette-background-dark);
+  --color-dark-surface: var(--palette-fill-dark);
+  --color-dark-border: var(--palette-line-dark);
+  --color-dark-text: var(--palette-text-dark);
+  --color-dark-text-muted: var(--palette-text-sub-dark);
+  --color-dark-accent: var(--palette-accent-dark);
+  --color-dark-chip: #272c3a;
+  --color-dark-success: var(--palette-success-dark);
+  --color-dark-warning: var(--palette-caution-dark);
+  --color-rec: var(--palette-alert-dark);
+  --color-rec-surface: #2f1e1f;
+  --color-light-button: var(--palette-shirt-white);
+  --color-scrim-page: rgb(21 23 28 / 48%);
+  --color-scrim: rgb(8 9 11 / 82%);
+  --color-scrim-light: rgb(8 9 11 / 60%);
+
+  /* 관리자 메뉴. 야간에도 남색 메뉴를 유지하려고 Brand와 따로 고정한다 */
+  --color-nav-bg: var(--palette-suit-navy);
+  --color-nav-text-strong: #ffffff;
+  --color-nav-active: #38467d;
+  --color-nav-border: #404d82;
+  --color-nav-text: #c3c8dc;
+  --color-nav-text-muted: #a5adca;
+  --color-badge-dark: #3e4045;
+
+  /* 카메라 화면 */
+  --color-stage-glow: #383c43;
+  --color-stage-mid: #222429;
+  --color-stage-edge: #0a0b0d;
+  --color-stage-chip: #101114;
+  --color-stage-label: rgb(27 28 32 / 85%);
+
+  --space-px-2: 0.125rem;
+  --space-px-3: 0.1875rem;
+  --space-px-6: 0.375rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-2h: 0.625rem;
+  --space-3: 0.75rem;
+  --space-3h: 0.875rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-9: 2.25rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-14: 3.5rem;
+  --space-16: 4rem;
+  --space-22: 5.5rem;
+  --space-24: 6rem;
+  --space-section: 10rem;
+  --space-section-sm: 5rem;
+  /* 홈 구역을 한 화면에 담기 위한 간격. 화면 높이에 따라 줄어든다 */
+  --space-fit: clamp(1.5rem, 6dvh, 5rem);
+  --space-fit-lg: clamp(1rem, 3.5dvh, 3.5rem);
+  --space-fit-md: clamp(0.5rem, 1.8dvh, 1.25rem);
+  --space-flow: 8.75rem;
+  --space-closing: 11.25rem;
+  /* 페이지 본문 최대 너비와 양옆 여백. 홈·푸터와 같은 폭을 써서 PC에서 화면을 넉넉히 쓴다 */
+  --page-width: 100rem;
+  --page-gutter: var(--space-10);
+
+  --font-mono: var(--font-code), ui-monospace, monospace;
+  --font-sans: var(--font-noto), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2.25rem;
+  --text-hero: 3.5rem;
+
+  --leading-none: 1;
+  --leading-tight: 1.3;
+  --leading-question: 1.42;
+  --leading-xs: 1.25rem;
+  --leading-sm: 1.375rem;
+  --leading-md: 1.5rem;
+  --leading-body: 1.625rem;
+  --leading-room: 2.125rem;
+  --leading-lg: 1.875rem;
+  --leading-xl: 2.25rem;
+  --leading-2xl: 3rem;
+
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-control: 0.75rem;
+  --radius-md: 1rem;
+  --radius-panel: 1.25rem;
+  --radius-lg: 1.5rem;
+  --radius-frame: 1.75rem;
+  --radius-full: 999px;
+
+  --shadow-lg: 0 16px 48px rgb(21 23 28 / 18%);
+  --shadow-sm: 0 1px 3px rgb(21 23 28 / 8%);
+  --duration-fast: 120ms;
+  --duration-slow: 600ms;
+  /* 주간·야간 전환. 화면 전체가 이 시간 동안 서서히 겹쳐 바뀐다 */
+  --duration-theme: 400ms;
+  --animate-spin: spin 1s linear infinite;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  /* 목업의 띄어쓰기 폭. em이 요소마다 계산되도록 모든 요소에 둔다 */
+  word-spacing: -0.065em;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+fieldset,
+legend {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+html {
+  color-scheme: light;
+}
+
+/*
+ * 야간 모드. layout.tsx의 스크립트가 저장된 선택(없으면 기기 설정)을 보고 data-theme을 단다.
+ * 디자인 규칙 색상표(Brand·Accent·Text·Text Sub·Line·Background·Fill·Success·Caution·Alert)의 Dark 값이다.
+ * --color-dark-*(라이트 화면 안의 어두운 면)·--color-stage-*(카메라 화면)·--color-nav-*(관리자 메뉴)는 두 모드에서 같다.
+ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: var(--palette-brand-dark);
+  --color-accent: var(--palette-accent-dark);
+  --color-text: var(--palette-text-dark);
+  --color-text-muted: var(--palette-text-sub-dark);
+  --color-border: var(--palette-line-dark);
+  --color-surface: var(--palette-background-dark);
+  --color-surface-subtle: var(--palette-fill-dark);
+  --color-success: var(--palette-success-dark);
+  --color-warning: var(--palette-caution-dark);
+  --color-danger: var(--palette-alert-dark);
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  /* 진하게 채운 바탕(Brand·Text·Accent·Alert)이 밝아지므로 그 위 글자는 남색이다 */
+  --color-text-inverse: var(--palette-suit-navy);
+
+  /* 색상표에 없는 값. 색상표의 Dark 값을 Background에 섞어 만든다 */
+  --color-primary-hover: color-mix(in srgb, var(--palette-brand-dark) 88%, var(--palette-background-dark));
+  --color-accent-hover: color-mix(in srgb, var(--palette-accent-dark) 85%, #ffffff);
+  --color-accent-surface: color-mix(in srgb, var(--palette-accent-dark) 10%, var(--palette-background-dark));
+  --color-accent-soft: color-mix(in srgb, var(--palette-accent-dark) 8%, var(--palette-background-dark));
+  --color-chip: var(--color-dark-chip);
+  --color-success-surface: color-mix(in srgb, var(--palette-success-dark) 12%, var(--palette-background-dark));
+  --color-success-badge: color-mix(in srgb, var(--palette-success-dark) 16%, var(--palette-background-dark));
+  --color-danger-surface: color-mix(in srgb, var(--palette-alert-dark) 14%, var(--palette-background-dark));
+  --color-danger-row: color-mix(in srgb, var(--palette-alert-dark) 7%, var(--palette-background-dark));
+  --color-warning-surface: color-mix(in srgb, var(--palette-caution-dark) 10%, var(--palette-background-dark));
+  --color-warning-border: color-mix(in srgb, var(--palette-caution-dark) 30%, var(--palette-background-dark));
+  --color-warning-badge: color-mix(in srgb, var(--palette-caution-dark) 14%, var(--palette-background-dark));
+  --color-warning-tag: color-mix(in srgb, var(--palette-caution-dark) 16%, var(--palette-background-dark));
+  --color-pending-surface: color-mix(in srgb, var(--palette-caution-dark) 6%, var(--palette-background-dark));
+  --color-pending-badge: color-mix(in srgb, var(--palette-caution-dark) 14%, var(--palette-background-dark));
+  --color-muted-badge: var(--palette-line-dark);
+  --color-light-button: var(--color-dark-chip);
+  --color-track: var(--palette-line-dark);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+main:focus,
+h1:focus {
+  outline: none;
+}
+
+/*
+ * 구역 단위 스크롤. 홈이 보이는 동안 SnapScroll이 <html data-snap="sections">을 달 때만, 헤더가 한 줄일 때(48rem 초과)만 켠다.
+ * html:has()로 켜면 Next.js가 숨겨 둔 홈(Activity)에도 맞아 다른 화면에 스냅이 남는다.
+ * 구역마다 한 화면 높이를 차지하고 내용은 가운데에 둔다. 푸터도 맞춤 지점이라 맨 아래까지 내려갈 수 있다.
+ * 더 좁은 화면에서는 스냅과 화면 높이 고정을 모두 풀어 자유롭게 스크롤한다.
+ * 위에 붙는 헤더(TopBar, 3rem)에 가리지 않게 스냅 위치와 구역 높이에서 헤더 높이를 뺀다.
+ */
+@media not (max-width: 48rem) {
+  html[data-snap="sections"] {
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: 3rem;
+  }
+
+  [data-snap-sections] > section {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    scroll-snap-align: start;
+  }
+
+  /* 마지막 구역(마무리)은 한 화면을 채우지 않고 원래 크기를 쓴다 */
+  [data-snap-sections] > section:not(:last-child) {
+    min-height: calc(100dvh - 3rem);
+  }
+
+  html[data-snap="sections"] footer {
+    scroll-snap-align: end;
+  }
+}
+
+/*
+ * 주간·야간 전환. ThemeToggle이 View Transition으로 바꾸면 이전·새 화면이 은은하게 겹쳐 바뀐다.
+ * 동작 줄이기 설정을 켠 사용자는 ThemeToggle이 전환 없이 바로 바꾼다.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-theme);
+  animation-timing-function: ease;
+}
+
+/*
+ * 면접 결과에서 문항을 바꿀 때(QuestionDetail). 흰 카드 틀은 그대로 두고 안의 내용만 넘긴다.
+ * 이전 내용이 밀려나며 사라지고, 반쯤 사라졌을 때 새 내용이 반대쪽에서 들어온다. 오래 겹치면 두 장이 비쳐 어지럽다.
+ * 문항마다 내용 길이가 달라 틀 크기를 늘이고 줄이면 내용이 출렁여 보여서, 틀은 바로 새 크기로 둔다.
+ * view transition 의사 요소는 문서 루트에 붙어 CSS 모듈에 둘 수 없어 여기 둔다.
+ * 문항을 옮길 때만 페이지 전체(root)를 섞지 않는다. 그대로 두면 바뀌지 않은 곳까지 겹쳐 그려져 깜빡여 보인다.
+ * ResultView가 addTransitionType으로 단 종류로 가려, 같은 화면의 주간·야간 전환은 위의 root 겹침을 그대로 쓴다.
+ */
+html:active-view-transition-type(result-next, result-previous)::view-transition-old(root),
+html:active-view-transition-type(result-next, result-previous)::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(.result-next),
+::view-transition-group(.result-previous) {
+  animation: none;
+}
+
+::view-transition-old(.result-next),
+::view-transition-old(.result-previous) {
+  animation: 220ms cubic-bezier(0.4, 0, 0.6, 1) both result-leave;
+}
+
+::view-transition-new(.result-next),
+::view-transition-new(.result-previous) {
+  animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both result-arrive;
+}
+
+::view-transition-old(.result-next) {
+  --result-shift: -2.5rem;
+}
+
+::view-transition-new(.result-next) {
+  --result-shift: 2.5rem;
+}
+
+::view-transition-old(.result-previous) {
+  --result-shift: 2.5rem;
+}
+
+::view-transition-new(.result-previous) {
+  --result-shift: -2.5rem;
+}
+
+@keyframes result-leave {
+  to {
+    opacity: 0;
+    transform: translateX(var(--result-shift));
+  }
+}
+
+@keyframes result-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--result-shift));
+  }
+}
+
+/*
+ * 헤더 메뉴끼리 옮겨 갈 때(TopBar). 밑줄만 새 메뉴 자리로 미끄러지고, 본문은 겹치지 않고 바로 바뀐다.
+ */
+html:active-view-transition-type(nav-menu)::view-transition-old(root),
+html:active-view-transition-type(nav-menu)::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(.nav-underline) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --page-gutter: var(--space-5);
+  }
+}
+
+/* 야간 모드에서 인쇄해도 종이는 흰 바탕으로 뽑는다(면접 결과 보고서 PrintReport) */
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+}

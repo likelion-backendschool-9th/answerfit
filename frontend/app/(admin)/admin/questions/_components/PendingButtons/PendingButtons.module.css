@@ -1,0 +1,51 @@
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.reject,
+.approve {
+  min-height: 2.5rem;
+  padding: 0;
+}
+
+.reject {
+  width: 5rem;
+}
+
+.approve {
+  width: 11rem;
+}
+
+.error {
+  margin-top: var(--space-2);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.required {
+  color: var(--color-danger);
+}
+
+.textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  line-height: var(--leading-body);
+  resize: vertical;
+}

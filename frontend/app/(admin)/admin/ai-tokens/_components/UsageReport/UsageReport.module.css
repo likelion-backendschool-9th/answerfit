@@ -1,0 +1,204 @@
+/* 계열 색은 검증한 범주 팔레트의 1·2번(파랑·주황)이다. 색만으로 구분하지 않게 이름과 숫자를 함께 둔다 */
+.report {
+  --claude: #257de0;
+  --gpt: #f47230;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.claude {
+  background: var(--claude);
+}
+
+.gpt {
+  background: var(--gpt);
+}
+
+.blockTitle {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+section > .blockTitle {
+  margin-bottom: var(--space-2);
+}
+
+.sub {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-full);
+  vertical-align: middle;
+}
+
+.bar {
+  display: flex;
+  height: 1.5rem;
+  overflow: hidden;
+  gap: var(--space-px-2);
+  border-radius: var(--radius-xs);
+}
+
+.segment {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  color: var(--color-text-inverse);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.edges {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.periods {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.periods li {
+  display: grid;
+  grid-template-columns: 6rem 10rem 4rem 6rem;
+  align-items: center;
+  padding: var(--space-1) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.periods li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.periodName {
+  font-weight: 500;
+}
+
+.num {
+  text-align: right;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-4);
+}
+
+@media (max-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.caption {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: left;
+}
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table thead th {
+  height: 2.25rem;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table td,
+.table tbody th {
+  height: 2.5rem;
+  padding: 0 var(--space-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table thead .name,
+.table tbody th {
+  padding-left: var(--space-4);
+  text-align: left;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table tbody th :global(span:last-child) {
+  margin-left: var(--space-2);
+}
+
+.table tbody tr + tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.few td,
+.fewCell {
+  color: var(--color-text-muted);
+}
+
+.unused {
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.table .unused {
+  text-align: left;
+}
+
+.failed {
+  color: var(--color-danger);
+}
+
+.count {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.note {
+  margin-top: var(--space-2);
+  text-align: right;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-sm);
+}

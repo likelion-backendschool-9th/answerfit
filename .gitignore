@@ -1,0 +1,9 @@
+.DS_Store
+.idea/
+*.iml
+.vscode/
+/.env
+
+# Local document and interview originals
+.local-data/
+**/.local-data/

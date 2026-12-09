@@ -1,0 +1,106 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/cs/turn-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "mainQuestion": {
+      "questionId": 201,
+      "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+      "category": "데이터베이스",
+      "modelAnswer": "B+Tree로 정렬해 O(log N)에 찾습니다. 쓰기 비용이 늘고 카디널리티가 낮으면 효과가 작습니다.",
+      "keywords": [
+        "B+Tree",
+        "정렬",
+        "O(log N)",
+        "쓰기 비용",
+        "카디널리티"
+      ],
+      "modelAnswerEmbedding": {
+        "model": "<임베딩 모델 ID>",
+        "vector": [
+          0.6,
+          0.8
+        ]
+      }
+    },
+    "currentTurn": {
+      "questionId": 205,
+      "kind": "FOLLOW_UP",
+      "text": "값의 종류가 적은 컬럼에서는 효과가 어떻게 달라지나요?",
+      "answerText": "값의 종류가 적으면 카디널리티가 낮아서 범위를 많이 못 좁힙니다."
+    },
+    "previousTurns": [
+      {
+        "questionId": 201,
+        "kind": "MAIN",
+        "text": "인덱스가 조회를 빠르게 하는 원리와 단점을 설명해 주세요.",
+        "answerText": "인덱스는 B+Tree로 정렬되어 조회가 빠르고 대신 쓰기 비용이 늘어납니다."
+      }
+    ],
+    "followUpCount": 1,
+    "supplementUsed": true,
+    "sttRetryCount": 0
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "precheck": "VALID",
+    "judgment": {
+      "criteria": [
+        {
+          "criterionId": "U1-C1",
+          "observed": "partial",
+          "originalObserved": "partial",
+          "evidence": "카디널리티가 낮아서 범위를 많이 못 좁힙니다",
+          "evidenceFlag": null,
+          "reasoning": "답변과 모범답안을 비교함"
+        },
+        {
+          "criterionId": "U3-C1",
+          "observed": "not_observed",
+          "originalObserved": "not_observed",
+          "evidence": "",
+          "evidenceFlag": null,
+          "reasoning": "답변과 모범답안을 비교함"
+        },
+        {
+          "criterionId": "U3-C2",
+          "observed": "mostly",
+          "originalObserved": "mostly",
+          "evidence": "카디널리티가 낮아서 범위를 많이 못 좁힙니다",
+          "evidenceFlag": null,
+          "reasoning": "답변과 모범답안을 비교함"
+        },
+        {
+          "criterionId": "U4-C1",
+          "observed": "not_observed",
+          "originalObserved": "not_observed",
+          "evidence": "",
+          "evidenceFlag": null,
+          "reasoning": "답변과 모범답안을 비교함"
+        }
+      ],
+      "keywords": null,
+      "delivery": [],
+      "misconceptions": [],
+      "offTopic": false
+    },
+    "similarity": null,
+    "branch": "PARTIAL",
+    "recommendedAction": "NEXT_MAIN",
+    "followUp": null,
+    "warnings": [],
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "cs_turn_evaluation",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-cs-v4-2026-12-01",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}

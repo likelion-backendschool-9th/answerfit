@@ -1,0 +1,109 @@
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.table {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-sm);
+  text-align: left;
+}
+
+.table th {
+  height: 2.5rem;
+  padding: 0 var(--space-3);
+  background: var(--color-text);
+  color: var(--color-text-inverse);
+  font-weight: 500;
+}
+
+.table td {
+  padding: var(--space-2) var(--space-3);
+  vertical-align: middle;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--space-4);
+}
+
+.table tbody tr + tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.date {
+  width: 9rem;
+}
+
+.views {
+  width: 5rem;
+}
+
+.tools {
+  width: 9rem;
+}
+
+.title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.table .action {
+  padding-right: var(--space-4);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 var(--space-2h);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button + .button {
+  margin-left: var(--space-2);
+}
+
+.danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.danger:hover {
+  background: var(--color-danger-row);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

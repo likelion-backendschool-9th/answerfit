@@ -1,0 +1,236 @@
+/* 제목 줄만 안쪽 여백을 두고, 시트는 화면 폭을 다 쓴다 */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 0 var(--space-6) var(--space-5);
+}
+
+.title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: var(--leading-xl);
+  letter-spacing: -0.02em;
+}
+
+.description {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.button {
+  width: auto;
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 리본: 엑셀 위쪽의 도구 띠 */
+.ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-6);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 리본 바탕과 구분되도록 입력창을 흰 바탕으로 */
+.ribbon .search {
+  width: 15rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.segments {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.segmentsLabel {
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.segment {
+  min-height: 2.5rem;
+  padding: 0 var(--space-3h);
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segment[aria-checked="true"] {
+  background: var(--color-chip);
+  color: var(--color-accent);
+}
+
+.segment:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 상태 표시줄: 엑셀 아래쪽 띠 */
+.statusBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0 var(--space-4);
+  min-height: 2.25rem;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+.status,
+.hint {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+.status {
+  padding-left: var(--space-6);
+}
+
+.hint {
+  margin-left: auto;
+  padding-right: var(--space-6);
+}
+
+.view {
+  min-width: 0;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.box {
+  padding: var(--space-12) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 모바일은 표 대신 카드 목록. 상태 표시줄은 목록 위로 올린다 */
+.desktop,
+.segments,
+.tools .bulkDelete,
+.hint {
+  display: none;
+}
+
+.mobile {
+  padding: var(--space-4) var(--space-5);
+}
+
+@media (min-width: 40rem) {
+  .desktop {
+    display: block;
+  }
+
+  .segments,
+  .tools .bulkDelete,
+  .hint {
+    display: flex;
+  }
+
+  .mobile {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .top,
+  .ribbon {
+    padding-inline: var(--space-5);
+  }
+
+  .statusBar {
+    order: -1;
+  }
+
+  .status {
+    padding: var(--space-2) var(--space-5);
+  }
+
+  .tools,
+  .ribbon .search {
+    width: 100%;
+  }
+}
+
+/* 표 위 오른쪽의 전체 저장 상태 */
+.allSaved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.allSaved svg {
+  color: var(--color-success);
+}
+
+.failed {
+  color: var(--color-danger);
+  font-weight: 500;
+}
+
+.failed .link {
+  color: inherit;
+  font-size: inherit;
+}

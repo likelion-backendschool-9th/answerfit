@@ -1,0 +1,631 @@
+.report {
+  display: none;
+}
+
+/* 예외: 인쇄 전용. 종이(A4)에 맞춰 mm·pt로 잡는다 */
+@media print {
+  /* 여백은 쪽(.sheet)이 직접 둔다. 표지를 종이 끝까지 칠하려면 인쇄 여백이 없어야 한다 */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  /*
+   * 야간 모드에서 인쇄해도 종이는 흰 바탕이라 주간 색을 쓴다.
+   * 사용자가 인쇄 창에서 배경 그래픽을 끄더라도 색 면과 점수 색이 남게 한다
+   */
+  .report {
+    --color-text: var(--palette-text-light);
+    --color-text-muted: var(--palette-text-sub-light);
+    --color-border: var(--palette-line-light);
+    --color-primary: var(--palette-brand-light);
+    --color-accent: var(--palette-accent-light);
+    --report-soft: #f3f6fd;
+    --report-line: #d8e0f4;
+
+    display: block;
+    color: var(--color-text);
+    font-size: 9pt;
+    line-height: 1.6;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* A4 한 장. 내용이 넘치면 다음 장으로 이어지고, 다음 문항은 늘 새 장에서 시작한다 */
+  .sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 210mm;
+    min-height: 296mm;
+    padding: 14mm 18mm 12mm;
+    break-after: page;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+  }
+
+  .sheetHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 3mm;
+    border-bottom: 0.75pt solid var(--report-line);
+  }
+
+  .sheetBrand {
+    display: flex;
+    align-items: center;
+    gap: 5pt;
+  }
+
+  .sheetWordmark {
+    --wordmark-height: 10pt;
+  }
+
+  .sheetSection {
+    color: var(--color-text-muted);
+    font-size: 8pt;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  .sheetBody {
+    flex: 1;
+    padding-top: 6mm;
+  }
+
+  .sheetFoot {
+    display: flex;
+    justify-content: space-between;
+    gap: 8mm;
+    margin-top: 5mm;
+    padding-top: 3mm;
+    border-top: 0.75pt solid var(--report-line);
+    color: var(--color-text-muted);
+    font-size: 7.5pt;
+  }
+
+  /* ── 표지 ── */
+  .cover {
+    padding: 0;
+  }
+
+  .coverTop {
+    padding: 22mm 20mm 18mm;
+    background: var(--color-primary);
+    color: var(--palette-background-light);
+  }
+
+  .coverBrand {
+    display: flex;
+    align-items: center;
+    gap: 8pt;
+  }
+
+  .coverWordmark {
+    --wordmark-height: 17pt;
+  }
+
+  .coverEyebrow {
+    margin-top: 34mm;
+    color: color-mix(in srgb, var(--color-accent) 55%, var(--palette-background-light));
+    font-family: var(--font-mono);
+    font-size: 8.5pt;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+  }
+
+  .coverTitle {
+    margin-top: 4pt;
+    font-size: 34pt;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+  }
+
+  .coverName {
+    margin-top: 10pt;
+    padding-top: 10pt;
+    border-top: 0.75pt solid rgb(255 255 255 / 25%);
+    color: color-mix(in srgb, var(--color-accent) 15%, var(--palette-background-light));
+    font-size: 13pt;
+    font-weight: 500;
+  }
+
+  .coverBody {
+    flex: 1;
+    padding: 16mm 20mm 0;
+  }
+
+  .coverScore {
+    display: flex;
+    align-items: center;
+    gap: 10mm;
+    padding-bottom: 12mm;
+    border-bottom: 0.75pt solid var(--report-line);
+  }
+
+  .coverScoreName {
+    color: var(--color-text-muted);
+    font-size: 9pt;
+  }
+
+  .coverScoreGrade {
+    margin-top: 3pt;
+    font-size: 12pt;
+  }
+
+  .coverScoreGrade .grade {
+    font-size: 11pt;
+    padding: 1pt 9pt;
+  }
+
+  .coverScoreNote {
+    margin-top: 6pt;
+    color: var(--color-text-muted);
+    font-size: 9pt;
+  }
+
+  .coverInfo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7mm 12mm;
+    margin: 12mm 0 0;
+  }
+
+  .coverInfo div {
+    padding-left: 9pt;
+    border-left: 2pt solid var(--color-accent);
+  }
+
+  .coverInfo dt {
+    color: var(--color-text-muted);
+    font-size: 8pt;
+  }
+
+  .coverInfo dd {
+    margin: 2pt 0 0;
+    font-size: 11pt;
+    font-weight: 600;
+  }
+
+  .coverFoot {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 20mm 14mm;
+    padding-top: 4mm;
+    border-top: 0.75pt solid var(--report-line);
+    color: var(--color-text-muted);
+    font-size: 7.5pt;
+  }
+
+  /* ── 점수 링 · 막대 · 배지 ── */
+  .ring {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+  }
+
+  .ring svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+
+  .lg {
+    width: 40mm;
+    height: 40mm;
+  }
+
+  .md {
+    width: 24mm;
+    height: 24mm;
+  }
+
+  .ringTrack,
+  .ringValue {
+    fill: none;
+    stroke-width: 8;
+  }
+
+  .ringTrack {
+    stroke: #eceef3;
+  }
+
+  .ringValue {
+    stroke-linecap: round;
+  }
+
+  .ringValue.good {
+    stroke: var(--palette-success-light);
+  }
+
+  .ringValue.neutral {
+    stroke: var(--color-accent);
+  }
+
+  .ringValue.bad {
+    stroke: var(--palette-caution-light);
+  }
+
+  .ringText {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    line-height: 1.1;
+  }
+
+  .ringText strong {
+    color: var(--color-primary);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .lg .ringText strong {
+    font-size: 30pt;
+  }
+
+  .md .ringText strong {
+    font-size: 17pt;
+  }
+
+  .ringText span {
+    color: var(--color-text-muted);
+    font-size: 7.5pt;
+  }
+
+  .bars {
+    display: grid;
+    flex: 1;
+    gap: 7pt;
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 20mm minmax(0, 1fr) 12mm 15mm;
+    align-items: center;
+    gap: 8pt;
+  }
+
+  .barName {
+    color: var(--color-text-muted);
+    font-size: 8.5pt;
+  }
+
+  .barTrack {
+    height: 5pt;
+    border-radius: 3pt;
+    background: var(--palette-line-light);
+    overflow: hidden;
+  }
+
+  .barValue {
+    display: block;
+    height: 100%;
+    border-radius: 3pt;
+  }
+
+  .barValue.good {
+    background: var(--palette-success-light);
+  }
+
+  .barValue.neutral {
+    background: var(--color-accent);
+  }
+
+  .barValue.bad {
+    background: var(--palette-caution-light);
+  }
+
+  .barNumber {
+    font-size: 10pt;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .grade {
+    display: inline-block;
+    padding: 0 5pt;
+    border-radius: 3pt;
+    font-size: 7.5pt;
+    font-weight: 600;
+    line-height: 1.7;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .grade.good {
+    background: color-mix(in srgb, var(--palette-success-light) 12%, var(--palette-background-light));
+    color: var(--palette-success-light);
+  }
+
+  .grade.neutral {
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--palette-background-light));
+    color: var(--color-accent);
+  }
+
+  .grade.bad {
+    background: color-mix(in srgb, var(--palette-caution-light) 10%, var(--palette-background-light));
+    color: var(--palette-caution-light);
+  }
+
+  /* ── 종합 평가 쪽 ── */
+  .pageTitle {
+    display: flex;
+    align-items: center;
+    gap: 6pt;
+    color: var(--color-primary);
+    font-size: 13pt;
+    font-weight: 700;
+  }
+
+  .pageTitle + * {
+    margin-top: 5mm;
+  }
+
+  * + .pageTitle {
+    margin-top: 10mm;
+  }
+
+  .pageTitle span {
+    padding: 0 4pt;
+    border-radius: 2pt;
+    background: var(--color-primary);
+    color: var(--palette-background-light);
+    font-family: var(--font-mono);
+    font-size: 8pt;
+    line-height: 1.6;
+  }
+
+  .overview,
+  .scorePanel {
+    display: flex;
+    align-items: center;
+    gap: 9mm;
+    padding: 4.5mm 7mm;
+    border-radius: 5pt;
+    background: var(--report-soft);
+  }
+
+  .scale {
+    margin-top: 3mm;
+    color: var(--color-text-muted);
+    font-size: 7.5pt;
+  }
+
+  .highlights {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4mm;
+    margin-top: 6mm;
+  }
+
+  .highlight {
+    padding: 4mm 5mm;
+    border-left: 2.5pt solid;
+    border-radius: 0 4pt 4pt 0;
+  }
+
+  .highlight.good {
+    border-color: var(--palette-success-light);
+    background: color-mix(in srgb, var(--palette-success-light) 7%, var(--palette-background-light));
+  }
+
+  .highlight.bad {
+    border-color: var(--palette-caution-light);
+    background: color-mix(in srgb, var(--palette-caution-light) 6%, var(--palette-background-light));
+  }
+
+  .highlightName {
+    color: var(--color-text-muted);
+    font-size: 7.5pt;
+    font-weight: 600;
+  }
+
+  .highlightQuestion {
+    margin-top: 2pt;
+    font-weight: 600;
+  }
+
+  .highlightQuestion strong {
+    margin-right: 3pt;
+    color: var(--color-accent);
+    font-family: var(--font-mono);
+  }
+
+  .highlightScore {
+    margin-top: 2pt;
+    color: var(--color-primary);
+    font-size: 13pt;
+    font-weight: 800;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+
+  .table th {
+    padding: 5pt 7pt;
+    background: var(--color-primary);
+    color: var(--palette-background-light);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .table td {
+    padding: 5pt 7pt;
+    border-bottom: 0.75pt solid var(--color-border);
+  }
+
+  .table th:nth-child(n + 3),
+  .table td:nth-child(n + 3) {
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .table tbody tr:nth-child(even) {
+    background: var(--palette-fill-light);
+  }
+
+  .label {
+    color: var(--color-accent);
+    font-family: var(--font-mono);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .followRow td:nth-child(-n + 2) {
+    padding-left: 16pt;
+  }
+
+  .pageRef {
+    color: var(--color-text-muted);
+  }
+
+  /* ── 문항 쪽 ── */
+  .questionHead {
+    display: flex;
+    align-items: center;
+    gap: 8pt;
+  }
+
+  .questionLabel {
+    padding: 1pt 8pt;
+    border-radius: 3pt;
+    background: var(--color-primary);
+    color: var(--palette-background-light);
+    font-family: var(--font-mono);
+    font-size: 11pt;
+    font-weight: 700;
+  }
+
+  .questionMeta {
+    color: var(--color-text-muted);
+    font-size: 8.5pt;
+    font-weight: 500;
+  }
+
+  .question {
+    margin: 3mm 0 4.5mm;
+    color: var(--color-primary);
+    font-size: 14pt;
+    font-weight: 700;
+    line-height: 1.45;
+    letter-spacing: -0.02em;
+  }
+
+  .blockTitle {
+    margin-top: 5mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1.5pt solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: 10.5pt;
+    font-weight: 700;
+  }
+
+  .transcript {
+    margin: 2.5mm 0 0;
+    padding: 3mm 4.5mm;
+    border-left: 2.5pt solid var(--color-accent);
+    background: var(--palette-fill-light);
+    color: var(--color-text);
+    line-height: 1.75;
+  }
+
+  .feedback {
+    margin: 0;
+  }
+
+  .feedback > div {
+    display: grid;
+    grid-template-columns: 24mm minmax(0, 1fr);
+    gap: 5mm;
+    padding: 2.5mm 0;
+    border-bottom: 0.75pt solid var(--color-border);
+    break-inside: avoid;
+  }
+
+  .feedback dt {
+    color: var(--color-primary);
+    font-size: 8.5pt;
+    font-weight: 700;
+  }
+
+  .feedback dd {
+    margin: 0;
+  }
+
+  .fitLine,
+  .fitText,
+  .note {
+    display: block;
+    margin-top: 1.5pt;
+  }
+
+  /* 답한 경험과 더 맞는 경험은 한 줄에 둔다 */
+  .fitPair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10pt;
+  }
+
+  .fitLine {
+    color: var(--color-text-muted);
+    font-size: 8.5pt;
+  }
+
+  .note {
+    color: var(--palette-caution-light);
+    font-size: 8.5pt;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4pt;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .chips li {
+    padding: 0 7pt;
+    border: 0.75pt solid var(--color-border);
+    border-radius: 3pt;
+    font-size: 8pt;
+    font-weight: 500;
+    line-height: 1.9;
+  }
+
+  .chips .said {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--palette-success-light) 12%, var(--palette-background-light));
+    color: var(--palette-success-light);
+  }
+
+  .chips .missed {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--palette-alert-light) 12%, var(--palette-background-light));
+    color: var(--palette-alert-light);
+  }
+
+  .tip {
+    margin-top: 4mm;
+    padding: 3mm 4.5mm;
+    border-radius: 4pt;
+    background: color-mix(in srgb, var(--palette-caution-light) 8%, var(--palette-background-light));
+    break-inside: avoid;
+  }
+
+  .tipTitle {
+    margin-bottom: 1pt;
+    color: var(--palette-caution-light);
+    font-size: 8.5pt;
+    font-weight: 700;
+  }
+}

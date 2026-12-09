@@ -1,0 +1,257 @@
+{
+  "method": "POST",
+  "path": "/internal/v1/pt/thread-evaluations",
+  "request": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "companyType": "PRIVATE",
+    "article": {
+      "title": "클라우드 비용 급증에 기업들 최적화 나서",
+      "summary": "트래픽 증가로 클라우드 비용이 늘자 기업들이 캐시와 예약 인스턴스로 비용을 줄이고 있다.",
+      "press": "IT뉴스"
+    },
+    "memo": "캐시 vs 예약 인스턴스 비교",
+    "thread": {
+      "mainQuestionId": 501,
+      "intent": "PT_PRESENTATION",
+      "rubricMeta": {
+        "targetUnitIds": [
+          "U1",
+          "U2",
+          "U3",
+          "U4"
+        ],
+        "targetCriteriaIds": [
+          "U1-C1",
+          "U1-C2",
+          "U2-C1",
+          "U2-C2",
+          "U2-C3",
+          "U3-C1",
+          "U3-C2",
+          "U3-C3",
+          "U4-C1",
+          "U4-C2"
+        ]
+      },
+      "turns": [
+        {
+          "questionId": 501,
+          "kind": "MAIN",
+          "text": "고른 기사를 분석하고 적용 방안을 발표해 주세요.",
+          "answerText": "조회가 많은 상품 API에 캐시를 먼저 도입해 비용을 줄이겠습니다. 적중률과 월 비용을 지표로 보겠습니다.",
+          "precheck": "VALID"
+        },
+        {
+          "questionId": 502,
+          "kind": "FOLLOW_UP",
+          "text": "예약 인스턴스 대신 캐시를 고른 이유는 무엇인가요?",
+          "answerText": "조회가 쓰기보다 열 배 많아서 캐시 효과가 크다고 봤습니다.",
+          "precheck": "VALID"
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "response": {
+    "requestId": "0b0f7f0e-6a3c-4f5e-9d0e-0c8a0f5b1a11",
+    "mainQuestionId": 501,
+    "rubricVersion": "private-v4-2026-12-01/private-pt-v5-2026-12-07",
+    "status": "DONE",
+    "criteria": [
+      {
+        "criterionId": "U1-C1",
+        "unitId": "U1",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U1-C2",
+        "unitId": "U1",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U2-C1",
+        "unitId": "U2",
+        "observed": "mostly",
+        "originalObserved": "mostly",
+        "basis": "ACTUAL",
+        "evidence": "조회가 많은 상품 API에 캐시를 먼저 도입해",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U2-C2",
+        "unitId": "U2",
+        "observed": "partial",
+        "originalObserved": "partial",
+        "basis": "ACTUAL",
+        "evidence": "캐시 vs 예약 인스턴스 비교",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U2-C3",
+        "unitId": "U2",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U3-C1",
+        "unitId": "U3",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U3-C2",
+        "unitId": "U3",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U3-C3",
+        "unitId": "U3",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U4-C1",
+        "unitId": "U4",
+        "observed": "full",
+        "originalObserved": "full",
+        "basis": "ACTUAL",
+        "evidence": "조회가 쓰기보다 열 배 많아서",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      },
+      {
+        "criterionId": "U4-C2",
+        "unitId": "U4",
+        "observed": "not_observed",
+        "originalObserved": "not_observed",
+        "basis": "ACTUAL",
+        "evidence": "",
+        "evidenceFlag": null,
+        "reasoning": "발표에서 드러남"
+      }
+    ],
+    "delivery": [
+      {
+        "name": "핵심 메시지",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "name": "구성",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      },
+      {
+        "name": "근거 자료",
+        "level": "중",
+        "originalLevel": "중",
+        "evidence": "",
+        "evidenceFlag": null
+      }
+    ],
+    "scores": {
+      "units": [
+        {
+          "unitId": "U1",
+          "ratio": null,
+          "level": null,
+          "points": null,
+          "measuredCriteria": 0,
+          "totalCriteria": 2
+        },
+        {
+          "unitId": "U2",
+          "ratio": 0.55,
+          "level": "보통",
+          "points": 70.0,
+          "measuredCriteria": 2,
+          "totalCriteria": 3
+        },
+        {
+          "unitId": "U3",
+          "ratio": null,
+          "level": null,
+          "points": null,
+          "measuredCriteria": 0,
+          "totalCriteria": 3
+        },
+        {
+          "unitId": "U4",
+          "ratio": 1.0,
+          "level": "탁월",
+          "points": 100.0,
+          "measuredCriteria": 1,
+          "totalCriteria": 2
+        }
+      ],
+      "jobScore": 82.0,
+      "basicScore": 70.0,
+      "totalScore": 80.2,
+      "partial": false,
+      "zeroReason": null
+    },
+    "feedback": {
+      "summary": "적용 대상과 지표를 구체적으로 정했습니다.",
+      "strengths": [
+        "질문의 요지에 바로 답했습니다."
+      ],
+      "improvements": [
+        "메모에 쓴 대안 비교를 발표에서도 말해 보세요."
+      ],
+      "questionIntent": "기사를 서비스 개선 제안으로 바꾸는 능력을 확인합니다.",
+      "betterAnswerDirection": "대안 두 가지를 비교한 뒤 고른 이유를 말해 보세요.",
+      "studyKeywords": [
+        "캐시 무효화"
+      ],
+      "notVerified": [
+        "기사 원문이 아닌 제목과 요약을 기준으로 기사 이해를 판정했습니다."
+      ]
+    },
+    "blindViolations": [],
+    "warnings": [],
+    "llm": {
+      "provider": "openai",
+      "model": "<모델 ID>",
+      "promptId": "pt_thread_evaluation",
+      "promptVersion": "v1",
+      "promptHash": "0123456789abcdef",
+      "rubricVersion": "private-v4-2026-12-01/private-pt-v5-2026-12-07",
+      "inputTokens": 1200,
+      "outputTokens": 300,
+      "latencyMs": 1500
+    }
+  }
+}

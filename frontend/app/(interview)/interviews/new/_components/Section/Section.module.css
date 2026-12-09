@@ -1,0 +1,21 @@
+.section + .section {
+  margin-top: var(--space-8);
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-lg);
+  letter-spacing: -0.02em;
+}
+
+.description {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.body {
+  margin-top: var(--space-3);
+}
