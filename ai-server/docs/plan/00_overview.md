@@ -9,7 +9,7 @@
 | 경험(프로젝트 심층) | P0 | 구현 | `10_experience.md` |
 | CS | P0 | 구현 | `20_cs.md` |
 | 인성/컬쳐핏 | P1 | P0 두 유형 완료 후 구현 | `30_personality.md` |
-| PT | P1 | **보류**. 확장 지점만 남김 | `40_pt.md` |
+| PT | P1 | 구현(#91·#145). 사기업 기사 견해 발표, 공기업 NCS 발표과제 | `40_pt.md` |
 | 약점 기반 문제 추천(팀원 13-1) | 기획서에 없음 | **P2, MVP 제외** | `90_recommendation.md` |
 
 트랙(`company_type`): **PRIVATE만 구현**한다. PUBLIC은 레지스트리 자리와 오류 응답만 만든다. 공기업 평가 기준 파일(`exp_guide.json`, `pt_tasks.json`, 공기업 common)을 받으면 같은 구조로 연결한다. 사기업 기준으로 공기업을 대신 채점하지 않는다.

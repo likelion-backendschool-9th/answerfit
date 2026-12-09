@@ -10,7 +10,7 @@ Claude Code 작업 규칙: 이 문서에서 "결정"이 있는 항목은 그대�
 |---|---|---|---|
 | C1 | 팀원: "기존 OpenAI TTS 재사용" / 기획: STT·TTS는 Azure AI Speech | Azure. OpenAI는 LLM·임베딩만 (고침 2026-12-03: 비용 때문에 STT는 Groq Whisper, TTS는 키 없는 Edge 소리 내어 읽기) | 결정 |
 | C2 | 팀원: Python이 pgvector 직접 검색 / 사용자 제약: Python DB 연결 없음 | 벡터 저장·검색은 Spring, Python은 임베딩 생성·재정렬만 | 결정 |
-| C3 | JSON·`_prompt_rules`: `not_observed` / 프로토: `not_measured`, PT `not_applicable` / 팀원: `not_measured` 권장 | `not_observed` 하나로 통일. 사기업 JSON 4개와 프롬프트 규칙이 이미 이 이름이고, Python 코드는 새로 쓰므로 바꿀 비용이 없음. `not_applicable`은 PT를 붙일 때 결정 | 결정 |
+| C3 | JSON·`_prompt_rules`: `not_observed` / 프로토: `not_measured`, PT `not_applicable` / 팀원: `not_measured` 권장 | `not_observed` 하나로 통일. 사기업 JSON 4개와 프롬프트 규칙이 이미 이 이름이고, Python 코드는 새로 쓰므로 바꿀 비용이 없음. `not_applicable`은 공통 enum에 넣지 않고 공기업 PT 프롬프트에서만 받아 `not_observed`로 바꾼다(40_pt) | 결정 |
 | C4 | JSON `_precheck.min_chars=20` / 프로토 `MIN_MAIN_ANSWER_CHARS=10` | JSON 값만 읽고 코드 상수 삭제. 유형 JSON에 `_precheck.min_chars`가 있으면 우선(CS에서 짧은 정답이 0점 처리되는지 검증 세트로 확인 후 조정) | 결정 + 확인 필요 |
 | C5 | JSON: 근거 부족 시 한 단계 하향 / 프로토: full·mostly 모두 partial | 한 단계(full→mostly, mostly→partial, 상→중) | 결정 |
 | C6 | JSON `situational_cap` / 프로토 `ScoreConfig`가 읽지 않음 | 읽고 적용. 준거마다 `basis` 판정 + 인성은 가정형 질문 턴 근거를 코드로도 확인 | 결정 |
