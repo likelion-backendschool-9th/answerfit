@@ -52,6 +52,27 @@ class NaverNewsSearchTest {
     }
 
     @Test
+    void API_HUB가_JSON을_text_plain으로_보내도_읽는다() throws Exception {
+        // 실제 API HUB 응답은 본문이 JSON인데 Content-Type이 text/plain;charset=UTF-8이고, items 밖의 필드도 함께 온다.
+        server.expect(requestTo(REQUEST)).andRespond(withSuccess("""
+                {"lastBuildDate":"Wed, 09 Dec 2026 17:45:47 +0900","total":515607,"start":1,"display":50,"items":[
+                  {"title":"AI 규제","originallink":"https://www.zdnet.co.kr/view/9","link":"https://n.news.naver.com/9",
+                   "description":"요약","pubDate":"Wed, 09 Dec 2026 17:00:00 +0900"}
+                ]}
+                """, MediaType.parseMediaType("text/plain;charset=UTF-8")));
+
+        assertThat(search.search("클라우드", 50)).containsExactly(new NewsItem("AI 규제", "요약", "zdnet.co.kr",
+                "https://www.zdnet.co.kr/view/9", Instant.parse("2026-12-09T08:00:00Z")));
+    }
+
+    @Test
+    void 응답이_JSON이_아니면_Unavailable() {
+        server.expect(requestTo(REQUEST)).andRespond(withSuccess("<html>점검 중</html>", MediaType.TEXT_HTML));
+
+        assertThatThrownBy(() -> search.search("클라우드", 50)).isInstanceOf(NewsSearch.Unavailable.class);
+    }
+
+    @Test
     void 키가_없으면_부르지_않고_Unavailable() {
         NaverNewsSearch blank = new NaverNewsSearch(RestClient.builder(), "", "");
 
