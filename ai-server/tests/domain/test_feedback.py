@@ -30,3 +30,9 @@ def test_removes_only_score_sentences() -> None:
         == "좋습니다. 이어서 말해 보세요."
     )
     assert remove_sentences("우수합니다.", has_score_words) == ""
+
+
+def test_keeps_markdown_paragraphs_when_removing() -> None:
+    text = "**구조**가 좋습니다. 85점입니다.\n\n수치를 더해 보세요."
+    assert remove_sentences(text, has_score_words) == "**구조**가 좋습니다.\n\n수치를 더해 보세요."
+    assert remove_sentences("85점입니다.\n\n수치를 더해 보세요.", has_score_words) == "수치를 더해 보세요."

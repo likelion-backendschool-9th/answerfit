@@ -139,7 +139,7 @@
       "provider": "openai",
       "model": "<모델 ID>",
       "promptId": "personality_thread_evaluation",
-      "promptVersion": "v1",
+      "promptVersion": "v2",
       "promptHash": "0123456789abcdef",
       "rubricVersion": "private-v4-2026-12-01/private-personality-v4-2026-12-01",
       "inputTokens": 1200,
