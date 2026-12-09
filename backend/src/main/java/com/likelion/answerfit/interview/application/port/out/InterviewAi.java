@@ -23,9 +23,6 @@ public interface InterviewAi {
      */
     PtQuestions generatePtQuestions(PtQuestionInput input) throws AiFailure;
 
-    /** 공기업 PT 발표과제 목록(NCS). 회차를 만들 때 이 중 후보를 고른다. */
-    List<PtTask> publicPtTasks(String requestId) throws AiFailure;
-
     /** 모범답안을 임베딩한다. CS 답변 유사도에 다시 쓴다. */
     Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure;
 
@@ -45,9 +42,6 @@ public interface InterviewAi {
     record PtQuestionInput(String requestId, CompanyType companyType, String taskId, String articleTitle,
                            String articleSummary, String articlePress, String presentation, String memo,
                            int presentationSeconds, int questionCount) {}
-
-    /** 공기업 PT 발표과제. artifact는 메모에 꼭 적어야 하는 산출물(none·code·diagram)이다. */
-    record PtTask(String taskId, String track, String title, String instruction, String background, String artifact) {}
 
     /** presentationMeta는 발표 문항에 저장할 {"rubricMeta": ...}다. 발표와 질의응답을 한 스레드로 판정할 때 쓴다. */
     record PtQuestions(List<GeneratedQuestion> questions, JsonNode presentationMeta) {}

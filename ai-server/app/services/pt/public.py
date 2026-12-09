@@ -32,9 +32,6 @@ from app.schemas.pt import (
     PtQuestion,
     PtQuestionSetRequest,
     PtQuestionSetResponse,
-    PtTask,
-    PtTaskList,
-    PtTaskListRequest,
     PtThreadRequest,
 )
 from app.schemas.scoring import ZeroReason
@@ -54,24 +51,6 @@ GENERAL = "GENERAL"
 MAX_QUESTION_CHARS = 500
 # Spring은 질의응답 질문의 의도를 판정 요청에 다시 보내지 않는다.
 DEFAULT_INTENT = "발표에서 말한 내용을 실제로 어떻게 수행할지 확인"
-
-
-def offered_tasks(request: PtTaskListRequest) -> PtTaskList:
-    """회원에게 후보로 보여 줄 과제. Spring이 회차를 만들 때 이 중 3개를 고른다."""
-    return PtTaskList(
-        request_id=request.request_id,
-        tasks=[
-            PtTask(
-                task_id=task["id"],
-                track=task["track"],
-                title=task["title"],
-                instruction=task["instruction"],
-                background=task["background"],
-                artifact=task["requires_artifact"],
-            )
-            for task in load_public_pt().offered
-        ],
-    )
 
 
 def _task(data: PublicPt, task_id: str | None) -> dict[str, Any]:

@@ -6,7 +6,7 @@ import type { InterviewRecord } from "@/features/interview/records";
 import { analysisAt } from "@/features/interview/analysis";
 import type { AnswerInput, Interview, InterviewSection, InterviewSetup, InterviewType, Question, RecordType } from "@/features/interview/types";
 import { listDemoGroups } from "./documents";
-import { createDemoPt, DEMO_PRESENTATION_TEXT, DEMO_PUBLIC_PRESENTATION_TEXT, finishDemoPresentation, isDemoPresented } from "./pt";
+import { createDemoPt, DEMO_PRESENTATION_TEXT, finishDemoPresentation, isDemoPresented } from "./pt";
 import { demoRecords, SAMPLE_ID } from "./records";
 import { buildItem, recordResult, sampleResult } from "./result";
 
@@ -117,7 +117,7 @@ export async function createDemoInterview({ company, mode, sections, groupId, de
   const id = `demo-${Date.now().toString(36)}`;
   const [{ type, count }] = sections;
   await write({ id, company, mode, type, count, sections, groupId, deleteAfter, startedAt: new Date().toISOString(), finishedAt: null, title: null, answers: [] });
-  if (type === "pt") await createDemoPt(id, company);
+  if (type === "pt") await createDemoPt(id);
   return id;
 }
 
@@ -132,9 +132,8 @@ export async function findDemoInterview(id: string): Promise<Interview | null> {
 const PRESENTATION_ID = "pt-presentation";
 
 /** 실제 서버처럼 발표가 첫 문항이고, 발표를 마치면 질의응답 질문이 붙는다 */
-async function ptQuestions({ id, count, company }: Saved): Promise<Question[]> {
-  const text = company === "public" ? DEMO_PUBLIC_PRESENTATION_TEXT : DEMO_PRESENTATION_TEXT;
-  const presentation: Question = { id: PRESENTATION_ID, type: "pt", category: "PT 발표", text, hint: "" };
+async function ptQuestions({ id, count }: Saved): Promise<Question[]> {
+  const presentation: Question = { id: PRESENTATION_ID, type: "pt", category: "PT 발표", text: DEMO_PRESENTATION_TEXT, hint: "" };
   const qna = (await isDemoPresented(id)) ? QUESTIONS.pt.slice(0, count).map((question) => ({ ...open(question), type: "pt" as const })) : [];
   return [presentation, ...qna];
 }
