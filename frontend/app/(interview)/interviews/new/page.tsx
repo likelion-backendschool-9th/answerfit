@@ -30,5 +30,6 @@ async function Setup({ searchParams }: Props) {
   const [groups, usage, params] = await Promise.all([getDocumentGroups(), getUsage(), searchParams]);
   const today = todayInSeoul(new Date());
   const initial = initialSetup(groups, params, today);
-  return <InterviewSetup key={JSON.stringify(initial)} initial={initial} groups={groups} today={today} usage={usage} />;
+  // 주소가 바뀔 때만 처음부터 다시 그린다. 서류 그룹을 새로 만들어 목록만 바뀌면 고른 값을 그대로 둔다
+  return <InterviewSetup key={JSON.stringify(params)} initial={initial} groups={groups} today={today} usage={usage} />;
 }

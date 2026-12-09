@@ -71,7 +71,7 @@ export function DocumentSection({ setup, groups, today, onChange }: Props) {
         </div>
         <ButtonLink variant="outline" size="lg" className={styles.manage} href="/my/documents">서류 관리·분석</ButtonLink>
       </Section>
-      <Modal open={creating} title="새 서류 그룹 등록" onClose={() => setCreating(false)}><DocumentGroupForm onClose={() => setCreating(false)} /></Modal>
+      <Modal open={creating} title="새 서류 그룹 등록" onClose={() => setCreating(false)}><DocumentGroupForm onClose={() => setCreating(false)} onCreated={(groupId) => onChange({ groupId })} /></Modal>
     </div>
   );
 }
