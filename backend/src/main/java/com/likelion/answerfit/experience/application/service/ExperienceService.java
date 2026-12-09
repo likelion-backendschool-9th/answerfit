@@ -8,6 +8,8 @@ import com.likelion.answerfit.experience.domain.exception.InvalidExperienceExcep
 import com.likelion.answerfit.experience.domain.model.Experience;
 import com.likelion.answerfit.experience.domain.model.Experience.Profile;
 import com.likelion.answerfit.experience.domain.model.ExperienceDetail;
+import com.likelion.answerfit.global.search.SearchHits;
+import com.likelion.answerfit.global.search.SearchKeyword;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,23 @@ public class ExperienceService implements ExperienceUseCase {
     @Override
     public List<Experience> list(Long userId) {
         return experiencePort.findAllByUserId(userId);
+    }
+
+    // shortcut: 회원 한 명의 경험(최대 수십 개)을 메모리에서 거른다. 많아지면 DB 검색으로 옮긴다
+    @Override
+    public SearchHits<Long> search(Long userId, String query) {
+        SearchKeyword keyword = SearchKeyword.of(query);
+        List<Long> ids = list(userId).stream()
+                .filter(experience -> keyword.isEmpty() || matches(keyword, experience))
+                .map(Experience::getId)
+                .toList();
+        return new SearchHits<>(ids, keyword.interpreted());
+    }
+
+    private static boolean matches(SearchKeyword keyword, Experience experience) {
+        Profile profile = experience.getProfile();
+        return keyword.matches(profile.title(), profile.organization(), profile.role())
+                || experience.getDetails().stream().anyMatch(detail -> keyword.matches(detail.getContent(), detail.getPerformance()));
     }
 
     @Override

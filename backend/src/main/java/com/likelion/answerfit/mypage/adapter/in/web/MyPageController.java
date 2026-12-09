@@ -6,7 +6,10 @@ import com.likelion.answerfit.mypage.domain.model.MyPageData.ArchiveQuestion;
 import com.likelion.answerfit.mypage.domain.model.MyPageData.InterviewRecord;
 import com.likelion.answerfit.mypage.domain.model.MyPageData.LikedAnswer;
 
+import com.likelion.answerfit.global.search.SearchHits;
+
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +36,13 @@ public class MyPageController {
     @GetMapping("/api/v1/interviews/records")
     public ApiResponse<List<InterviewRecord>> records(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.ok(myPage.records(member(jwt)));
+    }
+
+    @GetMapping("/api/v1/interviews/records/search")
+    public ApiResponse<SearchHits<String>> searchRecords(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "") @Size(max = 100, message = "검색어는 100자 이내로 입력해 주세요.") String q) {
+        return ApiResponse.ok(myPage.searchRecords(member(jwt), q));
     }
 
     @GetMapping("/api/v1/members/me/questions")
