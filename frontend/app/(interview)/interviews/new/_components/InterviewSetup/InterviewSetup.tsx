@@ -13,7 +13,17 @@ import styles from "./InterviewSetup.module.css";
 
 type Props = { initial: Setup; groups: DocumentGroup[]; today: string; usage: Usage };
 
-export function InterviewSetup({ initial, groups, today, usage }: Props) {
+/**
+ * Next.js(cacheComponents)는 떠난 화면을 Activity로 숨겨 두고 돌아오면 state를 그대로 보인다.
+ * 숨겨질 때 effect가 정리되므로 그때 key를 바꿔, 다시 들어오면 처음 설정부터 시작한다
+ */
+export function InterviewSetup(props: Props) {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => () => setVisit((count) => count + 1), []);
+  return <SetupForm key={visit} {...props} />;
+}
+
+function SetupForm({ initial, groups, today, usage }: Props) {
   const used = usage.remaining !== null && usage.remaining <= 0;
   const [step, setStep] = useState<1 | 2>(1);
   const [setup, setSetup] = useState(initial);
