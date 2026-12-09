@@ -115,5 +115,14 @@ def test_public_pt_section_counts_only_the_units_its_task_has() -> None:
     assert body["coverage"] == {"measuredUnits": ["U1"], "unmeasuredUnits": ["U2"]}
 
 
+def test_public_pt_judged_as_opinion_is_scored_with_the_opinion_rubric() -> None:
+    """공기업 PT도 기사 견해 발표라 사기업 PT 기준으로 판정된다. 판정한 기준의 버전으로 섹션 점수를 낸다."""
+    version = load_bundles()[InterviewType.PT, CompanyType.PRIVATE].version
+    opinion = thread(401, {"U1": 80.0, "U2": 70.0, "U3": 60.0, "U4": 90.0}, None, 72.0)
+    response = post([opinion], companyType="PUBLIC", interviewType="PT", rubricVersion=version)
+    assert response.status_code == 200, response.text
+    assert response.json()["coverage"]["unmeasuredUnits"] == []
+
+
 def test_needs_internal_token() -> None:
     assert post([ANSWERED], token="wrong").status_code == 401

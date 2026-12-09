@@ -26,7 +26,6 @@ import com.likelion.answerfit.interview.application.port.out.InterviewStore;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore.PtStart;
 import com.likelion.answerfit.interview.application.port.out.InterviewStore.SectionPlan;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch;
-import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewType;
 import com.likelion.answerfit.interview.entity.RunMode;
 import com.likelion.answerfit.storage.application.port.out.BlobStoragePort;
@@ -61,13 +60,11 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     private final Map<SpeechVoice, String> voices;
     private final Clock clock;
     private final PtArticlePicker articles;
-    private final PtTaskPicker tasks;
 
     public InterviewProgressService(InterviewStore store, Supplier<InterviewAi> ai, MemberUseCase members,
             UsageUseCase usages, BlobStoragePort files, Map<SpeechVoice, String> voices, Clock clock,
-            PtArticlePicker articles, PtTaskPicker tasks) {
+            PtArticlePicker articles) {
         this.articles = articles;
-        this.tasks = tasks;
         this.store = store;
         this.ai = ai;
         this.members = members;
@@ -97,7 +94,7 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
                             client.planPersonalityQuestions(store.personalitySource(memberId, part)), List.of());
                     case EXPERIENCE -> new SectionPlan(section, List.of(),
                             client.generateExperienceQuestions(store.experienceSource(memberId, setup.groupId(), part)));
-                    case PT -> new SectionPlan(section, List.of(), List.of(), ptStart(setup.company(), client));
+                    case PT -> new SectionPlan(section, List.of(), List.of(), ptStart());
                 });
             }
             return store.create(memberId, setup, plans);
@@ -107,19 +104,12 @@ public final class InterviewProgressService implements InterviewProgressUseCase 
     }
 
     /**
-     * 사기업은 뉴스 기사, 공기업은 NCS 발표과제가 후보다.
-     * 네이버 뉴스 키가 없거나 AI 서버에서 과제를 받지 못해 후보가 모자라면 회차를 만들지 않는다.
+     * 사기업·공기업 모두 뉴스 기사 3개가 후보다(AI·IT 이슈 견해 발표).
+     * 네이버 뉴스 키가 없거나 기사가 모자라면 회차를 만들지 않는다.
      */
-    private PtStart ptStart(CompanyType company, InterviewAi client) {
-        if (company == CompanyType.PUBLIC) {
-            try {
-                return PtStart.ofTasks(tasks.pick(client), clock.instant());
-            } catch (PtTaskPicker.Unavailable unavailable) {
-                throw new CustomException(ErrorCode.PT_TASKS_UNAVAILABLE);
-            }
-        }
+    private PtStart ptStart() {
         try {
-            return PtStart.ofArticles(articles.pick(), clock.instant());
+            return new PtStart(articles.pick(), clock.instant());
         } catch (NewsSearch.Unavailable unavailable) {
             throw new CustomException(ErrorCode.PT_ARTICLES_UNAVAILABLE);
         }

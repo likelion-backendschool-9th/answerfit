@@ -73,20 +73,4 @@ public class InterviewPtArticle {
         this.url = url;
         this.publishedAt = publishedAt;
     }
-
-    public static InterviewPtArticle task(long sessionId, short seq, String taskId, String title, String instruction,
-            String track, String background, String artifact) {
-        Assert.hasText(taskId, "과제 ID는 필수입니다.");
-        Assert.hasText(title, "과제 제목은 필수입니다.");
-        var task = new InterviewPtArticle();
-        task.sessionId = sessionId;
-        task.seq = seq;
-        task.title = title.length() > 300 ? title.substring(0, 300) : title;
-        task.summary = instruction == null ? "" : instruction;
-        task.press = track == null ? "" : track.length() > 100 ? track.substring(0, 100) : track;
-        task.taskId = taskId;
-        task.background = background == null ? "" : background;
-        task.artifact = artifact == null ? "none" : artifact;
-        return task;
-    }
 }

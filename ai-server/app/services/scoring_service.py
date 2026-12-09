@@ -6,6 +6,7 @@ from fractions import Fraction
 
 from app.core.errors import AppError, ErrorCode
 from app.domain.scoring import DONE, QuestionScore, ScoreConfig, round_score, section_score, to_fraction
+from app.enums import CompanyType, InterviewType
 from app.rubrics.registry import RubricRegistry
 from app.schemas.scoring import (
     Coverage,
@@ -30,6 +31,12 @@ class ScoringService:
 
     async def score_section(self, request: SectionScoreRequest) -> SectionScoreResponse:
         bundle = self._rubrics.get(request.interview_type, request.company_type)
+        if request.interview_type is InterviewType.PT and request.rubric_version != bundle.version:
+            # 공기업 PT도 기사 견해 발표라 사기업 PT 기준으로 판정된다. 판정한 기준의 버전으로 섹션을 낸다.
+            # NCS 과제로 만든 예전 공기업 회차는 공기업 과제 기준 버전이라 위 묶음을 그대로 쓴다.
+            opinion = self._rubrics.get(InterviewType.PT, CompanyType.PRIVATE)
+            if request.rubric_version == opinion.version:
+                bundle = opinion
         if request.rubric_version != bundle.version:
             raise AppError(ErrorCode.INVALID_INPUT, f"평가 기준 버전이 다르다(현재 {bundle.version})")
         weights = bundle.task.weights

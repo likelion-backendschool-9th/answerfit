@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.AiFailure;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestionInput;
-import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtTask;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.sun.net.httpserver.HttpServer;
 
@@ -24,7 +23,6 @@ class HttpInterviewAiPtTest {
 
     private final AtomicReference<String> sent = new AtomicReference<>();
     private final AtomicReference<String> reply = new AtomicReference<>();
-    private final AtomicReference<String> tasks = new AtomicReference<>();
     private static final String META = "\"presentationMeta\":{\"targetUnitIds\":[\"U1\"],\"targetCriteriaIds\":[\"U1-C1\"]}";
     private final HttpServer server = start();
     private final HttpInterviewAi ai = new HttpInterviewAi(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
@@ -73,21 +71,6 @@ class HttpInterviewAiPtTest {
     }
 
     @Test
-    void 공기업_과제_목록을_읽고_ID나_제목이_없는_과제는_뺀다() throws Exception {
-        tasks.set("""
-                {"requestId":"r3","tasks":[
-                 {"taskId":"PT-ITO-03","track":"정보기술운영","title":"CDC 검토","instruction":"지시","background":"배경","artifact":"none"},
-                 {"taskId":"","title":"빈 ID"},
-                 {"taskId":"PT-ITD-04","track":"정보기술개발","title":"Stack","instruction":"지시","background":"","artifact":"code"}]}
-                """);
-
-        var found = ai.publicPtTasks("r3");
-
-        assertThat(found).extracting(PtTask::taskId).containsExactly("PT-ITO-03", "PT-ITD-04");
-        assertThat(found.get(1).artifact()).isEqualTo("code");
-    }
-
-    @Test
     void 발표_목표가_없으면_실패다() {
         reply.set("{\"questions\":[{\"text\":\"왜 골랐나요?\",\"targetUnitId\":\"U2\"}]}");
 
@@ -107,14 +90,6 @@ class HttpInterviewAiPtTest {
             created.createContext("/internal/v1/pt/question-sets", exchange -> {
                 sent.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 byte[] body = reply.get().getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, body.length);
-                exchange.getResponseBody().write(body);
-                exchange.close();
-            });
-            created.createContext("/internal/v1/pt/tasks", exchange -> {
-                exchange.getRequestBody().readAllBytes();
-                byte[] body = tasks.get().getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);

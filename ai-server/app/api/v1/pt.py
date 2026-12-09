@@ -1,12 +1,11 @@
-"""PT 면접. 사기업은 기사로, 공기업은 NCS 발표과제로 진행한다."""
+"""PT 면접. 사기업·공기업 모두 기사 견해 발표다. taskId가 있는 요청은 NCS 과제로 만든 예전 공기업 회차다."""
 
 from fastapi import APIRouter, FastAPI, Request
 
 from app.api.deps import Deps
-from app.enums import CompanyType
-from app.schemas.pt import PtQuestionSetRequest, PtQuestionSetResponse, PtTaskList, PtTaskListRequest, PtThreadRequest
+from app.schemas.pt import PtQuestionSetRequest, PtQuestionSetResponse, PtThreadRequest
 from app.schemas.threads import ThreadEvaluationResponse
-from app.services.pt.public import PublicPtQuestionGenerator, PublicPtThreadEvaluator, offered_tasks
+from app.services.pt.public import PublicPtQuestionGenerator, PublicPtThreadEvaluator
 from app.services.pt.question_generator import PtQuestionGenerator
 from app.services.pt.thread_evaluator import PtThreadEvaluator
 
@@ -23,15 +22,9 @@ def install(app: FastAPI, deps: Deps) -> None:
     )
 
 
-@router.post("/tasks")
-async def list_tasks(body: PtTaskListRequest) -> PtTaskList:
-    """공기업 PT 과제 후보. 사기업은 Spring이 뉴스에서 기사를 고른다."""
-    return offered_tasks(body)
-
-
 @router.post("/question-sets")
 async def generate_questions(body: PtQuestionSetRequest, request: Request) -> PtQuestionSetResponse:
-    if body.company_type is CompanyType.PUBLIC:
+    if body.task_id:
         public: PublicPtQuestionGenerator = request.app.state.public_pt_question_generator
         return await public.generate(body)
     service: PtQuestionGenerator = request.app.state.pt_question_generator
@@ -40,7 +33,7 @@ async def generate_questions(body: PtQuestionSetRequest, request: Request) -> Pt
 
 @router.post("/thread-evaluations")
 async def evaluate_thread(body: PtThreadRequest, request: Request) -> ThreadEvaluationResponse:
-    if body.company_type is CompanyType.PUBLIC:
+    if body.task_id:
         public: PublicPtThreadEvaluator = request.app.state.public_pt_thread_evaluator
         return await public.evaluate(body)
     service: PtThreadEvaluator = request.app.state.pt_thread_evaluator

@@ -104,8 +104,12 @@ class ThreadEvaluator[R: ThreadEvaluationRequest](ABC):
             logger.warning("thread_timeout requestId=%s interviewType=%s", request.request_id, self.interview_type)
             raise AppError(ErrorCode.LLM_TIMEOUT, "최종 판정 시간이 초과되었다") from exc
 
+    def rubric(self, request: R) -> RubricBundle:
+        """판정에 쓸 평가 기준. 기본은 면접 유형과 기업 구분으로 고른다."""
+        return self._rubrics.get(self.interview_type, request.company_type)
+
     async def _evaluate(self, request: R) -> ThreadEvaluationResponse:
-        bundle = self._rubrics.get(self.interview_type, request.company_type)
+        bundle = self.rubric(request)
         thread = request.thread
         require_single_thread(thread.main_question_id, thread.turns)
         units = _target_units(thread, bundle)

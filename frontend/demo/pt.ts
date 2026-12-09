@@ -3,9 +3,8 @@ import { MAX_MEMO_LENGTH, PRESENTATION_SECONDS } from "@/features/interview/pt";
 import type { PtArticle, PtState } from "@/features/interview/types";
 import { readStore, writeStore } from "./store";
 
-/** 실제 서버와 같은 문장이다(InterviewPt.PRESENTATION_TEXT, PUBLIC_PRESENTATION_TEXT) */
+/** 실제 서버와 같은 문장이다(InterviewPt.PRESENTATION_TEXT). 공기업도 같다 */
 export const DEMO_PRESENTATION_TEXT = "고른 기사의 이슈를 설명하고, 이에 대한 자신의 견해를 근거와 함께 발표해 주세요.";
-export const DEMO_PUBLIC_PRESENTATION_TEXT = "고른 과제의 지시문과 배경자료를 바탕으로 발표해 주세요.";
 const PREPARATION_MS = 20 * 60_000;
 
 /** 시연용으로 지어낸 기사다. 원문 링크는 열리지 않는 예시 주소다 */
@@ -33,51 +32,12 @@ const ARTICLES: Omit<PtArticle, "publishedAt">[] = [
   },
 ];
 
-/** 시연용 공기업 과제. 실제 과제(AI 서버 pt_tasks.json)를 줄여 쓴 예시라 지시문과 배경자료가 짧다 */
-const TASKS: PtArticle[] = [
-  {
-    id: "t1",
-    taskId: "PT-ITO-03",
-    title: "CDC(Change Data Capture) 기술 검토 및 적용 판단",
-    summary: "운영 DB의 변경분을 분석 시스템으로 옮기는 방식으로 CDC를 검토하고, 우리 기관에 적용할지 판단해 발표하세요.",
-    press: "정보기술운영",
-    url: null,
-    publishedAt: null,
-    background: "야간 일괄 이관으로 분석 데이터가 하루씩 늦어지고 있습니다.\n운영 DB 부하를 늘리지 않는 방법이 필요합니다.",
-    artifact: "none",
-  },
-  {
-    id: "t2",
-    taskId: "PT-ITD-04",
-    title: "Stack과 Queue의 차이 및 C언어 Stack 함수 구현",
-    summary: "Stack과 Queue의 차이를 설명하고, C언어로 push·pop 함수를 구현해 발표하세요.",
-    press: "정보기술개발",
-    url: null,
-    publishedAt: null,
-    background: "배열 기반 Stack을 쓰는 레거시 모듈을 점검하고 있습니다.",
-    artifact: "code",
-  },
-  {
-    id: "t3",
-    taskId: "PT-ITD-03",
-    title: "카메라 원격제어 서버·클라이언트 프로그램 구현 설계",
-    summary: "원격지 카메라를 제어하는 서버·클라이언트 구조를 설계하고 통신 방식을 설명하세요.",
-    press: "정보기술개발",
-    url: null,
-    publishedAt: null,
-    background: "현장 카메라 10대를 관제실에서 원격으로 돌리고 확대해야 합니다.",
-    artifact: "diagram",
-  },
-];
-
 type Saved = {
   shownAt: number;
   selected: string | null;
   memo: string | null;
   presentationEndsAt: number | null;
   presented: boolean;
-  /** 공기업이면 기사 대신 NCS 발표과제를 보여 준다 */
-  tasks?: boolean;
 };
 const key = (id: string) => `pt:${id}`;
 
@@ -86,13 +46,12 @@ const fresh = (): Saved => ({ shownAt: Date.now(), selected: null, memo: null, p
 /** 화면을 그리는 중에는 쿠키를 쓸 수 없어 면접을 만들 때 저장해 둔다. 서버를 다시 켜 기록이 없으면 지금부터 센다 */
 const read = async (id: string) => (await readStore<Saved | null>(key(id), null)) ?? fresh();
 
-/** 후보를 처음 보여 준 시각부터 준비 시간을 센다 */
-export async function createDemoPt(id: string, company: "public" | "private" | null) {
-  await writeStore(key(id), { ...fresh(), tasks: company === "public" });
+/** 후보를 처음 보여 준 시각부터 준비 시간을 센다. 공기업도 사기업처럼 기사 견해 발표다 */
+export async function createDemoPt(id: string) {
+  await writeStore(key(id), fresh());
 }
 
-const candidates = (saved: Saved, published: string): PtArticle[] =>
-  saved.tasks ? TASKS : ARTICLES.map((article) => ({ ...article, publishedAt: published }));
+const candidates = (published: string): PtArticle[] => ARTICLES.map((article) => ({ ...article, publishedAt: published }));
 
 const iso = (time: number | null) => (time === null ? null : new Date(time).toISOString());
 
@@ -100,7 +59,7 @@ function view(saved: Saved): PtState {
   const published = new Date(saved.shownAt - 86_400_000).toISOString();
   return {
     phase: saved.presented ? "qna" : saved.presentationEndsAt ? "presenting" : "preparing",
-    articles: candidates(saved, published),
+    articles: candidates(published),
     selectedArticleId: saved.selected,
     memo: saved.memo,
     prepEndsAt: new Date(saved.shownAt + PREPARATION_MS).toISOString(),
@@ -119,7 +78,7 @@ const start = (saved: Saved, now: number): Saved =>
 /** 실제 서버처럼, 준비 시간이 지난 뒤에 고르면 바로 발표를 시작한다 */
 export async function selectDemoArticle(id: string, articleId: string) {
   const saved = await read(id);
-  if (saved.selected || !candidates(saved, "").some((article) => article.id === articleId)) return;
+  if (saved.selected || !candidates("").some((article) => article.id === articleId)) return;
   const now = Date.now();
   const selected = { ...saved, selected: articleId };
   await writeStore(key(id), now >= saved.shownAt + PREPARATION_MS ? start(selected, now) : selected);

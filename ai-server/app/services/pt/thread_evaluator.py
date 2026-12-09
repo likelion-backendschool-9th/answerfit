@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.enums import AnswerBasis, InterviewType, QuestionKind
+from app.enums import AnswerBasis, CompanyType, InterviewType, QuestionKind
 from app.prompts.base import RenderedPrompt
 from app.prompts.pt import (
     DELIVERY_KEYS,
@@ -22,6 +22,14 @@ SUMMARY_ONLY_NOTE = "기사 원문이 아닌 제목과 요약을 기준으로 �
 
 class PtThreadEvaluator(ThreadEvaluator[PtThreadRequest]):
     interview_type = InterviewType.PT
+
+    def rubric(self, request: PtThreadRequest) -> RubricBundle:
+        """공기업도 기사 견해 발표라 사기업 PT 기준(pt.json)으로 판정한다.
+
+        NCS 과제로 만든 예전 공기업 회차(taskId 있음)는 PublicPtThreadEvaluator가 맡는다.
+        """
+        return self._rubrics.get(InterviewType.PT, CompanyType.PRIVATE)
+
     prompt_id = THREAD_EVALUATION_PROMPT_ID
     prompt_version = THREAD_EVALUATION_PROMPT_VERSION
     delivery_keys = DELIVERY_KEYS

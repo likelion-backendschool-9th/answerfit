@@ -260,7 +260,7 @@ public class InterviewProgressPersistence implements InterviewStore {
             }
             // 발표만 먼저 두고, 질의응답 질문은 발표를 마친 뒤 만든다.
             case PT -> questions.add(InterviewQuestion.createGenerated(session, InterviewType.PT, seq,
-                    InterviewPt.presentationText(session.getCompanyType()), InterviewPt.PRESENTATION_INTENT, null, null));
+                    InterviewPt.PRESENTATION_TEXT, InterviewPt.PRESENTATION_INTENT, null, null));
         }
         return questions;
     }
@@ -271,10 +271,6 @@ public class InterviewProgressPersistence implements InterviewStore {
         for (var article : start.articles()) {
             em.persist(new InterviewPtArticle(sessionId, seq++, article.title(), article.summary(), article.press(),
                     article.url(), article.publishedAt()));
-        }
-        for (var task : start.tasks()) {
-            em.persist(InterviewPtArticle.task(sessionId, seq++, task.taskId(), task.title(), task.instruction(),
-                    task.track(), task.background(), task.artifact()));
         }
     }
 

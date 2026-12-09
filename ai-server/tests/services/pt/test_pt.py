@@ -47,9 +47,10 @@ def client(llm: FakeLLMClient) -> TestClient:
     return TestClient(app)
 
 
-def ask(llm: FakeLLMClient, count: int = 2) -> httpx2.Response:
+def ask(llm: FakeLLMClient, count: int = 2, company: str = "PRIVATE") -> httpx2.Response:
     body = {
         "requestId": REQUEST_ID,
+        "companyType": company,
         "article": ARTICLE,
         "presentation": PRESENTATION,
         "memo": MEMO,
@@ -102,7 +103,7 @@ def judged(observed: str, evidence: str, basis: str = "ACTUAL") -> dict[str, str
     return {"evidence": evidence, "reasoning": "이유", "basis": basis, "observed": observed}
 
 
-def evaluate(criteria: dict[str, dict[str, str]]) -> tuple[dict[str, Any], FakeLLMClient]:
+def evaluate(criteria: dict[str, dict[str, str]], company: str = "PRIVATE") -> tuple[dict[str, Any], FakeLLMClient]:
     empty = judged("not_observed", "")
     data = {
         "off_topic_reasoning": "",
@@ -115,7 +116,7 @@ def evaluate(criteria: dict[str, dict[str, str]]) -> tuple[dict[str, Any], FakeL
     llm = make_llm(data)
     body = {
         "requestId": REQUEST_ID,
-        "companyType": "PRIVATE",
+        "companyType": company,
         "article": ARTICLE,
         "memo": MEMO,
         "thread": {
@@ -173,3 +174,23 @@ def test_opinion_presentation_is_judged_on_reasoning_not_on_the_side_taken() -> 
     system, _ = questions.prompts[0]
     assert "특정 입장을 정답처럼 유도하는 질문" in system
     assert "반대 관점(U2-C3)이나 한계(U3-C3)를 묻는 질문을 하나 이상" in system
+
+
+def test_public_without_task_gets_opinion_questions() -> None:
+    """공기업도 기사 견해 발표다. taskId가 없으면 NCS 과제 흐름이 아니라 사기업과 같은 질문 생성을 쓴다."""
+    llm = make_llm({"questions": [question("반대 입장은 어떻게 보나요?")]})
+
+    response = ask(llm, count=1, company="PUBLIC")
+
+    assert response.status_code == 200, response.text
+    assert [q["text"] for q in response.json()["questions"]] == ["반대 입장은 어떻게 보나요?"]
+    # 공기업 과제 흐름은 발표 판정과 질문 생성으로 두 번 부른다. 견해 발표 흐름은 한 번이다.
+    assert llm.calls == 1
+
+
+def test_public_without_task_is_judged_like_private() -> None:
+    body, llm = evaluate({"U1-C1": judged("full", "캐시를 먼저 도입해")}, company="PUBLIC")
+
+    assert body["status"] == "DONE"
+    assert "/private-pt-" in body["rubricVersion"]
+    assert llm.calls == 1
