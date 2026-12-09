@@ -12,7 +12,7 @@
 | PT | P1 | 구현(#91·#145). 사기업 기사 견해 발표, 공기업 NCS 발표과제 | `40_pt.md` |
 | 약점 기반 문제 추천(팀원 13-1) | 기획서에 없음 | **P2, MVP 제외** | `90_recommendation.md` |
 
-트랙(`company_type`): **PRIVATE만 구현**한다. PUBLIC은 레지스트리 자리와 오류 응답만 만든다. 공기업 평가 기준 파일(`exp_guide.json`, `pt_tasks.json`, 공기업 common)을 받으면 같은 구조로 연결한다. 사기업 기준으로 공기업을 대신 채점하지 않는다.
+트랙(`company_type`): PRIVATE와 PUBLIC 모두 구현했다. 공기업은 경험면접(`public/exp_guide.json`)과 PT(`public/pt_tasks.json`)만 자기 평가 기준이 있고, CS·인성은 공기업 기준이 없어 사기업 기준으로 진행·평가한다(`rubrics/loader.py`의 `_add_public`).
 
 ## 2. 시스템 구성과 책임
 
@@ -142,7 +142,6 @@ sequenceDiagram
 P1 여유가 있으면: 경험 적합도(`/experience/experience-fits`), 의미 기반 질문 중복 검사.
 
 ## 8. MVP에서 제외하는 것
-- PUBLIC 트랙 실제 채점, PT 면접 전체
 - 약점 기반 문제 추천(13-1), 사용자 질문 모범답안 초안 생성(기획서 P1, 별도 계획)
 - 시선 분석(Azure Face), PDF 리포트
 - 프롬프트 A/B, 판정 결과 캐시
