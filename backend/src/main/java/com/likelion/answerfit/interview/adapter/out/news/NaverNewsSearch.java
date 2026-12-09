@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -20,6 +21,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch;
 
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 네이버 뉴스 검색(NAVER API HUB). https://api.ncloud-docs.com/docs/naver-api-hub-search-news
@@ -29,6 +33,9 @@ import lombok.extern.slf4j.Slf4j;
 public final class NaverNewsSearch implements NewsSearch {
 
     static final String URL = "https://naverapihub.apigw.ntruss.com/search/v1/news";
+    /** API HUB는 본문이 JSON인데 Content-Type을 text/plain으로 보낸다. 그래서 응답을 글자로 받아 직접 읽는다 */
+    private static final JsonMapper JSON = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     private final RestClient client;
     private final boolean configured;
@@ -60,7 +67,11 @@ public final class NaverNewsSearch implements NewsSearch {
                 .queryParam("sort", "date").encode().build().toUri();
         Body body;
         try {
-            body = client.get().uri(uri).retrieve().body(Body.class);
+            String raw = client.get().uri(uri).accept(MediaType.APPLICATION_JSON).retrieve().body(String.class);
+            body = raw == null ? null : JSON.readValue(raw, Body.class);
+        } catch (JacksonException e) {
+            log.warn("naver_news_unreadable type={}", e.getClass().getSimpleName());
+            throw new Unavailable("네이버 검색 응답을 읽지 못했다");
         } catch (RestClientResponseException e) {
             log.warn("naver_news_error status={}", e.getStatusCode().value());
             throw new Unavailable("네이버 검색이 거절했다");
