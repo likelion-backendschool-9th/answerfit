@@ -1,7 +1,6 @@
 /* 배경색을 두지 않아 놓인 화면의 배경을 그대로 보여 준다 */
 .footer {
-  width: 100%;
-  max-width: 100rem;
+  width: min(100%, var(--page-width));
   margin: 0 auto;
   padding: var(--space-16) var(--space-10) var(--space-10);
 }

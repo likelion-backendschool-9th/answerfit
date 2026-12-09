@@ -28,12 +28,14 @@ bash deploy/host/check-host.sh /path/to/deploy
 
 ## 데이터와 이미지
 
-PostgreSQL의 신규 볼륨은 `backend/sql/init-production.sql`로 초기화한다. DB 이름(`POSTGRES_DB`)과 관리자 계정(`POSTGRES_USER`, 기본 `postgres`)·비밀번호(`POSTGRES_PASSWORD`)는 `.env`에서 정하고, Postgres 이미지가 볼륨을 처음 만들 때만 적용한다. 관리자 이름에는 앱 계정 이름 `answerfit_app`을 쓸 수 없다. 같은 이름의 앱 계정을 만들다 초기화가 실패하므로, 초기화 SQL과 `check-host.sh`가 먼저 거부한다.
+PostgreSQL의 신규 볼륨은 `backend/sql/init-production.sql`로 초기화한다. DB 이름(`POSTGRES_DB`)과 관리자 계정(`POSTGRES_USER`, 기본 `postgres`)·비밀번호(`POSTGRES_PASSWORD`)는 `.env`에서 정하고, Postgres 이미지가 볼륨을 처음 만들 때만 적용한다. 관리자 이름에는 앱 계정 이름 `answerfit_app`을 쓸 수 없다. 같은 이름의 앱 계정을 만들다 초기화가 실패하므로, 배포 워크플로가 컨테이너를 띄우기 전에 거부하고 초기화 SQL과 `check-host.sh`도 같은 값을 거부한다.
+
+초기화 SQL이 실패해도 볼륨에는 이미 `PG_VERSION`이 생겨, 원인을 고쳐 다시 띄우면 Postgres가 초기화를 건너뛰고 빈 DB로 뜬다. 새 볼륨의 초기화가 실패했다면 원인을 고친 뒤 그 볼륨을 지우고(`docker compose -f compose.prod.yaml down postgres` 후 `docker volume rm <프로젝트 이름>_postgres_data`) 다시 배포한다.
 
 이미 만든 볼륨에서 바꿀 때는 값마다 다르다. 볼륨을 새로 만들면 데이터가 지워지므로 아래처럼 기존 DB를 고치는 쪽을 먼저 쓴다.
 
 - `POSTGRES_DB`: 백엔드 접속 주소가 바로 바뀌어 없는 DB로 접속하고 뜨지 않는다. 바꾸기 전에 기존 관리자로 DB 이름을 바꾼다(`ALTER DATABASE … RENAME TO …`, 그 DB의 접속을 모두 끊은 뒤 다른 DB에 접속해 실행).
-- `POSTGRES_USER`·`POSTGRES_PASSWORD`: 기존 역할에 반영되지 않는다. 앱은 `answerfit_app`으로 접속해 영향이 없지만, `POSTGRES_USER`만 바꾸면 컨테이너의 관리자 명령(`psql -U "$POSTGRES_USER"`)이 없는 역할로 접속해 실패한다. 기존 관리자로 접속해 역할을 만들거나 이름·비밀번호를 바꾼 뒤 `.env`를 바꾼다(`CREATE ROLE … SUPERUSER`, `ALTER ROLE … RENAME TO`, `ALTER ROLE … PASSWORD`). 접속 중인 자기 역할의 이름은 바꿀 수 없으므로, 이름을 바꿀 때는 새 관리자 역할을 만들어 쓴다.
+- `POSTGRES_USER`·`POSTGRES_PASSWORD`: 기존 역할에 반영되지 않는다. 앱은 `answerfit_app`으로 접속해 영향이 없지만, `POSTGRES_USER`만 바꾸면 컨테이너의 관리자 명령(`psql -U "$POSTGRES_USER"`)이 없는 역할로 접속해 실패한다. 기존 관리자로 접속해 역할을 만들거나 이름·비밀번호를 바꾸고(`CREATE ROLE … LOGIN SUPERUSER PASSWORD …`, `ALTER ROLE … RENAME TO`, `ALTER ROLE … PASSWORD`), 새 계정으로 `psql -U <새 이름> -d "$POSTGRES_DB"` 접속이 되는 것을 확인한 뒤 `.env`를 바꾼다. `CREATE ROLE`은 기본이 `NOLOGIN`이라 `LOGIN`을 빼면 그 계정으로 접속할 수 없다. 접속 중인 자기 역할의 이름은 바꿀 수 없으므로, 이름을 바꿀 때는 새 관리자 역할을 만들어 쓴다.
 
 앱은 관리자 계정이 아니라 최소 권한의 `answerfit_app` 계정으로 접속하고 시작 시 JPA 스키마를 검증한다. 이미 데이터가 있는 볼륨에 필요한 스키마 변경과 계정 설정은 DB 담당자가 사전에 적용한다. DB와 서류·면접 영상 원본은 각각 `postgres_data`, `uploads_data` 볼륨에 저장되므로 배포 사이에 Compose 프로젝트 이름을 유지한다.
 
