@@ -44,6 +44,7 @@ export function SideNav({ nickname, email, photoVersion, admin }: Props) {
       <ul className={styles.menu}>{MENU.map(({ href, label, icon }) => item(href, label, icon))}</ul>
       <ul className={styles.menu}>
         {item(PATHS.mySettings, "계정 설정", "gear")}
+        {admin && item(PATHS.admin, "관리자 페이지", "lock")}
         <li>
           <form action={logoutAction}>
             <button type="submit" className={`${styles.item} ${styles.logout}`}>
