@@ -2,7 +2,9 @@ package com.likelion.answerfit.experience.adapter.in.web;
 
 import com.likelion.answerfit.experience.application.port.in.ExperienceUseCase;
 import com.likelion.answerfit.global.common.ApiResponse;
+import com.likelion.answerfit.global.search.SearchHits;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,6 +33,14 @@ public class ExperienceController {
     @GetMapping
     public ApiResponse<List<ExperienceResponse>> list(@AuthenticationPrincipal Jwt jwt) {
         return ApiResponse.ok(experienceUseCase.list(userId(jwt)).stream().map(ExperienceResponse::from).toList());
+    }
+
+    @GetMapping("/search")
+    public ApiResponse<SearchHits<Long>> search(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "") @Size(max = 100, message = "검색어는 100자 이내로 입력해 주세요.") String q
+    ) {
+        return ApiResponse.ok(experienceUseCase.search(userId(jwt), q));
     }
 
     @PostMapping

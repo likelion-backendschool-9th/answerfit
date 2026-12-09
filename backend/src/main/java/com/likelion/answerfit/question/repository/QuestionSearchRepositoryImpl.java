@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.transaction.annotation.Transactional;
 
+import com.likelion.answerfit.global.search.SearchKeyword;
 import com.likelion.answerfit.question.dto.QuestionSort;
 import com.likelion.answerfit.question.entity.Category;
 import com.likelion.answerfit.question.entity.Question;
@@ -104,7 +105,11 @@ public class QuestionSearchRepositoryImpl implements QuestionSearchRepository {
                         builder.literal(String.valueOf(QuestionText.SEARCH_WHITESPACE.charAt(index))),
                         builder.literal(""));
             }
-            predicates.add(builder.like(normalizedContent, builder.parameter(String.class, "keyword"), '!'));
+            List<Predicate> terms = new ArrayList<>();
+            for (int index = 0; index < condition.keyword().terms().size(); index++) {
+                terms.add(builder.like(normalizedContent, builder.parameter(String.class, "keyword" + index), '!'));
+            }
+            predicates.add(builder.or(terms.toArray(Predicate[]::new)));
         }
         if (condition.likedOnly()) {
             predicates.add(builder.exists(likedByMember(builder, query, question, condition.userId())));
@@ -135,9 +140,9 @@ public class QuestionSearchRepositoryImpl implements QuestionSearchRepository {
     }
 
     private <T> TypedQuery<T> bindKeyword(TypedQuery<T> query, QuestionSearchCondition condition) {
-        if (!condition.keyword().isEmpty()) {
-            String escaped = condition.keyword().replace("!", "!!").replace("%", "!%").replace("_", "!_");
-            query.setParameter("keyword", "%" + escaped + "%");
+        List<String> terms = condition.keyword().terms();
+        for (int index = 0; index < terms.size(); index++) {
+            query.setParameter("keyword" + index, SearchKeyword.likePattern(terms.get(index)));
         }
         return query;
     }

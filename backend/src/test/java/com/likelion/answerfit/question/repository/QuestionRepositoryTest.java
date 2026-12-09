@@ -25,6 +25,7 @@ import com.likelion.answerfit.question.exception.QuestionException;
 import com.likelion.answerfit.question.repository.projection.QuestionListRow;
 import com.likelion.answerfit.question.repository.projection.QuestionSearchResult;
 import com.likelion.answerfit.question.validation.QuestionText;
+import com.likelion.answerfit.global.search.SearchKeyword;
 
 @DataJpaTest
 class QuestionRepositoryTest {
@@ -257,7 +258,7 @@ class QuestionRepositoryTest {
     private QuestionSearchResult search(QuestionMajor major, Long categoryId, String keyword, boolean likedOnly,
                                         QuestionSort sort, long userId, int page, int pageSize) {
         return questionRepository.search(new QuestionSearchCondition(major, categoryId,
-                QuestionText.normalizeSearch(keyword), likedOnly, sort, userId), page, pageSize);
+                SearchKeyword.of(keyword), likedOnly, sort, userId), page, pageSize);
     }
 
     private Category category(QuestionMajor major, String name) {

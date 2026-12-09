@@ -21,7 +21,9 @@ public interface AdminQuestionQueries {
                         int page, int pageSize, ReportState entryStatus, int entryPage, int entryPageSize) {}
     enum ReportState { ALL, PENDING, ACCEPTED, DISMISSED }
 
-    record Questions(List<QuestionItem> items, long totalCount, int page, int pageSize, long totalPages, QuestionCounts counts) {}
+    /** interpretedKeyword: 검색어를 사전의 이 말로 넓혀 찾았다. 넓히지 않았으면 null */
+    record Questions(List<QuestionItem> items, long totalCount, int page, int pageSize, long totalPages, QuestionCounts counts,
+                     String interpretedKeyword) {}
     record QuestionItem(String id, String code, String revision, String inputRevision, Major major, Category category,
                         String content, String modelAnswer, String hint, List<String> keywords, Source source, Author author,
                         Status status, AnswerStatus modelAnswerStatus, long likeCount, Instant reviewedAt, Instant createdAt,

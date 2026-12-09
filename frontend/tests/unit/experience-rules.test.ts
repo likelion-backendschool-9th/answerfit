@@ -111,6 +111,12 @@ describe("필터", () => {
     expect(filterExperiences([contest, club], { type: "CLUB", keyword: "", query: "분석" }).map(({ id }) => id)).toEqual(["s"]);
   });
 
+  it("서버가 비슷한 말로 찾은 경험은 글자가 없어도 남기고, 구분은 그대로 건다", () => {
+    const found = (experience: { id: string }) => experience.id === "s";
+    expect(filterExperiences([contest, club], { type: null, keyword: "", query: "디비" }, found).map(({ id }) => id)).toEqual(["s"]);
+    expect(filterExperiences([contest, club], { type: "CONTEST", keyword: "", query: "디비" }, found)).toEqual([]);
+  });
+
   it("내 키워드는 기본 키워드를 빼고 모든 역량 행에서 모은다", () => {
     expect(customKeywords([item({ stories: [story("1", { keywords: ["책임감", "꾸준함"] }), story("2", { keywords: ["기록"] })] })])).toEqual(["기록", "꾸준함"]);
     expect([isCustomKeyword("협업"), isCustomKeyword("꾸준함")]).toEqual([false, true]);

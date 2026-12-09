@@ -126,15 +126,18 @@ export const emptyExperience = (id: string, storyId: string): Experience => ({ i
 
 export type ExperienceFilter = { type: ActivityType | null; keyword: string; query: string };
 
-/** 구분·키워드(어느 역량 행에든 달려 있으면)·검색어(제목·소속·역할·활동 내용·성과)로 경험을 거른다 */
-export function filterExperiences(items: Experience[], { type, keyword, query }: ExperienceFilter): Experience[] {
+/**
+ * 구분·키워드(어느 역량 행에든 달려 있으면)·검색어(제목·소속·역할·활동 내용·성과)로 경험을 거른다.
+ * found는 서버가 비슷한 말까지 넓혀 찾은 경험이다. 글자 그대로 들어 있지 않아도 보여 준다
+ */
+export function filterExperiences(items: Experience[], { type, keyword, query }: ExperienceFilter, found: (item: Experience) => boolean = () => false): Experience[] {
   const word = query.trim().toLowerCase();
   const has = (value: string) => value.toLowerCase().includes(word);
   return items.filter(
     (item) =>
       (!type || item.type === type) &&
       (!keyword || item.stories.some(({ keywords }) => keywords.includes(keyword))) &&
-      (!word || [item.title, item.organization, item.role].some(has) || item.stories.some(({ content, result }) => has(content) || has(result))),
+      (!word || found(item) || [item.title, item.organization, item.role].some(has) || item.stories.some(({ content, result }) => has(content) || has(result))),
   );
 }
 

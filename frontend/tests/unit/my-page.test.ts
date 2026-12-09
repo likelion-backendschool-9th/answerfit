@@ -20,6 +20,12 @@ describe("면접 기록 찾기", () => {
     expect(ids({ keyword: "마바뱅크" })).toEqual(["c"]);
     expect(ids({ type: "pt" })).toEqual([]);
   });
+  it("서버가 찾은 ID가 있으면 제목 글자 대신 그 ID로 거른다", () => {
+    const matched = (keyword: string, found: string[]) => searchRecords(list, { ...query, keyword }, new Set(found)).items.map(({ id }) => id);
+    expect(matched("디비", ["a"])).toEqual(["a"]);
+    expect(matched("마바뱅크", [])).toEqual([]);
+    expect(matched("", [])).toEqual(["b", "a", "c"]);
+  });
   it("쪽을 나눈다", () => {
     const many = Array.from({ length: RECORD_PAGE_SIZE * 2 + 1 }, (_, i) => make(String(i), "2026-11-01T00:00:00Z"));
     expect(searchRecords(many, { ...query, page: 9 })).toMatchObject({ page: 3, pages: 3 });

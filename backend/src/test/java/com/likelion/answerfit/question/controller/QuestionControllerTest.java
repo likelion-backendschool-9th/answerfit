@@ -118,7 +118,7 @@ class QuestionControllerTest {
                 new QuestionListResponse.Item("2", QuestionMajor.PERSONALITY,
                         new QuestionListResponse.CategoryItem("5", "협업"), "팀원과 갈등이 생겼을 때 대처법은?",
                         QuestionStatus.APPROVED, 7, true, true, false)),
-                42, 3, 20, 3, Map.of(QuestionMajor.CS, 99L, QuestionMajor.PERSONALITY, 88L)));
+                42, 3, 20, 3, Map.of(QuestionMajor.CS, 99L, QuestionMajor.PERSONALITY, 88L), null));
 
         mockMvc.perform(get(PATH)
                         .principal(new VerifiedPrincipal(17L, Role.ADMIN, UserStatus.ACTIVE, null))
@@ -242,7 +242,7 @@ class QuestionControllerTest {
 
     private static QuestionListResponse emptyResponse() {
         return new QuestionListResponse(List.of(), 0, 1, 7, 1,
-                Map.of(QuestionMajor.CS, 0L, QuestionMajor.PERSONALITY, 0L));
+                Map.of(QuestionMajor.CS, 0L, QuestionMajor.PERSONALITY, 0L), null);
     }
 
     private record VerifiedPrincipal(Long userId, Role role, UserStatus status, Instant deletedAt)

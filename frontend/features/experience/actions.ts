@@ -1,9 +1,9 @@
 "use server";
 
 import { ApiError, ApiNotConnectedError } from "@/lib/backend-http";
-import { removeExperience, saveExperience } from "./api";
+import { removeExperience, saveExperience, searchExperiences } from "./api";
 import { experienceError, toExperience } from "./rules";
-import type { Experience } from "./types";
+import type { Experience, ExperienceHits } from "./types";
 
 type Result = { error?: string };
 
@@ -45,6 +45,16 @@ export async function importExperiencesAction(inputs: unknown): Promise<Result &
     return { error: messageOf(error) };
   }
   return { saved };
+}
+
+/** 검색어는 SearchField와 같은 100자까지 */
+export async function searchExperiencesAction(query: unknown): Promise<Result & { hits?: ExperienceHits }> {
+  if (typeof query !== "string" || query.length > 100) return { error: "검색어는 100자 이내로 입력해 주세요." };
+  try {
+    return { hits: await searchExperiences(query) };
+  } catch (error) {
+    return { error: messageOf(error) };
+  }
 }
 
 export async function removeExperienceAction(id: unknown): Promise<Result> {
