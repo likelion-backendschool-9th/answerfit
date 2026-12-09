@@ -15,7 +15,7 @@ from app.schemas.pt import Article
 QUESTION_PROMPT_ID = "pt_question_generation"
 QUESTION_PROMPT_VERSION = "v1"
 THREAD_EVALUATION_PROMPT_ID = "pt_thread_evaluation"
-THREAD_EVALUATION_PROMPT_VERSION = "v1"
+THREAD_EVALUATION_PROMPT_VERSION = "v2"
 # 발표 전달력(common.json)의 하위능력과 스키마 키.
 DELIVERY_KEYS = {"핵심 메시지": "message", "구성": "organization", "근거 자료": "support"}
 _DATA_RULE = (

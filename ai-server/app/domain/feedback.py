@@ -19,6 +19,16 @@ def has_trait_words(text: str) -> bool:
 
 
 def remove_sentences(text: str, is_bad: Callable[[str], bool]) -> str:
-    """쓰면 안 되는 표현이 든 문장만 지운다. 모두 지워지면 빈 문자열이다."""
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    return " ".join(sentence for sentence in sentences if not is_bad(sentence))
+    """쓰면 안 되는 표현이 든 문장만 지운다. 모두 지워지면 빈 문자열이다.
+
+    Markdown 문단이 이어 붙지 않게 문장 사이 공백을 그대로 두고, 지운 문장 앞뒤 중 줄바꿈이 많은 쪽을 남긴다.
+    """
+    parts = re.split(r"(?<=[.!?])(\s+)", text)
+    kept, gap = "", ""
+    for sentence, after in zip(parts[::2], [*parts[1::2], ""], strict=True):
+        if is_bad(sentence):
+            gap = max(gap, after, key=lambda space: space.count("\n"))
+            continue
+        kept += (gap if kept else "") + sentence
+        gap = after
+    return kept
