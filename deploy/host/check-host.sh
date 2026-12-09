@@ -43,6 +43,19 @@ for path in .env compose.prod.yaml nginx/server.conf \
     fi
 done
 
+# 배포 워크플로는 이 디렉터리를 배포할 main 커밋으로 앞으로 감는다(git merge --ff-only).
+if ! command -v git >/dev/null 2>&1; then
+    fail '배포 디렉터리를 갱신할 git을 찾을 수 없습니다.'
+elif [[ $(git rev-parse --show-toplevel 2>/dev/null) != "$(pwd -P)" ]]; then
+    fail '배포 디렉터리가 저장소 작업 트리가 아닙니다. 저장소를 이 경로에 git clone 하세요.'
+elif [[ $(git symbolic-ref --quiet --short HEAD) != main ]]; then
+    fail '배포 디렉터리가 main 브랜치가 아닙니다. git switch main 하세요.'
+elif [[ -n $(git status --porcelain --untracked-files=no) ]]; then
+    fail '배포 디렉터리의 추적 파일이 고쳐져 있어 배포 때 갱신이 멈춥니다. 고친 내용은 PR로 올리고 git restore 하세요.'
+else
+    ok '배포 디렉터리가 깨끗한 main 작업 트리입니다.'
+fi
+
 if command -v docker >/dev/null 2>&1 && docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; then
     ok '현재 계정에서 Docker 데몬에 연결할 수 있습니다.'
     if docker compose version --short >/dev/null 2>&1; then
