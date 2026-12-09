@@ -1,8 +1,13 @@
 import { Suspense, ViewTransition } from "react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { ProfilePhoto } from "@/features/member/components/ProfilePhoto/ProfilePhoto";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
+import { getProfile } from "@/features/member/api";
+import { profilePhotoUrl } from "@/features/member/photo";
 import { getSessionOrNull } from "@/features/session/session";
+import { cn } from "@/lib/cn";
 import { BrandLogo } from "../BrandLogo/BrandLogo";
 import { GuestGate } from "../GuestGate/GuestGate";
 import { LoginLink } from "../LoginLink/LoginLink";
@@ -64,11 +69,19 @@ async function Account() {
       </>
     );
   }
+  // 사진을 못 불러와도 머리글은 그린다. 기본 프로필처럼 아이콘을 보인다
+  const photoVersion = await getProfile().then(
+    (profile) => profile.photoVersion,
+    (error) => {
+      unstable_rethrow(error);
+      return null;
+    },
+  );
   return (
     <>
       <Notifications />
-      <Link href={PATHS.my} className={`${styles.icon} ${styles.avatar}`} aria-label="내 정보">
-        <Icon name="person" size={20} />
+      <Link href={PATHS.my} className={cn(styles.icon, styles.avatar, session.role === "admin" && styles.admin)} aria-label={session.role === "admin" ? "내 정보 (관리자)" : "내 정보"}>
+        {photoVersion ? <ProfilePhoto src={profilePhotoUrl(photoVersion)} alt="" size={36} className={styles.photo} /> : <Icon name="person" size={20} />}
       </Link>
     </>
   );

@@ -31,14 +31,14 @@
   line-height: var(--leading-md);
 }
 
+/* 줄을 끝까지 채우고 마지막 줄에 한두 글자만 남는 것만 막는다(pretty). balance는 줄 길이를 맞추느라 첫 줄을 일찍 끊었다 */
 .title {
-  max-width: 56rem;
   margin-top: var(--space-4);
   font-size: var(--text-2xl);
   font-weight: 700;
   line-height: var(--leading-2xl);
   letter-spacing: -0.02em;
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 .actions {

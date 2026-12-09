@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ProfilePhoto } from "@/app/(site)/my/_components/ProfilePhoto/ProfilePhoto";
+import { ProfilePhoto } from "@/features/member/components/ProfilePhoto/ProfilePhoto";
 import { DEFAULT_PROFILE_IMAGE, profilePhotoUrl } from "@/features/member/photo";
 import { Button } from "@/components/ui/Button/Button";
 import { Icon } from "@/components/ui/Icon/Icon";

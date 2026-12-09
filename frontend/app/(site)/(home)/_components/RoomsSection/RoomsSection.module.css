@@ -5,7 +5,8 @@
 
 /* 히어로(HomeHero)와 같은 시작선·폭에 맞춘다. 좁은 화면에서는 히어로처럼 좌우 여백을 줄인다 */
 .inner {
-  width: min(100%, 95rem);
+  /* 구역 양옆 여백(space-10)만큼 본문 폭보다 좁다 */
+  width: min(100%, 95rem, var(--page-width) - 5rem);
   margin: 0 auto;
 }
 

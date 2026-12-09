@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { ProfilePhoto } from "@/app/(site)/my/_components/ProfilePhoto/ProfilePhoto";
+import { ProfilePhoto } from "@/features/member/components/ProfilePhoto/ProfilePhoto";
 import { DEFAULT_PROFILE_IMAGE, profilePhotoUrl } from "@/features/member/photo";
 
 it("사진이 없으면 기존 기본 이미지를 사용한다", () => {
