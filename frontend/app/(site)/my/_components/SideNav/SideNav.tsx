@@ -1,10 +1,11 @@
 "use client";
 
-import { ProfilePhoto } from "@/app/(site)/my/_components/ProfilePhoto/ProfilePhoto";
+import { ProfilePhoto } from "@/features/member/components/ProfilePhoto/ProfilePhoto";
 import { profilePhotoUrl } from "@/features/member/photo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PATHS } from "@/app/_lib/paths";
+import { Chip } from "@/components/ui/Chip/Chip";
 import { Icon, type IconName } from "@/components/ui/Icon/Icon";
 import { logoutAction } from "@/features/auth/actions";
 import styles from "./SideNav.module.css";
@@ -17,7 +18,9 @@ const MENU: { href: string; label: string; icon: IconName }[] = [
   { href: PATHS.myLikes, label: "좋아요한 질문", icon: "heart" },
 ];
 
-export function SideNav({ nickname, email, photoVersion }: { nickname: string; email: string; photoVersion: string | null }) {
+type Props = { nickname: string; email: string; photoVersion: string | null; admin: boolean };
+
+export function SideNav({ nickname, email, photoVersion, admin }: Props) {
   const pathname = usePathname();
   const item = (href: string, label: string, icon: IconName) => (
     <li key={href}>
@@ -31,7 +34,10 @@ export function SideNav({ nickname, email, photoVersion }: { nickname: string; e
       <div className={styles.profile}>
         <ProfilePhoto src={profilePhotoUrl(photoVersion)} alt="" size={48} className={styles.avatar} />
         <div className={styles.who}>
-          <p className={styles.name}>{nickname}</p>
+          <p className={styles.name}>
+            {nickname}
+            {admin && <Chip size="sm">관리자</Chip>}
+          </p>
           <p className={styles.email}>{email}</p>
         </div>
       </div>

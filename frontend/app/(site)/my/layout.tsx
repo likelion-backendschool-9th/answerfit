@@ -28,5 +28,5 @@ async function Side() {
   const session = await getSession();
   if (!session) return null;
   const profile = await getSidebarProfile(session);
-  return <SideNav nickname={profile.nickname} email={profile.email} photoVersion={profile.photoVersion} />;
+  return <SideNav nickname={profile.nickname} email={profile.email} photoVersion={profile.photoVersion} admin={session.role === "admin"} />;
 }
