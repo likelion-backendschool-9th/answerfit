@@ -194,7 +194,16 @@ jobs:
             # 서버의 Compose 파일은 서비스별로 ${IMAGE_PREFIX}-<서비스>:${IMAGE_TAG}를 사용한다.
             IMAGE_PREFIX="ghcr.io/$(printf '%s' "$IMAGE_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
             export IMAGE_PREFIX IMAGE_TAG
-            docker compose -f compose.prod.yaml pull
+            # 새 볼륨이 잘못된 관리자 이름으로 시작하면 초기화 SQL이 실패해도 PG_VERSION이 남아,
+            # 이름을 고쳐 다시 띄워도 초기화를 건너뛴다. 그래서 컨테이너를 띄우기 전에 거부한다.
+            postgres_user=$(docker compose -f compose.prod.yaml config --environment | sed -n 's/^POSTGRES_USER=//p')
+            if [ "$postgres_user" = answerfit_app ]; then
+              echo "POSTGRES_USER에 앱 계정 이름 answerfit_app을 쓸 수 없습니다. 서버 .env를 고친 뒤 다시 배포하세요." >&2
+              exit 1
+            fi
+            # 이미지를 한 번에 하나씩 받는다. 운영 서버의 containerd 이미지 저장소는 여러 이미지가 같은 층을
+            # 동시에 풀면 "failed to extract layer … lchown … no such file"로 실패한다(첫 운영 배포에서 겪음).
+            docker compose --parallel 1 -f compose.prod.yaml pull
             docker compose -f compose.prod.yaml up -d --no-build --wait --wait-timeout 120
             # nginx/server.conf는 파일 단위 bind mount라 내용만 바뀌면 Compose가 nginx를 다시 만들지 않는다.
             if [ "$nginx_before" != "$(git rev-parse HEAD:nginx/server.conf)" ]; then
