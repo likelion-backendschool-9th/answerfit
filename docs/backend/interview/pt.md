@@ -14,8 +14,8 @@
 8. 면접을 끝내면 발표와 질의응답 전체를 AI 서버가 한 번에 판정하고 결과에 반영한다(#90 평가 흐름)
 9. 다른 회원의 PT 회차는 조회(404)·변경(403)할 수 없다. 단계에 맞지 않는 요청(준비 중 답변, 끝난 회차의 메모)은 409 `INTERVIEW_STATE_CONFLICT`다. 기사 고르기·메모·발표 시작은 면접 종료와 같은 회차 잠금을 잡고 상태를 확인해서, 종료와 동시에 온 요청도 종료 뒤 상태로 거절한다
 10. 기사 본문·발표 글·메모를 로그에 남기지 않는다. 기사 제목·요약은 AI에 데이터로만 넘기고, 그 안의 지시를 따르지 않게 프롬프트에서 감싼다
-11. 공기업 PT 면접을 만들면 기사 대신 AI 서버의 NCS 발표과제(`pt_tasks.json`) 중 후보 3개를 무작위로 골라 저장한다. 과제를 받지 못하거나 3개보다 적으면 회차를 만들지 않고 503 `PT_TASKS_UNAVAILABLE`이다. 뉴스 검색으로 대신하지 않는다
-12. 공기업 과제를 고른 뒤의 준비(20분)·메모·발표(6분)·질의응답은 사기업과 같다. 질문 생성과 최종 판정은 과제 ID로 공기업 기준을 쓴다
+11. 공기업 PT 면접도 사기업과 같이 기사 후보 3개로 만들고, 발표 문항·질문 생성·최종 판정도 사기업과 같다. 기사를 가져오지 못하면 503 `PT_ARTICLES_UNAVAILABLE`이다 (고침 #91: 사기업 PT를 AI·IT 이슈 견해 발표로 바꾼 뒤 공기업만 NCS 과제로 남아 같은 서비스 안에서 PT 형식이 달랐음)
+12. NCS 발표과제로 만든 예전 공기업 회차(`task_id` 있음)는 그대로 진행·평가된다. 질문 생성과 최종 판정은 과제 ID가 있을 때만 공기업 과제 기준을 쓴다
 
 ## API
 
@@ -43,19 +43,21 @@
 
 | 요청 | 보내는 것 | 받는 것 |
 | --- | --- | --- |
-| `POST /internal/v1/pt/question-sets` | `requestId`, `companyType`(기본 `PRIVATE`), `article: {title, summary, press}`, `presentation`, `memo`, `questionCount`(1~8), `presentationSeconds`. 공기업은 `taskId`가 있어야 한다 | `questions: [{text, targetUnitId, intent, targetCriterionId}]`, `presentationMeta: {targetUnitIds, targetCriteriaIds}`. 빈 질문·500자 넘는 질문·중복을 빼고 질문 수만큼 자른다. 하나도 없으면 422 |
-| `POST /internal/v1/pt/thread-evaluations` | 기존 스레드 판정 요청(발표가 메인 턴, 질의응답이 꼬리 턴, `rubricMeta`는 `presentationMeta`)에 `article`, `memo`, `presentationSeconds`를 더한다. 공기업은 `taskId`를 더하고, 질의응답 턴의 `probeId`가 그 질문이 확인하려던 평가준거다 | 기존 스레드 판정 응답. 사기업 기본 역량은 발표 전달력(핵심 메시지·구성·근거 자료), 공기업은 과제의 직업기초능력 하위능력이다 |
-| `POST /internal/v1/pt/tasks` | `requestId` | `tasks: [{taskId, track, title, instruction, background, artifact}]`. 공기업 과제 중 지원자 서류가 필요한 과제는 뺀다 |
+| `POST /internal/v1/pt/question-sets` | `requestId`, `companyType`(기본 `PRIVATE`), `article: {title, summary, press}`, `presentation`, `memo`, `questionCount`(1~8), `presentationSeconds`. `taskId`는 NCS 과제로 만든 예전 공기업 회차에만 보낸다. 없으면 기업 구분과 상관없이 견해 발표 기준이다 | `questions: [{text, targetUnitId, intent, targetCriterionId}]`, `presentationMeta: {targetUnitIds, targetCriteriaIds}`. 빈 질문·500자 넘는 질문·중복을 빼고 질문 수만큼 자른다. 하나도 없으면 422 |
+| `POST /internal/v1/pt/thread-evaluations` | 기존 스레드 판정 요청(발표가 메인 턴, 질의응답이 꼬리 턴, `rubricMeta`는 `presentationMeta`)에 `article`, `memo`, `presentationSeconds`를 더한다. 예전 공기업 과제 회차는 `taskId`를 더하고, 질의응답 턴의 `probeId`가 그 질문이 확인하려던 평가준거다 | 기존 스레드 판정 응답. 견해 발표의 기본 역량은 발표 전달력(핵심 메시지·구성·근거 자료), 예전 공기업 과제 회차는 과제의 직업기초능력 하위능력이다 |
 
 판정 규칙(`pt.json`): 메모에만 있는 내용도 준거 근거로 인정하고 발표 전달력 근거로는 쓰지 않는다. PT는 앞으로의 제안을 보므로 가정형 상한을 두지 않는다. 기사는 요약만 보내므로 피드백의 확인하지 못한 점에 요약 기준으로 판정했다고 덧붙인다. 요청·응답 예시는 [AI 서버 API 예시](../../../ai-server/docs/api-examples/README.md)에 있다.
 
 #145의 발표 판정(`presentation-evaluations`)은 따로 만들지 않는다. 질문 생성이 약한 단위를 스스로 고르고, 최종 판정이 발표까지 함께 보므로 호출만 늘기 때문이다.
 
-### 공기업 PT
+### 공기업 PT (NCS 과제로 만든 예전 회차)
+
+새 공기업 PT는 사기업과 같은 견해 발표라 아래는 NCS 과제로 이미 만든 회차를 진행·평가할 때만 쓴다. 과제 후보를 고르는 코드(`PtTaskPicker`, AI `POST /pt/tasks`)는 지웠다. (고침 #91: 사기업 PT를 AI·IT 이슈 견해 발표로 바꾼 뒤 공기업만 NCS 과제로 남아 같은 서비스 안에서 PT 형식이 달랐음)
+
 
 - 과제 후보는 `interview_pt_articles`에 기사와 같이 둔다. `title`은 과제명, `summary`는 지시문, `press`는 직무(정보기술운영·정보기술개발), `task_id`·`background`·`artifact`(none·code·diagram)는 과제에만 있고 `url`·`published_at`은 비운다. 회차 생성·고르기·메모·발표 시작 API와 화면 흐름을 사기업과 그대로 같이 쓰려는 것이다(`backend/sql/public-pt-postgresql.sql`).
 - AI 서버는 기준 소유자의 원본 프롬프트(`app/prompts/public/pt.py`) 흐름을 사기업 계약에 맞춰 나눈다. 질문 생성은 발표를 먼저 판정해 덜 드러난 평가준거(none → partial → mostly 순)를 고르고, 그 준거를 묻는 질문을 만든다. 최종 판정은 발표를 다시 판정하고 질의응답 답변을 하나씩 판정해, 같은 준거의 판정 중 높은 쪽(`merge_policy: max`)을 남긴다. 직무 80%와 직업기초능력 20%로 합친다(`pt_tasks.json`의 `_scoring`).
-- 발표 문항의 문구는 공기업이면 "고른 과제의 지시문과 배경자료를 바탕으로 발표해 주세요."다. 사기업의 기사용 문구를 그대로 쓰면 과제를 고른 회원에게 기사를 분석하라고 안내하게 된다(`InterviewPt.presentationText`). (고침 #91: 공기업 과제에도 기사용 문구가 나옴)
+- 예전 공기업 과제 회차의 발표 문항은 "고른 과제의 지시문과 배경자료를 바탕으로 발표해 주세요."로 저장되어 있다. 새 회차는 기업 구분과 상관없이 `InterviewPt.PRESENTATION_TEXT`(견해 발표)다. (고침 #91: 공기업 과제에도 기사용 문구가 나옴) (고침 #91: 사기업 PT를 AI·IT 이슈 견해 발표로 바꾼 뒤 공기업만 NCS 과제로 남아 같은 서비스 안에서 PT 형식이 달랐음)
 - 질문 생성은 LLM을 두 번 차례로 불러, Spring은 공기업 PT 질문 생성만 응답을 130초까지 기다린다(사기업 65초).
 - 발표 판정을 Spring에 저장하지 않고 최종 판정 때 다시 부른다. 발표 문항의 저장 계약(`rubricMeta`)을 바꾸지 않으려는 것이다.
 - 최종 판정은 발표 1번과 확인할 준거가 있는 질의응답 답변마다 1번을 부른다. 확인할 준거가 없는 일반 질문의 답은 합칠 준거가 없어 부르지 않는다. 평가는 AI 서버의 배경 동시 호출(동시 호출 수의 절반, 운영 2개)로 나눠 불러 질문 8개면 9번이 5묶음이 되므로, 다른 유형의 90초로는 모자라다. 그래서 공기업 PT 최종 판정만 AI 서버 240초(`PUBLIC_PT_THREAD_EVALUATION_TIMEOUT_S`), Spring 읽기 250초로 두고, 평가 작업 점유(300초)보다 짧게 맞춘다. 답변 판정을 한 번에 묶으면 호출은 줄지만 원본 프롬프트의 질의응답 판정이 답변 하나를 전제로 해 묶지 않는다. (고침 #179 리뷰: 질문 8개에서 최종 판정 시간 초과)
@@ -83,7 +85,7 @@
 - 네이버 뉴스 검색 API 키는 팀 계정으로 네이버 클라우드 NAVER API HUB에서 발급해 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`으로 둔다. 하루 25,000회 한도는 회차 생성 1회에 1~3회 호출이라 충분하다. (고침 #91: 네이버 개발자센터의 검색 API가 NAVER API HUB로 옮겨져 개발자센터에서 새로 신청할 수 없고, 개발자센터 키는 Hub에 쓸 수 없음)
 - NAVER API HUB는 무료 한도 안에서도 네이버 클라우드 회원가입·실명인증과 결제수단 등록이 있어야 신청된다.
 - "랜덤 AI·IT 이슈 기사"는 검색어 목록(예: AI 규제, AI 저작권, 딥페이크, 개인정보 유출, 플랫폼 규제)에서 하나를 무작위로 골라 최근 7일 기사를 최신순으로 받고, 같은 언론사·같은 제목을 뺀 뒤 3개를 무작위로 고른다.
-- 사기업 PT는 기술 적용 제안이 아니라 AI·IT 이슈에 대한 견해 발표다. 기술 키워드 기사로는 견해를 세우기 어려워 검색어를 이슈 중심으로 바꿨고, 평가 기준 `pt.json`은 v5(이슈 이해·입장과 논증·시사점과 제안·질의응답)로 바꿨다. 어느 입장을 택했는지로 점수를 달리하지 않는다. 발표 문항의 견해 문구는 사기업에만 쓰고 공기업은 과제용 문구를 그대로 둔다. v5 기준 문장은 평가 기준 담당자 확인 전이다. (고침 #91: 기사 속 기술을 서비스에 적용하는 설계 발표보다 AI·IT 이슈에 대한 견해 발표가 신입 개발자 PT에 맞다고 봄)
+- 사기업 PT는 기술 적용 제안이 아니라 AI·IT 이슈에 대한 견해 발표다. 기술 키워드 기사로는 견해를 세우기 어려워 검색어를 이슈 중심으로 바꿨고, 평가 기준 `pt.json`은 v5(이슈 이해·입장과 논증·시사점과 제안·질의응답)로 바꿨다. 어느 입장을 택했는지로 점수를 달리하지 않는다. 공기업도 같은 견해 발표다(아래 결정). v5 기준 문장은 평가 기준 담당자 확인 전이다. (고침 #91: 기사 속 기술을 서비스에 적용하는 설계 발표보다 AI·IT 이슈에 대한 견해 발표가 신입 개발자 PT에 맞다고 봄)
 - 6분 발표 음성(16kHz WAV, 약 11.5MB)은 STT 25MB 한도 안이다. AI 서버 STT 시간 제한(`stt_timeout_s` 10초)이 긴 발표에 모자라는지는 6단계에서 실제 발표로 확인하고, 모자라면 늘린다.
 - 발표 시간 초과·과소 사용(`pt.json` `_notes`)은 참고 지표라 이번에는 계산하지 않는다.
 - 공기업 과제 데이터(`pt_tasks.json`)는 NCS 발표면접 과제를 옮긴 것이다. 원본 출처에 "서비스 반영 전 공공누리 이용조건 확인 필요"라고 적혀 있어, 운영 공개 전에 이용조건을 확인한다.
@@ -92,3 +94,4 @@
 
 - 네이버 뉴스 검색(NAVER API HUB): `GET https://naverapihub.apigw.ntruss.com/search/v1/news?query=&display=&sort=date`, 헤더 `X-NCP-APIGW-API-KEY-ID`(Client ID), `X-NCP-APIGW-API-KEY`(Client Secret). 응답 항목은 개발자센터와 같은 `title`, `originallink`, `link`, `description`, `pubDate`이고 제목·요약에 `<b>` 태그가 섞여 온다. [API 문서](https://api.ncloud-docs.com/docs/naver-api-hub-search-news), [이관 가이드](https://guide.ncloud-docs.com/docs/apihub-migration)
 - 언론사 이름은 응답에 없다. `originallink`의 도메인으로 표시하거나 도메인→언론사 표를 둔다.
+- 공기업 PT도 견해 발표로 통일한다. AI 서버는 `taskId`가 있으면 공기업 과제 기준, 없으면 기업 구분과 상관없이 `pt.json`(견해 발표) 기준으로 질문을 만들고 판정한다. 섹션 점수는 판정에 쓴 기준의 버전으로 고른다. (고침 #91: 사기업 PT를 AI·IT 이슈 견해 발표로 바꾼 뒤 공기업만 NCS 과제로 남아 같은 서비스 안에서 PT 형식이 달랐음)
