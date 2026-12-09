@@ -95,8 +95,14 @@ team_port=$(setting TEAM_PORT)
 image_prefix=$(setting IMAGE_PREFIX)
 image_tag=$(setting IMAGE_TAG)
 jwt_secret=$(setting JWT_SECRET)
+postgres_user=$(setting POSTGRES_USER)
 unset settings
 image_tag=${image_tag:-latest}
+
+# 관리자 계정은 볼륨을 처음 만들 때 생기고, 초기화 SQL이 같은 이름으로 앱 계정을 만들려다 실패한다.
+if [[ $postgres_user == answerfit_app ]]; then
+    fail 'POSTGRES_USER에 앱 계정 이름 answerfit_app을 쓸 수 없습니다. 다른 관리자 이름을 정하세요.'
+fi
 
 if [[ ! $jwt_secret =~ [^[:space:]] ]] || (( $(printf '%s' "$jwt_secret" | wc -c) < 32 )); then
     fail 'JWT_SECRET에 32바이트 이상의 서명 키를 설정하세요.'

@@ -1,5 +1,13 @@
 \set ON_ERROR_STOP on
 
+-- 관리자 계정(POSTGRES_USER)이 앱 계정 이름이면 아래 CREATE ROLE이 겹쳐 실패한다. 원인이 보이게 먼저 멈춘다.
+DO $$
+BEGIN
+    IF current_user = 'answerfit_app' THEN
+        RAISE EXCEPTION 'POSTGRES_USER에 앱 계정 이름 answerfit_app을 쓸 수 없습니다. 다른 관리자 이름으로 볼륨을 다시 만드세요.';
+    END IF;
+END $$;
+
 BEGIN;
 \i /answerfit/sql/production-baseline.sql
 \i /answerfit/sql/local-signup-postgresql.sql
