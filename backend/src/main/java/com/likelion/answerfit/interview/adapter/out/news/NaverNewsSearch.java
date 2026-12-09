@@ -33,7 +33,10 @@ import tools.jackson.databind.json.JsonMapper;
 public final class NaverNewsSearch implements NewsSearch {
 
     static final String URL = "https://naverapihub.apigw.ntruss.com/search/v1/news";
-    /** API HUB는 본문이 JSON인데 Content-Type을 text/plain으로 보낸다. 그래서 응답을 글자로 받아 직접 읽는다 */
+    /**
+     * API HUB는 본문이 JSON인데 Content-Type을 text/plain으로 보낸다. 그래서 바이트로 받아 Jackson이 직접 읽는다.
+     * 글자로 받으면 charset 없는 text/plain을 Spring이 ISO-8859-1로 읽어 한글이 깨지고, UTF-8 BOM도 남는다.
+     */
     private static final JsonMapper JSON = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
@@ -67,7 +70,7 @@ public final class NaverNewsSearch implements NewsSearch {
                 .queryParam("sort", "date").encode().build().toUri();
         Body body;
         try {
-            String raw = client.get().uri(uri).accept(MediaType.APPLICATION_JSON).retrieve().body(String.class);
+            byte[] raw = client.get().uri(uri).accept(MediaType.APPLICATION_JSON).retrieve().body(byte[].class);
             body = raw == null ? null : JSON.readValue(raw, Body.class);
         } catch (JacksonException e) {
             log.warn("naver_news_unreadable type={}", e.getClass().getSimpleName());
@@ -82,6 +85,8 @@ public final class NaverNewsSearch implements NewsSearch {
         List<NewsItem> items = new ArrayList<>();
         if (body == null || body.items() == null) return items;
         for (Item item : body.items()) {
+            // 빈 항목은 건너뛴다. 후보가 모자라면 PtArticlePicker가 기존처럼 503으로 끝낸다.
+            if (item == null) continue;
             NewsItem news = item.toNews();
             if (news != null) items.add(news);
         }
