@@ -99,6 +99,8 @@
 .avatar {
   background: var(--color-surface-subtle);
   color: var(--color-text);
+  /* 칸을 원 안쪽 크기로 고정한다. 자동 칸이면 사진의 원래 크기(36px)만큼 늘어나 관리자 띠 밖으로 밀린다 */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 /* 사진이 있으면 원을 꽉 채운다. 관리자 띠가 있으면 그 안쪽만 채운다 */

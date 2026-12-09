@@ -1,5 +1,8 @@
+/* 칩 글자는 한 줄로 두고, 줄 안에서 옆 글자에 밀려 줄어들지 않는다 */
 .chip {
   display: inline-block;
+  flex: none;
+  white-space: nowrap;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-full);
   font-size: var(--text-sm);
