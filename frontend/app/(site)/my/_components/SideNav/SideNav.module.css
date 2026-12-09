@@ -22,8 +22,16 @@
   font-weight: 500;
 }
 
+/* 긴 닉네임은 말줄임해 관리자 칩 자리를 남긴다 */
+.nickname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .email {
   overflow: hidden;
+  white-space: nowrap;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 500;
