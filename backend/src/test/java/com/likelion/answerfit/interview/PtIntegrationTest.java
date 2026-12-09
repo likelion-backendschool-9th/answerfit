@@ -44,7 +44,7 @@ import com.likelion.answerfit.interview.application.port.out.InterviewAi;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.GeneratedQuestion;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestionInput;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtQuestions;
-import com.likelion.answerfit.interview.application.port.out.InterviewAi.PtTask;
+import com.likelion.answerfit.global.exception.ErrorCode;
 import com.likelion.answerfit.interview.entity.CompanyType;
 import com.likelion.answerfit.interview.entity.InterviewPt;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch;
@@ -201,50 +201,43 @@ class PtIntegrationTest {
     }
 
     @Test
-    void 공기업_PT는_NCS_과제_후보_3개를_보여_주고_고른_과제로_질의응답_질문을_만든다() throws Exception {
-        given(ai.publicPtTasks(anyString())).willReturn(List.of(
-                new PtTask("PT-ITO-02", "정보기술운영", "하둡 도입 보고", "지시2", "배경2", "none"),
-                new PtTask("PT-ITO-03", "정보기술운영", "CDC 검토", "지시3", "배경3", "none"),
-                new PtTask("PT-ITD-04", "정보기술개발", "Stack 구현", "지시4", "배경4", "code")));
+    void 공기업_PT도_사기업처럼_기사_후보_3개를_보여_주고_견해_발표로_질의응답_질문을_만든다() throws Exception {
         String id = create(PT.replace("private", "public"));
 
         JsonNode pt = state(id);
         assertThat(pt.path("articles").size()).isEqualTo(3);
         JsonNode picked = pt.path("articles").get(0);
-        assertThat(picked.path("taskId").asString()).startsWith("PT-IT");
-        assertThat(picked.path("url").isNull()).isTrue();
-        assertThat(picked.path("background").asString()).startsWith("배경");
-        verify(news, never()).search(anyString(), anyInt());
+        assertThat(picked.path("taskId").isNull()).isTrue();
+        assertThat(picked.path("url").asString()).startsWith("https://");
+        verify(news).search(anyString(), anyInt());
 
         long presentation = questions(id).get(0);
-        assertThat(questionText(presentation)).isEqualTo(InterviewPt.PUBLIC_PRESENTATION_TEXT);
+        assertThat(questionText(presentation)).isEqualTo(InterviewPt.PRESENTATION_TEXT);
         call(post(base(id) + "/article").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"articleId\":\"" + picked.path("id").asString() + "\"}"), member).andExpect(status().isOk());
-        call(put(base(id) + "/memo").contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"int pop()\"}"), member);
+        call(put(base(id) + "/memo").contentType(MediaType.APPLICATION_JSON).content("{\"memo\":\"쟁점과 내 입장\"}"), member);
         call(post(base(id) + "/presentation"), member).andExpect(status().isOk());
-        given(ai.generatePtQuestions(any())).willReturn(generated("지연은 어떻게 맞추나요?"));
+        given(ai.generatePtQuestions(any())).willReturn(generated("반대 입장은 어떻게 보나요?"));
 
-        answer(id, presentation, "{\"seconds\":280,\"transcript\":\"CDC로 변경분만 복제합니다\"}").andExpect(status().isOk());
+        answer(id, presentation, "{\"seconds\":280,\"transcript\":\"규제는 단계적으로 해야 합니다\"}").andExpect(status().isOk());
 
         var sent = ArgumentCaptor.forClass(PtQuestionInput.class);
         verify(ai).generatePtQuestions(sent.capture());
         assertThat(sent.getValue()).extracting(PtQuestionInput::companyType, PtQuestionInput::taskId,
-                PtQuestionInput::articleTitle, PtQuestionInput::memo, PtQuestionInput::presentationSeconds)
-                .containsExactly(CompanyType.PUBLIC, picked.path("taskId").asString(), picked.path("title").asString(),
-                        "int pop()", 280);
+                PtQuestionInput::articleTitle, PtQuestionInput::memo)
+                .containsExactly(CompanyType.PUBLIC, null, picked.path("title").asString(), "쟁점과 내 입장");
         assertThat(state(id).path("phase").asString()).isEqualTo("qna");
     }
 
     @Test
-    void 공기업_과제를_가져오지_못하면_회차를_만들지_않는다() throws Exception {
-        given(ai.publicPtTasks(anyString())).willThrow(new InterviewAi.AiFailure("down"));
+    void 공기업도_기사를_가져오지_못하면_회차를_만들지_않는다() throws Exception {
+        given(news.search(anyString(), anyInt())).willThrow(new NewsSearch.Unavailable("down"));
         Integer before = sessions();
 
         call(post("/api/v1/interviews").contentType(MediaType.APPLICATION_JSON).content(PT.replace("private", "public")), member)
-                .andExpect(status().isServiceUnavailable());
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.errorCode").value(ErrorCode.PT_ARTICLES_UNAVAILABLE.getCode()));
         assertThat(sessions()).isEqualTo(before);
-        // 공기업은 뉴스 기사로 대신하지 않는다.
-        verify(news, never()).search(anyString(), anyInt());
     }
 
     @Test
