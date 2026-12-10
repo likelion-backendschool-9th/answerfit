@@ -1,4 +1,6 @@
-.stage {
+/* 쓰는 쪽(면접실, 환경 점검)이 className으로 배치와 크기를 바꾼다. production 빌드는 CSS 파일 순서가
+   바뀔 수 있어서, 우선순위를 0으로 두어 순서와 상관없이 쓰는 쪽 클래스가 이기게 한다 */
+:where(.stage) {
   position: relative;
   overflow: hidden;
   background: radial-gradient(75% 85% at 50% 22%, var(--color-stage-glow), var(--color-stage-mid) 40%, var(--color-stage-edge));
