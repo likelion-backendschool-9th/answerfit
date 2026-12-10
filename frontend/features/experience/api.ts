@@ -4,7 +4,8 @@ import { getDataMode } from "@/demo/mode";
 import { requireMember } from "@/features/session/guard";
 import { getAccessToken } from "@/features/session/session";
 import { ApiError, callBackend } from "@/lib/backend-http";
-import type { Experience, ExperienceInput, Story } from "./types";
+import { filterExperiences } from "./rules";
+import type { Experience, ExperienceHits, ExperienceInput, Story } from "./types";
 
 /** 경험 정리 API(docs/backend/document/README.md). ID는 서버의 숫자이고, 화면은 문자열로 다룬다 */
 const BASE = "/api/v1/experiences";
@@ -22,6 +23,16 @@ export async function getExperiences(): Promise<Experience[]> {
   await requireMember();
   if ((await getDataMode()) === "mock") return listDemoExperiences();
   return (await call<ServerExperience[]>(BASE)).map(fromServer);
+}
+
+/** 서버가 동의어·한영 자판·오타까지 넓혀 찾은 경험 ID. 데모는 글자 그대로만 찾는다 */
+export async function searchExperiences(query: string): Promise<ExperienceHits> {
+  await requireMember();
+  if ((await getDataMode()) === "mock") {
+    return { ids: filterExperiences(await listDemoExperiences(), { type: null, keyword: "", query }).map(({ id }) => id), interpretedKeyword: null };
+  }
+  const hits = await call<{ ids: number[]; interpretedKeyword: string | null }>(`${BASE}/search?${new URLSearchParams({ q: query })}`);
+  return { ids: hits.ids.map(String), interpretedKeyword: hits.interpretedKeyword };
 }
 
 /** id가 null이면 POST로 만들고, 있으면 PUT으로 통째로 바꾼다. 서버 ID가 붙은 경험을 돌려준다. 같은 key로 다시 만들면 먼저 만든 경험을 받는다 */

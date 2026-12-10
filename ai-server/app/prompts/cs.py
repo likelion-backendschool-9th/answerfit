@@ -41,7 +41,7 @@ from app.rubrics.models import RubricBundle, Unit
 TURN_PROMPT_ID = "cs_turn_evaluation"
 TURN_PROMPT_VERSION = "v1"
 FEEDBACK_PROMPT_ID = "cs_thread_feedback"
-FEEDBACK_PROMPT_VERSION = "v1"
+FEEDBACK_PROMPT_VERSION = "v2"
 _OBSERVED_DESCRIPTIONS: dict[str, str] = {
     ObservedLevel.FULL: "준거를 온전히 충족함",
     ObservedLevel.MOSTLY: "준거를 대부분 충족하지만 일부가 빠지거나 덜 구체적임",

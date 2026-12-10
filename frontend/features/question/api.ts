@@ -83,6 +83,7 @@ type ArchiveResult = {
   page: number;
   pages: number;
   majorCounts: Record<QuestionKind, number>;
+  interpretedKeyword: string | null;
   categories: QuestionCategoryGroup[];
   query: ArchiveQuery;
 };
@@ -115,7 +116,7 @@ export async function getArchive(query: ArchiveQuery): Promise<ArchiveResult> {
     return { ...result, categories, majorCounts: {
       cs: categories.find(({ kind }) => kind === "cs")?.count ?? 0,
       personality: categories.find(({ kind }) => kind === "personality")?.count ?? 0,
-    }, query: { ...query, category: selected?.id ?? null, page: result.page } };
+    }, interpretedKeyword: null, query: { ...query, category: selected?.id ?? null, page: result.page } };
   }
 
   const categories = toQuestionCategories(await call<CategoryResponse>("/api/v1/categories"));
@@ -128,6 +129,7 @@ export async function getArchive(query: ArchiveQuery): Promise<ArchiveResult> {
   const result = await call<QuestionListResponse>(`/api/v1/learning/questions?${params}`);
   return { items: result.items.map(toArchiveQuestion), total: result.totalCount, page: result.page,
     pages: result.totalPages, categories, majorCounts: { cs: result.majorCounts.CS, personality: result.majorCounts.PERSONALITY },
+    interpretedKeyword: result.interpretedKeyword ?? null,
     query: { ...query, category: selected?.id ?? null, page: result.page } };
 }
 

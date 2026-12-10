@@ -113,20 +113,9 @@ def evaluate(llm: FakeLLMClient, *extra_turns: dict[str, Any]) -> httpx2.Respons
     return client(llm).post("/internal/v1/pt/thread-evaluations", json=body, headers=HEADERS)
 
 
-def test_tasks_leave_out_the_task_that_needs_candidate_documents() -> None:
-    response = client(make_llm()).post("/internal/v1/pt/tasks", json={"requestId": REQUEST_ID}, headers=HEADERS)
-
-    assert response.status_code == 200
-    tasks = response.json()["tasks"]
-    assert len(tasks) == 7
-    assert "PT-ITD-01" not in {task["taskId"] for task in tasks}
-    stack = next(task for task in tasks if task["taskId"] == "PT-ITD-04")
-    assert stack["artifact"] == "code"
-    assert stack["track"] == "정보기술개발"
-
-
-def test_public_question_set_needs_a_known_task() -> None:
-    assert ask(make_llm(), taskId=None).status_code == 400
+def test_public_question_set_with_task_needs_a_known_task() -> None:
+    """taskId가 있는 요청은 예전 NCS 과제 회차다. 모르는 과제나 내놓지 않는 과제는 거절한다."""
+    assert ask(make_llm(), taskId="PT-NONE").status_code == 400
     assert ask(make_llm(), taskId="PT-ITD-01").status_code == 400
 
 

@@ -46,6 +46,20 @@ class ExperienceServiceTest {
     }
 
     @Test
+    void 검색은_내_경험에서_비슷한_말까지_찾아_ID만_준다() {
+        Experience inContent = service.create(ME, command("공모전", detail(null, "DB 설계를 맡음")), null);
+        service.create(ME, command("동아리", detail(null, "발표")), null);
+        Experience inTitle = service.create(ME, command("데이터베이스 스터디", detail(null, "")), null);
+        service.create(OTHER, command("남의 디비 경험", detail(null, "")), null);
+
+        var hits = service.search(ME, "epdlxjqpdltm");
+
+        assertThat(hits.ids()).containsExactlyInAnyOrder(inContent.getId(), inTitle.getId());
+        assertThat(hits.interpretedKeyword()).isEqualTo("데이터베이스");
+        assertThat(service.search(ME, " ").ids()).hasSize(3);
+    }
+
+    @Test
     void 고치면_역량_행을_고치고_더하고_지운다() {
         Experience created = service.create(ME, command("공모전", detail(null, "역할 분담"), detail(null, "회귀 분석")), null);
         Long kept = created.getDetails().get(1).getId();

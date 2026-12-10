@@ -26,7 +26,7 @@ import com.likelion.answerfit.question.repository.QuestionRepository;
 import com.likelion.answerfit.question.repository.QuestionSearchCondition;
 import com.likelion.answerfit.question.repository.projection.QuestionListRow;
 import com.likelion.answerfit.question.repository.projection.QuestionNeighbor;
-import com.likelion.answerfit.question.validation.QuestionText;
+import com.likelion.answerfit.global.search.SearchKeyword;
 
 @Service
 @Transactional(readOnly = true)
@@ -51,9 +51,9 @@ public class QuestionQueryService {
             }
         }
 
+        SearchKeyword keyword = SearchKeyword.of(request.keyword());
         QuestionSearchCondition condition = new QuestionSearchCondition(
-                request.major(), request.categoryId(), QuestionText.normalizeSearch(request.keyword()),
-                request.likedOnly(), request.sort(), member.userId());
+                request.major(), request.categoryId(), keyword, request.likedOnly(), request.sort(), member.userId());
         var result = questionRepository.search(condition, request.page(), request.pageSize());
 
         Map<QuestionMajor, Long> majorCounts = new EnumMap<>(QuestionMajor.class);
@@ -65,7 +65,8 @@ public class QuestionQueryService {
         }
 
         return new QuestionListResponse(result.items().stream().map(row -> toItem(row, member)).toList(),
-                result.totalCount(), result.page(), result.pageSize(), result.totalPages(), majorCounts);
+                result.totalCount(), result.page(), result.pageSize(), result.totalPages(), majorCounts,
+                keyword.interpreted());
     }
 
     public QuestionDetailResponse getQuestion(Long questionId, QuestionMember member) {

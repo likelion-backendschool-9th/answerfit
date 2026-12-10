@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/app/_components/Wordmark/Wordmark";
+import { Markdown } from "@/components/ui/Markdown/Markdown";
 import { duration, hasExperienceFit, mainItems, overallScore, rateFit, rateScore, rateTime, startedLabel, summarize, timeNote, type InterviewResult, type Rating, type ResultItem } from "@/features/interview/result";
 import { RECORD_LABEL, recordTypeLabel } from "@/features/interview/records";
 import { COMPANY_LABEL, MODE_LABEL } from "@/features/interview/setup";
@@ -234,7 +235,9 @@ export function PrintReport({ result }: { result: InterviewResult }) {
             <dl className={styles.feedback}>
               <div>
                 <dt>총평</dt>
-                <dd>{item.comment}</dd>
+                <dd>
+                  <Markdown>{item.comment}</Markdown>
+                </dd>
               </div>
               {item.keywordChecks.length > 0 && (
                 <div>

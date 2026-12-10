@@ -240,21 +240,6 @@ public final class HttpInterviewAi implements InterviewAi {
     }
 
     @Override
-    public List<PtTask> publicPtTasks(String requestId) throws AiFailure {
-        ObjectNode body = json.createObjectNode().put("requestId", requestId);
-        JsonNode response = post(turns, "/pt/tasks", body, "PT 발표 과제를 불러오지 못했어요.");
-        List<PtTask> tasks = new ArrayList<>();
-        for (JsonNode task : response.path("tasks")) {
-            String id = task.path("taskId").asString("");
-            String title = task.path("title").asString("");
-            if (id.isBlank() || title.isBlank()) continue;
-            tasks.add(new PtTask(id, task.path("track").asString(""), title, task.path("instruction").asString(""),
-                    task.path("background").asString(""), task.path("artifact").asString("none")));
-        }
-        return tasks;
-    }
-
-    @Override
     public Embeddings embedModelAnswers(String requestId, List<String> texts) throws AiFailure {
         ObjectNode body = json.createObjectNode().put("requestId", requestId).put("purpose", "MODEL_ANSWER");
         texts.forEach(body.putArray("texts")::add);

@@ -1,11 +1,10 @@
 """PT 면접 요청·응답. 발표가 메인 질문, 질의응답이 그 꼬리질문이다.
 
-사기업은 기사(article)로, 공기업은 NCS 발표과제(task_id)로 과제를 정한다.
+사기업·공기업 모두 기사(article)를 골라 AI·IT 이슈에 대한 견해를 발표한다.
+task_id가 있으면 NCS 발표과제로 만든 예전 공기업 회차라, 그 과제의 평가 기준으로 판정한다.
 """
 
-from typing import Literal, Self
-
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from app.enums import CompanyType
 from app.schemas.base import CamelModel, LlmMeta, RequestIdModel
@@ -24,14 +23,10 @@ class Article(CamelModel):
 
 
 class _PublicTask(CamelModel):
-    """공기업은 과제 ID가 있어야 한다. presentation_seconds는 발표에 실제로 쓴 시간이다."""
+    """task_id는 NCS 과제로 만든 예전 공기업 회차에만 있다. presentation_seconds는 발표에 실제로 쓴 시간이다."""
 
     task_id: str | None = Field(default=None, max_length=30)
     presentation_seconds: int = Field(default=0, ge=0, le=3600)
-
-    def _require_task(self, company_type: CompanyType) -> None:
-        if company_type is CompanyType.PUBLIC and not self.task_id:
-            raise ValueError("공기업 PT는 taskId가 있어야 한다")
 
 
 class PtQuestionSetRequest(RequestIdModel, _PublicTask):
@@ -42,11 +37,6 @@ class PtQuestionSetRequest(RequestIdModel, _PublicTask):
     presentation: str = Field(max_length=20_000)
     memo: str = Field(default="", max_length=5_000)
     question_count: int = Field(ge=1, le=8)
-
-    @model_validator(mode="after")
-    def check_task(self) -> Self:
-        self._require_task(self.company_type)
-        return self
 
 
 class PtQuestion(CamelModel):
@@ -69,27 +59,3 @@ class PtQuestionSetResponse(RequestIdModel):
 class PtThreadRequest(ThreadEvaluationRequest, _PublicTask):
     article: Article
     memo: str = Field(default="", max_length=5_000)
-
-    @model_validator(mode="after")
-    def check_task(self) -> Self:
-        self._require_task(self.company_type)
-        return self
-
-
-class PtTask(CamelModel):
-    """공기업 발표과제. artifact는 메모에 꼭 적어야 하는 산출물(코드·도식)이다."""
-
-    task_id: str
-    track: str
-    title: str
-    instruction: str
-    background: str
-    artifact: Literal["none", "code", "diagram"]
-
-
-class PtTaskListRequest(RequestIdModel):
-    """다른 내부 API처럼 요청 ID를 받아 로그와 응답을 잇는다."""
-
-
-class PtTaskList(RequestIdModel):
-    tasks: list[PtTask]

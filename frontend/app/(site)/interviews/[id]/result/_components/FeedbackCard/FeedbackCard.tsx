@@ -2,6 +2,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { PATHS } from "@/app/_lib/paths";
 import { Icon } from "@/components/ui/Icon/Icon";
+import { Markdown } from "@/components/ui/Markdown/Markdown";
 import { hasExperienceFit, rateFit, type ResultItem } from "@/features/interview/result";
 import type { RelatedQuestions } from "@/features/question/types";
 import { cn } from "@/lib/cn";
@@ -20,7 +21,7 @@ export function FeedbackCard({ item, related }: { item: ResultItem; related: Rel
       <div className={styles.card}>
         <div className={styles.part}>
           <h5 className={styles.label}>총평</h5>
-          <p className={styles.comment}>{item.comment}</p>
+          <Markdown className={styles.comment}>{item.comment}</Markdown>
         </div>
         {item.keywordChecks.length > 0 && (
           <div className={styles.part}>

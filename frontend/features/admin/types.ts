@@ -39,7 +39,8 @@ export type CategoryOption = { id: string; name: string };
 export type AdminCategories = Record<QuestionKind, CategoryOption[]>;
 
 export type PageRange = { total: number; page: number; pages: number; from: number; to: number };
-export type BankPage = PageRange & { items: BankQuestion[] };
+/** interpretedKeyword: 서버가 검색어를 사전의 이 말로 넓혀 찾았다 */
+export type BankPage = PageRange & { items: BankQuestion[]; interpretedKeyword?: string | null };
 /** 탭과 분류 버튼의 건수. 필터 전 전체 건수다 */
 export type QuestionCounts = { bank: number; cs: number; personality: number; pending: number; reports: number };
 

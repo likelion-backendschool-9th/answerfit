@@ -44,17 +44,8 @@ public interface InterviewStore {
         }
     }
 
-    /** 사기업은 articles, 공기업은 tasks만 채운다. */
-    record PtStart(List<NewsSearch.NewsItem> articles, List<InterviewAi.PtTask> tasks, Instant shownAt) {
-
-        public static PtStart ofArticles(List<NewsSearch.NewsItem> articles, Instant shownAt) {
-            return new PtStart(articles, List.of(), shownAt);
-        }
-
-        public static PtStart ofTasks(List<InterviewAi.PtTask> tasks, Instant shownAt) {
-            return new PtStart(List.of(), tasks, shownAt);
-        }
-    }
+    /** 사기업·공기업 모두 기사 후보로 시작한다. NCS 과제로 만든 예전 공기업 회차는 저장된 과제를 그대로 읽는다. */
+    record PtStart(List<NewsSearch.NewsItem> articles, Instant shownAt) {}
 
     /** 진행 중인 본인 면접만 */
     Optional<InterviewView> find(long memberId, long sessionId);

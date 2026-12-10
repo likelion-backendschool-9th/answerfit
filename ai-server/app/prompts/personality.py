@@ -15,7 +15,7 @@ from app.rubrics.models import RubricBundle, Unit
 TURN_CHECK_PROMPT_ID = "personality_turn_check"
 TURN_CHECK_PROMPT_VERSION = "v1"
 THREAD_EVALUATION_PROMPT_ID = "personality_thread_evaluation"
-THREAD_EVALUATION_PROMPT_VERSION = "v1"
+THREAD_EVALUATION_PROMPT_VERSION = "v2"
 STAR_ELEMENTS: tuple[Literal["S_T", "A", "R", "L"], ...] = ("S_T", "A", "R", "L")
 
 

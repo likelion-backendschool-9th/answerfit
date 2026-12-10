@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.likelion.answerfit.global.search.SearchKeyword;
 import com.likelion.answerfit.question.admin.application.exception.AdminQuestionFailure;
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionCommands.AnswerStatus;
 import com.likelion.answerfit.question.admin.application.port.in.AdminQuestionCommands.Source;
@@ -39,6 +40,7 @@ public class AdminQuestionReads implements AdminQuestionReadPort {
     @Override
     public Questions questions(QuestionFilter filter) {
         var where = new Conditions("q.deleted_at is null");
+        String interpreted = null;
         if (filter.questionId() != null) {
             where.equal("q.id", "id", filter.questionId());
         } else {
@@ -46,7 +48,7 @@ public class AdminQuestionReads implements AdminQuestionReadPort {
             where.equal("q.category_id", "category", filter.categoryId());
             where.equal("q.source", "source", name(filter.source()));
             where.add("q.status in (:statuses)", "statuses", filter.statuses().stream().map(Enum::name).toList());
-            where.search(filter.keyword());
+            interpreted = where.search(filter.keyword());
         }
         long count = count("select count(*) from questions q where " + where.sql, where.params);
         if (filter.questionId() != null && count == 0) {
@@ -76,7 +78,7 @@ public class AdminQuestionReads implements AdminQuestionReadPort {
             });
         }
         return new Questions(rows.stream().map(row -> withKeywords(row, keywords.getOrDefault(row.id(), List.of()))).toList(),
-                count, page.number, page.size, page.totalPages, questionCounts());
+                count, page.number, page.size, page.totalPages, questionCounts(), interpreted);
     }
 
     private QuestionCounts questionCounts() {
@@ -263,16 +265,23 @@ public class AdminQuestionReads implements AdminQuestionReadPort {
             if (value != null) add(column + " = :" + parameter, parameter, value);
         }
 
-        void search(String raw) {
-            String value = QuestionText.normalizeSearch(raw);
-            if (value.isEmpty()) return;
+        /** 검색어와 그 비슷한 말 중 하나라도 들어 있는 질문. 넓혀 찾은 대표어를 돌려준다 */
+        String search(String raw) {
+            SearchKeyword keyword = SearchKeyword.of(raw);
+            if (keyword.isEmpty()) return null;
+            String value = keyword.terms().getFirst();
             String normalized = "lower(q.content)";
             for (int index = 0; index < QuestionText.SEARCH_WHITESPACE.length(); index++) {
                 String parameter = "space" + index;
                 normalized = "replace(" + normalized + ", :" + parameter + ", '')";
                 params.put(parameter, String.valueOf(QuestionText.SEARCH_WHITESPACE.charAt(index)));
             }
-            String predicate = normalized + " like :keyword escape '!'";
+            List<String> likes = new ArrayList<>();
+            for (int index = 0; index < keyword.terms().size(); index++) {
+                likes.add(normalized + " like :keyword" + index + " escape '!'");
+                params.put("keyword" + index, SearchKeyword.likePattern(keyword.terms().get(index)));
+            }
+            String predicate = "(" + String.join(" or ", likes) + ")";
             if (value.matches("[qu]-[0-9]{4,19}")) {
                 try {
                     long id = Long.parseLong(value.substring(2));
@@ -286,7 +295,8 @@ public class AdminQuestionReads implements AdminQuestionReadPort {
                     // Long 범위를 벗어나는 값은 일반 검색어로 취급한다.
                 }
             }
-            add(predicate, "keyword", "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
+            sql += " and " + predicate;
+            return keyword.interpreted();
         }
     }
 }

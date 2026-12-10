@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PATHS } from "@/app/_lib/paths";
 import { Button } from "@/components/ui/Button/Button";
 import { FilterChips } from "@/components/ui/FilterChips/FilterChips";
 import { Icon } from "@/components/ui/Icon/Icon";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
+import { roParticle } from "@/components/ui/SearchNote/SearchNote";
 import { SelectField } from "@/components/ui/SelectField/SelectField";
 import { ACTIVITY_LABEL, customKeywords, emptyExperience, emptyStory, filterExperiences, newId, STORIES_MAX, KEYWORD_GROUPS, TITLE_MAX, titleError, type ExperienceFilter } from "@/features/experience/rules";
-import { saveExperience } from "@/features/experience/saver";
+import { searchExperiencesAction } from "@/features/experience/actions";
+import { addressId, saveExperience } from "@/features/experience/saver";
 import { ACTIVITY_TYPES, type Column, type Experience, type Patch } from "@/features/experience/types";
 import { cn } from "@/lib/cn";
 import { DetailPanel } from "../DetailPanel/DetailPanel";
@@ -31,6 +33,8 @@ const SAVED_MS = 1500;
 const NOTICE_MS = 2000;
 /** globals.css의 모바일 기준과 같다. 모바일에는 표가 없어 새 경험을 상세 화면에서 적는다 */
 const DESKTOP = "(min-width: 40rem)";
+/** 검색어를 다 친 뒤에 서버에 묻는다 */
+const SEARCH_DELAY_MS = 250;
 const isFailure = (value: CellStatus | undefined): value is { error: string; expId: string } => typeof value === "object" && "error" in value;
 
 /** items가 null이면 불러오는 중이다(행 스켈레톤) */
@@ -49,13 +53,31 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
   /** 제목을 정하기 전이라 저장하지 않은 임시 행 */
   const [drafts, setDrafts] = useState<string[]>([]);
   const [pasting, setPasting] = useState(false);
+  /** 서버가 비슷한 말까지 넓혀 찾은 결과. query가 지금 검색어와 같을 때만 쓴다 */
+  const [hits, setHits] = useState<{ query: string; ids: ReadonlySet<string>; interpreted: string | null } | null>(null);
+  const query = filter.query.trim();
+  useEffect(() => {
+    if (!query) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      const { hits: result } = await searchExperiencesAction(query);
+      // 실패하면 글자 그대로 찾은 결과만 보여 준다
+      if (current && result) setHits({ query, ids: new Set(result.ids), interpreted: result.interpretedKeyword });
+    }, SEARCH_DELAY_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const found = hits?.query === query ? hits : null;
   if (loaded !== source) {
     setSource(loaded);
     setItems(loaded ?? []);
     setSelectedIds(new Set());
   }
   const loading = loaded === null;
-  const shown = filterExperiences(items, filter);
+  // 저장 전이거나 방금 고친 행은 서버가 모르므로 화면에서도 글자 그대로 찾는다
+  const shown = filterExperiences(items, filter, (item) => found?.ids.has(addressId(item.id)) ?? false);
   const selectableIds = new Set(shown.filter((item) => !drafts.includes(item.id)).map((item) => item.id));
   const visibleSelection = new Set([...selectableIds].filter((id) => selectedIds.has(id)));
   const custom = customKeywords(items);
@@ -187,7 +209,11 @@ export function ExperienceBoard({ items: loaded }: { items: Experience[] | null 
 
   const opened = items.find((item) => item.id === openId) ?? null;
   const blank = saved.filter((item) => item.stories.some((story) => !story.content.trim())).length;
-  const statusText = [filtered ? `${shown.length}개 표시 / 전체 ${saved.length}개` : `경험 ${saved.length}개`, blank > 0 && `활동 내용 안 적은 경험 ${blank}개`].filter(Boolean).join(" · ");
+  const statusText = [
+    filtered ? `${shown.length}개 표시 / 전체 ${saved.length}개` : `경험 ${saved.length}개`,
+    found?.interpreted && `‘${found.interpreted}’${roParticle(found.interpreted)} 넓혀 찾음`,
+    blank > 0 && `활동 내용 안 적은 경험 ${blank}개`,
+  ].filter(Boolean).join(" · ");
   const failures = Object.keys(status).filter((key) => isFailure(status[key]));
   const saveState = Object.values(status).includes("saving") ? (
     <span className={styles.muted}>저장 중…</span>

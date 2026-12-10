@@ -19,7 +19,6 @@ import com.likelion.answerfit.interview.application.port.in.PtUseCase;
 import com.likelion.answerfit.interview.application.port.out.NewsSearch;
 import com.likelion.answerfit.interview.application.port.out.PtStore;
 import com.likelion.answerfit.interview.application.service.PtArticlePicker;
-import com.likelion.answerfit.interview.application.service.PtTaskPicker;
 import com.likelion.answerfit.interview.application.service.PtService;
 import com.likelion.answerfit.interview.application.port.in.InterviewProgressUseCase;
 import com.likelion.answerfit.interview.application.port.out.InterviewAi;
@@ -60,8 +59,7 @@ class InterviewProgressConfiguration {
             @Value("${answerfit.interview.tts-voice:ko-KR-InJoonNeural}") String male,
             @Value("${answerfit.interview.tts-voice-female:ko-KR-SunHiNeural}") String female) {
         return new InterviewProgressService(store, ai::getIfAvailable, members, usages, files,
-                Map.of(SpeechVoice.MALE, male, SpeechVoice.FEMALE, female), Clock.systemUTC(), articles,
-                new PtTaskPicker(new SecureRandom()));
+                Map.of(SpeechVoice.MALE, male, SpeechVoice.FEMALE, female), Clock.systemUTC(), articles);
     }
 
     @Bean

@@ -12,7 +12,9 @@ public record QuestionListResponse(
         int page,
         int pageSize,
         long totalPages,
-        Map<QuestionMajor, Long> majorCounts
+        Map<QuestionMajor, Long> majorCounts,
+        // 검색어를 사전의 이 말로 넓혀 찾았다. 넓히지 않았으면 null
+        String interpretedKeyword
 ) {
 
     public QuestionListResponse {

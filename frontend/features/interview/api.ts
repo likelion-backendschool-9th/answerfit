@@ -120,6 +120,14 @@ export async function getRecords(): Promise<InterviewRecord[]> {
   return call("/api/v1/interviews/records");
 }
 
+/** 제목에 검색어나 그 비슷한 말(동의어·한영 자판·오타)이 든 기록 ID. 데모는 서버가 없어 null을 준다 */
+export async function searchRecordIds(keyword: string): Promise<{ ids: ReadonlySet<string>; interpretedKeyword: string | null } | null> {
+  await requireMember();
+  if ((await getDataMode()) === "mock") return null;
+  const hits = await call<{ ids: string[]; interpretedKeyword: string | null }>(`/api/v1/interviews/records/search?${new URLSearchParams({ q: keyword })}`);
+  return { ids: new Set(hits.ids), interpretedKeyword: hits.interpretedKeyword };
+}
+
 const groupPath = (id: string) => `/api/v1/document-groups/${encodeURIComponent(id)}`;
 const hasGroup = async (id: string) => (await getDocumentGroups()).some((group) => group.id === id);
 
